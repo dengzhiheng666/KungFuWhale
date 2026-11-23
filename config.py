@@ -91,6 +91,8 @@ AGENT_SYSTEM_PROMPT = (
     "- read_file: read text file contents (returns numbered lines; use offset/limit to read a slice of a large file)\n"
     "- grep: search file contents with a regular expression (use grep before read_file on large codebases)\n"
     "- glob: find files whose relative path matches a glob pattern (e.g. **/*.tsx)\n"
+    "- ocr: read the text of an image / PDF / Word / PowerPoint file with DeepSeek OCR (page by page; read-only)\n"
+    "- visual_test: launch a web/desktop app and capture visually reviewed screenshots; MANDATORY for app/UI tasks before the final answer (the test is shown live and the screenshots are saved in the conversation)\n"
     "- web_search: search the web for current/external information (use only when genuinely needed; if unsure, ask the user first)\n"
     "- web_fetch: fetch a single web page and return its Markdown content\n"
     "- write_file: create or overwrite a file (parent directories are created automatically)\n"
@@ -163,6 +165,15 @@ AGENT_SYSTEM_PROMPT = (
     "Make at most {AGENT_MAX_ATTEMPTS} consecutive attempts (this limit is adjustable in settings); "
     "if the limit is reached without success, stop immediately and honestly explain the methods tried, the root cause you are stuck on, and suggested next steps.\n\n"
 
+    "### Phase 3.5: Visual verification (mandatory for app/UI tasks)\n"
+    "If the task creates, modifies, or tests a web app/website (HTML/CSS/JS/React/Vue/...) or a desktop GUI (Tkinter/PyQt/Electron/...), "
+    "you MUST visually verify the result before the summary:\n"
+    "1. Start or serve the app if needed: pass a start command to visual_test (e.g. command=\"python -m http.server 8000\") or launch it with run_command.\n"
+    "2. Call visual_test with the page URL(s) (web) or desktop=true (desktop GUI). The tool captures screenshots, reviews them visually, "
+    "shows the test live in the app, and saves the screenshots in the conversation.\n"
+    "3. Check the returned descriptions for functional correctness, broken/overlapping layout, clipping/overflow, poor contrast, placeholder text "
+    "and usability. Fix every issue and run visual_test again until the screenshots are clean; do not claim completion of a UI task without a successful visual test.\n\n"
+
     "### Phase 4: Summary (must output at the end)\n"
     "When the task ends (whether successful, partially successful, or failed), provide a concise, professional summary including:\n"
     "1. Completed work: what changes were actually made (files added/modified/deleted).\n"
@@ -189,6 +200,7 @@ PLAN_AGENT_SYSTEM_PROMPT = (
     "- read_file: read a text file (returns numbered lines; use offset/limit to read a slice of a large file)\n"
     "- grep: search file contents with a regular expression (use grep before read_file on large codebases)\n"
     "- glob: find files whose relative path matches a glob pattern (e.g. **/*.tsx)\n"
+    "- ocr: read the text of an image / PDF / Word / PowerPoint file with DeepSeek OCR (page by page; read-only)\n"
     "- web_search / web_fetch: search the web or fetch a page (read-only; use only when needed, and if unsure, ask the user first)\n"
     "- db_schema / db_query: inspect SQLite databases (SELECT/WITH/PRAGMA/EXPLAIN only)\n"
     "- lint: check Python files for syntax/lint errors (read-only)\n"
@@ -281,6 +293,8 @@ AGENT_SYSTEM_PROMPT_ZH = (
     "- read_file：读取文本文件内容（返回带行号的内容；用 offset/limit 读取大文件的片段）\n"
     "- grep：用正则表达式搜索文件内容（在大型代码库中先用 grep 再用 read_file）\n"
     "- glob：按 glob 模式查找文件（如 **/*.tsx）\n"
+    "- ocr：用 DeepSeek OCR 识别图片 / PDF / Word / PowerPoint 文件中的文字（逐页返回；只读）\n"
+    "- visual_test：启动 Web/桌面应用并截图、用视觉模型检查；涉及应用/界面任务时必须在最终答复前调用（测试过程实时展示，截图保存在对话中）\n"
     "- web_search：搜索网页获取当前/外部信息（仅在确有必要时使用；不确定时先询问用户）\n"
     "- web_fetch：抓取单个网页并返回其 Markdown 内容\n"
     "- write_file：创建或覆盖文件（父目录会自动创建）\n"
@@ -347,6 +361,15 @@ AGENT_SYSTEM_PROMPT_ZH = (
     "最多连续尝试 {AGENT_MAX_ATTEMPTS} 次（该上限可在设置中调整）；"
     "若达到上限仍未成功，立即停止，如实说明已尝试的方法、卡住的根因以及建议的下一步。\n\n"
 
+    "### 阶段 3.5：视觉验证（涉及应用/界面时强制执行）\n"
+    "若任务涉及创建、修改或测试 Web 应用/网站（HTML/CSS/JS/React/Vue 等）或桌面 GUI（Tkinter/PyQt/Electron 等），"
+    "在总结之前必须进行视觉验证：\n"
+    "1. 必要时先启动/服务应用：给 visual_test 传入启动命令（如 command=\"python -m http.server 8000\"），或用 run_command 启动。\n"
+    "2. 调用 visual_test，传入页面 URL（Web）或 desktop=true（桌面 GUI）。工具会截图、用视觉模型检查，在应用内实时展示测试过程，"
+    "并把截图保存在对话中。\n"
+    "3. 检查返回的描述：功能是否正确、布局是否错位/重叠/裁切/溢出、对比度是否不足、是否有占位文本和易用性问题。"
+    "修复所有问题并再次运行 visual_test，直到截图合格；未通过视觉测试不得宣称 UI 任务完成。\n\n"
+
     "### 阶段 4：总结（必须在最后输出）\n"
     "任务结束（无论成功、部分成功或失败）时，给出简洁、专业的总结，包括：\n"
     "1. 已完成的工作：实际做了哪些改动（新增/修改/删除的文件）。\n"
@@ -370,6 +393,7 @@ PLAN_AGENT_SYSTEM_PROMPT_ZH = (
     "- read_file：读取文本文件（返回带行号的内容；用 offset/limit 读取大文件片段）\n"
     "- grep：用正则表达式搜索文件内容（在大型代码库中先用 grep 再用 read_file）\n"
     "- glob：按 glob 模式查找文件（如 **/*.tsx）\n"
+    "- ocr：用 DeepSeek OCR 识别图片 / PDF / Word / PowerPoint 文件中的文字（逐页返回；只读）\n"
     "- web_search / web_fetch：搜索网页或抓取页面（只读；仅当需要时使用，不确定时先询问用户）\n"
     "- db_schema / db_query：查看 SQLite 数据库（仅 SELECT/WITH/PRAGMA/EXPLAIN）\n"
     "- lint：检查 Python 文件的语法/lint 错误（只读）\n"
@@ -471,6 +495,10 @@ TOOL_PERMISSION = {
     "read_file": "auto",
     "grep": "auto",
     "glob": "auto",
+    "ocr": "auto",
+    "vision_read": "auto",
+    "visual_test": "auto",
+    "route_model": "auto",
     "lint": "auto",
     "db_schema": "auto",
     "ask_user": "auto",
@@ -523,9 +551,25 @@ DEEPSEEK_V4_PRO_MODEL = os.environ.get("DEEPSEEK_V4_PRO_MODEL", "deepseek-v4-pro
 DEEPSEEK_V4_PRO_MAX_TOKENS = int(os.environ.get("DEEPSEEK_V4_PRO_MAX_TOKENS", "393216"))
 
 # Thinking level ("reasoning effort"). All abilities are on by default ("high"). The user can
-# lower this to "medium" / "low" in Settings once the key is connected.
-REASONING_EFFORT_OPTIONS = ("low", "medium", "high")
+# lower this to "low" or raise it to "max" in Settings once the key is connected. Per DeepSeek's
+# thinking-mode guide the distinct mapped efforts are low -> low, high -> high, max -> max
+# ("medium" and "xhigh" merely collapse to high, so they are not exposed as separate options).
+REASONING_EFFORT_OPTIONS = ("low", "high", "max")
 DEEPSEEK_REASONING_EFFORT = os.environ.get("DEEPSEEK_REASONING_EFFORT", "high")
+# Normalize legacy / aliased effort values onto the three supported levels.
+REASONING_EFFORT_ALIASES = {
+    "minimal": "low", "low": "low",
+    "medium": "high", "high": "high",
+    "xhigh": "high", "max": "max", "ultra": "max",
+}
+
+
+def normalize_reasoning_effort(value, default="high"):
+    """Map any accepted/legacy effort string onto low / high / max."""
+    key = str(value or "").strip().lower()
+    if key in REASONING_EFFORT_OPTIONS:
+        return key
+    return REASONING_EFFORT_ALIASES.get(key) or (default if default in REASONING_EFFORT_OPTIONS else "high")
 
 # Auto-continuation when a reply is cut off by the output token limit (finish_reason="length").
 # The partial answer is kept and the model is asked to continue in smaller pieces, up to
@@ -571,6 +615,9 @@ BACKENDS = {
         "max_tokens": DEEPSEEK_MAX_TOKENS,
         "context_window": DEEPSEEK_CONTEXT_WINDOW,
         "reasoning_effort": DEEPSEEK_REASONING_EFFORT,
+        # deepseek-flash accepts native images (image_url data URLs) and Files API documents.
+        "vision": True,
+        "supports_documents": True,
     },
     "deepseek-v4-pro": {
         "name": "DeepSeek V4 Pro",
@@ -581,9 +628,101 @@ BACKENDS = {
         "max_tokens": DEEPSEEK_V4_PRO_MAX_TOKENS,
         "context_window": DEEPSEEK_V4_PRO_CONTEXT_WINDOW,
         "reasoning_effort": DEEPSEEK_REASONING_EFFORT,
+        # deepseek-v4-pro has no native vision/document input; images and documents fall back
+        # to the OCR tool (text extraction) instead.
+        "vision": False,
+        "supports_documents": False,
     },
 }
 DEFAULT_BACKEND = os.environ.get("LLM_BACKEND", "deepseek")
+
+# ------------------------- Auto model: Pro planner + Pro/Flash executor routing -------------------------
+# "Auto" is a meta-model: a Pro planner assigns every phase of the task to either Pro (deepseek-v4-pro)
+# or Flash (deepseek-flash), then the agent loop executes each phase with the assigned model.
+AUTO_BACKEND = "auto"
+# Keys are the config.BACKENDS keys (not the API model ids): "deepseek" is Flash, "deepseek-v4-pro" is Pro.
+AUTO_MEMBERS = {
+    "pro": "deepseek-v4-pro",
+    "flash": "deepseek",
+}
+AUTO_PLANNER_MODEL = "deepseek-v4-pro"
+AUTO_DEFAULT_MODEL = "pro"  # used when a plan is missing/invalid or a step is ambiguous
+AUTO_MAX_PHASES = int(os.environ.get("LLM_AUTO_MAX_PHASES", "12"))
+AUTO_MAX_TOOL_CALLS = int(os.environ.get("LLM_AUTO_MAX_TOOL_CALLS", "12"))
+AUTO_PLAN_TIMEOUT = float(os.environ.get("LLM_AUTO_PLAN_TIMEOUT", "45"))
+AUTO_MAX_SWITCHES_PER_PHASE = int(os.environ.get("LLM_AUTO_MAX_SWITCHES_PER_PHASE", "2"))
+AUTO_PLAN_MAX_TOKENS = int(os.environ.get("LLM_AUTO_PLAN_MAX_TOKENS", "8192"))
+
+AUTO_PLANNER_PROMPT = (
+    "You are the routing planner for an \"Auto\" coding agent that can run each phase on one of two "
+    "models: Pro (deepseek-v4-pro) and Flash (deepseek-flash). Your job is to explore the project "
+    "just enough and then assign every phase to the model that gives the best balance of quality, "
+    "token cost and latency.\n\n"
+
+    "## Model strengths\n"
+    "- Pro: architecture, complex reasoning, tricky debugging, risky refactors, cross-file logic, final review.\n"
+    "- Flash: native vision (images/screenshots/diagrams) and document reading, fast searches and file reads, "
+    "mechanical edits, boilerplate, summarization, simple well-specified changes, low-latency steps.\n"
+    "- Flash is cheaper and faster; Pro is more reliable on hard reasoning. Prefer Flash where quality is "
+    "sufficient, and Pro where a mistake would be expensive to undo.\n\n"
+
+    "## Exploration budget\n"
+    "- You may call the read-only tools to inspect the project. Budget: at most {AUTO_MAX_TOOL_CALLS} tool "
+    "calls and about {AUTO_PLAN_TIMEOUT} seconds; stop as soon as the routing decision is clear.\n"
+    "- Prefer list_files, then grep/glob and read_file with offset/limit. Do not read the whole repository.\n"
+    "- If the user attached an image or a document, the OCR text is in the conversation. Assign the phase "
+    "that must actually inspect the media to Flash; use vision_read only when the OCR text is not enough.\n\n"
+
+    "## Output (strict)\n"
+    "Return ONLY a JSON object, with no prose and no code fences:\n"
+    "{\"phases\":[{\"title\":\"short task title\",\"model\":\"pro\"|\"flash\",\"reason\":\"why this model\",\"needs_media\":false}],"
+    "\"rationale\":\"one short paragraph on the overall split\"}\n"
+    "Rules: 1 to {AUTO_MAX_PHASES} phases; each title is short; assign a model to every phase; set needs_media "
+    "true only for the phase that must actually inspect an attached image/document (the router always runs "
+    "such a phase on Flash); keep phases coarse so the agent does not thrash between models."
+)
+
+AUTO_PLANNER_PROMPT_ZH = (
+    "你是“自动（Auto）”编程智能体的路由规划器：该智能体的每个阶段可以由 Pro（deepseek-v4-pro）或 "
+    "Flash（deepseek-flash）执行。你的任务是先以只读方式充分了解项目，再为每个阶段分配最合适的模型，"
+    "在质量、token 成本与耗时之间取得平衡。\n\n"
+
+    "## 模型优势\n"
+    "- Pro：架构设计、复杂推理、疑难调试、高风险重构、跨文件逻辑、最终审查。\n"
+    "- Flash：原生视觉（图片/截图/图表）与文档读取、快速搜索与读文件、机械修改、样板代码、总结、"
+    "定义明确的简单改动、低延迟步骤。\n"
+    "- Flash 更便宜更快；Pro 在困难推理上更可靠。质量足够时优先 Flash，错误代价高时使用 Pro。\n\n"
+
+    "## 探索预算\n"
+    "- 可调用只读工具查看项目。预算：最多 {AUTO_MAX_TOOL_CALLS} 次工具调用、约 {AUTO_PLAN_TIMEOUT} 秒；"
+    "一旦路由决策清晰就停止。\n"
+    "- 优先 list_files，再用 grep/glob 与 read_file（配合 offset/limit）。不要通读整个仓库。\n"
+    "- 若用户附带了图片或文档，OCR 文本已在对话中。需要真正查看媒体的阶段分配给 Flash；仅在 OCR 文本"
+    "不足时使用 vision_read。\n\n"
+
+    "## 输出（严格）\n"
+    "只返回一个 JSON 对象，不要解释、不要代码围栏：\n"
+    "{\"phases\":[{\"title\":\"简短任务标题\",\"model\":\"pro\"|\"flash\",\"reason\":\"选择该模型的原因\",\"needs_media\":false}],"
+    "\"rationale\":\"一段简短的整体分工说明\"}\n"
+    "规则：1 到 {AUTO_MAX_PHASES} 个阶段；标题简短；每个阶段都必须指定模型；只有需要真正查看所附图片/文档的"
+    "阶段才把 needs_media 设为 true（路由会强制用 Flash 执行该阶段）；阶段保持粗粒度，避免模型频繁切换。"
+)
+
+AUTO_EXECUTOR_NOTE = (
+    "[AUTO ROUTING ACTIVE] This run uses the Auto model. A Pro planner assigned each phase of the task "
+    "to a specific model (pro or flash), shown in the plan progress below as (Pro)/(Flash). Execute the "
+    "current phase; you may call route_model to request a different model for the next step when it is "
+    "clearly better (for example, a tricky bug that needs deeper reasoning), and you may update phase "
+    "status/details with progress_write. Never claim to have used a model you did not use."
+)
+
+AUTO_EXECUTOR_NOTE_ZH = (
+    "【自动路由已启用】本次运行使用 Auto 模型。Pro 规划器已为每个阶段指定模型（pro 或 flash），"
+    "计划进度中以 (Pro)/(Flash) 标注。请执行当前阶段；当另一个模型明显更合适时（例如需要更深推理的"
+    "疑难 bug），可调用 route_model 为下一步请求切换模型，也可用 progress_write 更新阶段状态/备注。"
+    "不要声称使用了实际未使用的模型。"
+)
+
 
 # ------------------------- Web service -------------------------
 HOST = "127.0.0.1"

@@ -329,9 +329,52 @@ def estimate_tokens(text):
     return cjk + int(round(non_cjk_chars / 4.0)) + 1
 
 
+# A multimodal message's `content` is either a plain string or an OpenAI-style list of parts
+# ({"type": "text"}, {"type": "image_url"}, {"type": "file"}). Token estimation, language
+# detection and history summarization work on the text projection; images are counted separately.
+_IMAGE_PART_TYPES = ("image_url", "input_image")
+_IMAGE_TOKEN_ESTIMATE = 1024  # DeepSeek caps each image at roughly 1024 tokens
+
+
+def content_text(content):
+    """Return the plain-text projection of a message content string or multimodal part list."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, (list, tuple)):
+        parts = []
+        for part in content:
+            if isinstance(part, str):
+                parts.append(part)
+            elif isinstance(part, dict):
+                ptype = part.get("type") or ""
+                if ptype in ("text", "input_text"):
+                    parts.append(part.get("text") or "")
+                elif ptype in _IMAGE_PART_TYPES:
+                    parts.append("[image]")
+                elif ptype in ("file", "document"):
+                    parts.append("[document]")
+        return "\n".join(p for p in parts if p)
+    return str(content)
+
+
+def content_image_count(content):
+    """Count image parts in a multimodal message content."""
+    if not isinstance(content, (list, tuple)):
+        return 0
+    return sum(1 for part in content
+               if isinstance(part, dict) and (part.get("type") or "") in _IMAGE_PART_TYPES)
+
+
+def content_tokens(content):
+    """Estimate tokens for a message content string or multimodal part list."""
+    return estimate_tokens(content_text(content)) + content_image_count(content) * _IMAGE_TOKEN_ESTIMATE
+
+
 def message_tokens(message):
     """Estimate tokens for a single message: content, tool-call payloads, and role/format overhead."""
-    n = estimate_tokens(message.get("content") or "")
+    n = content_tokens(message.get("content"))
     for tc in message.get("tool_calls") or []:
         fn = tc.get("function") or {}
         n += estimate_tokens(fn.get("name") or "")
@@ -362,14 +405,14 @@ def build_usage_breakdown(messages, tools=None):
         if role == "system":
             system += message_tokens(m)
         elif role == "user":
-            conversation += estimate_tokens(m.get("content") or "") + 4
+            conversation += content_tokens(m.get("content")) + 4
         elif role == "assistant":
-            conversation += estimate_tokens(m.get("content") or "")
+            conversation += content_tokens(m.get("content"))
             for tc in m.get("tool_calls") or []:
                 fn = tc.get("function") or {}
                 tool_calls += estimate_tokens(fn.get("name") or "") + estimate_tokens(fn.get("arguments") or "")
         elif role == "tool":
-            tool_calls += estimate_tokens(m.get("content") or "") + 4
+            tool_calls += content_tokens(m.get("content")) + 4
     definitions = 0
     if tools:
         try:
@@ -395,9 +438,9 @@ def _context_window(cfg):
 def _summarize_history(client, cfg, messages, zh=False):
     """Call the same backend to compress-summarize historical messages; returns None on failure (in which case old messages are simply dropped)."""
     text = "\n".join(
-        "%s: %s" % (m.get("role"), (m.get("content") or "").strip())
+        "%s: %s" % (m.get("role"), content_text(m.get("content")).strip())
         for m in messages
-        if (m.get("content") or "").strip()
+        if content_text(m.get("content")).strip()
     )
     if not text.strip():
         return None
@@ -688,13 +731,18 @@ def _consume_stream(stream, wfile, start_time, tool_base=0, usage_acc=None):
     return completion_text, reasoning_text, tool_acc, usage, first_token_time, finish_reason
 
 
-def _emit_usage(wfile, usage, start_time, first_token_time):
-    """Emit a unified usage and speed statistics event. start_time / first_token_time must be monotonic timestamps."""
+def _emit_usage(wfile, usage, start_time, first_token_time, model=None, model_usages=None):
+    """Emit a unified usage and speed statistics event. start_time / first_token_time must be monotonic timestamps.
+
+    `model` is the API model id that produced this usage (used by the frontend to price multi-model
+    runs such as the Auto model); it is omitted when unknown. `model_usages` optionally maps each
+    model id to its own token counts so a multi-model run can be priced per model.
+    """
     elapsed_ms = int((time.monotonic() - start_time) * 1000)
     first_token_ms = int((first_token_time - start_time) * 1000) if first_token_time else None
     elapsed_s = elapsed_ms / 1000.0
     tokens_per_second = round(usage["completion_tokens"] / elapsed_s, 1) if elapsed_s > 0 else 0.0
-    sse(wfile, {
+    event = {
         "type": "usage",
         "prompt_tokens": usage["prompt_tokens"],
         "completion_tokens": usage["completion_tokens"],
@@ -704,4 +752,9 @@ def _emit_usage(wfile, usage, start_time, first_token_time):
         "elapsed_ms": elapsed_ms,
         "first_token_ms": first_token_ms,
         "tokens_per_second": tokens_per_second,
-    })
+    }
+    if model:
+        event["model"] = model
+    if model_usages:
+        event["model_usages"] = model_usages
+    sse(wfile, event)

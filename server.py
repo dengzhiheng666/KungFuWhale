@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """HTTP server: routing, SSE streaming, folder browsing, terminal sessions, and all endpoints."""
+import base64
 import codecs
 import concurrent.futures
 import json
@@ -14,11 +15,13 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import agent
 import config
+import notebook
 from agent import _cancel_run
 from checkpoints import _create_checkpoint, _delete_checkpoint, _list_checkpoints, _restore_checkpoint
 from session import load_session as _load_session
@@ -41,6 +44,7 @@ from common import (
     build_client,
     build_usage,
     clients,
+    content_text,
     estimate_tokens,
     get_agent_max_iters,
     get_continue_enabled,
@@ -61,6 +65,144 @@ from common import (
 )
 from python_env import _py_version, _terminate_process, _venv_activate, _venv_name, discover_python_envs
 from tools import db_tools, interactive_tools
+
+
+# ------------------------- DeepSeek Files API / OCR helpers -------------------------
+# A base64 JSON upload carries ~4/3 of the file size; allow DeepSeek's 100 MiB document limit.
+UPLOAD_BODY_MAX_BYTES = 140 * 1024 * 1024
+
+# Image types the editor and the chat screenshot strip can display.
+_IMAGE_MIME = {
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml",
+    ".bmp": "image/bmp", ".ico": "image/x-icon",
+}
+
+
+def _deepseek_api_key():
+    """Return the configured DeepSeek API key (runtime setting wins over the environment)."""
+    cfg = config.BACKENDS.get("deepseek") or {}
+    return (cfg.get("api_key") or "").strip() or (config.DEEPSEEK_API_KEY or "").strip()
+
+
+def _resolve_api_key_backend(name):
+    """Map the virtual Auto model to a real BACKENDS key for API-key storage.
+
+    "auto" is not an entry in BACKENDS, but its key is the shared DeepSeek one, so store it
+    against the Flash member; set_backend_api_key applies it to every model sharing the base URL.
+    """
+    resolved = (name or "").strip()
+    if resolved == config.AUTO_BACKEND:
+        resolved = config.AUTO_MEMBERS.get("flash") or config.DEFAULT_BACKEND
+    return resolved
+
+
+def _deepseek_base_url():
+    cfg = config.BACKENDS.get("deepseek") or {}
+    return (cfg.get("base_url") or config.DEEPSEEK_BASE_URL or "https://api.deepseek.com").rstrip("/")
+
+
+def _multipart_body(fields, file_field, filename, data, content_type="application/octet-stream"):
+    """Build a multipart/form-data body.
+
+    `fields` is an ordered list of (name, value) pairs. The DeepSeek Files API requires the
+    `purpose` field to come before `file` for documents, so callers pass them in order.
+    Returns (body_bytes, content_type_header).
+    """
+    boundary = "----dsh" + uuid.uuid4().hex
+    chunks = []
+    for name, value in fields:
+        chunks.append(("--%s\r\n" % boundary).encode("utf-8"))
+        chunks.append(('Content-Disposition: form-data; name="%s"\r\n\r\n' % name).encode("utf-8"))
+        chunks.append(str(value).encode("utf-8"))
+        chunks.append(b"\r\n")
+    safe_name = (filename or file_field).replace('"', "_").replace("\r", "").replace("\n", "")
+    chunks.append(("--%s\r\n" % boundary).encode("utf-8"))
+    chunks.append(('Content-Disposition: form-data; name="%s"; filename="%s"\r\n'
+                   % (file_field, safe_name)).encode("utf-8"))
+    chunks.append(("Content-Type: %s\r\n\r\n" % content_type).encode("utf-8"))
+    chunks.append(data)
+    chunks.append(b"\r\n")
+    chunks.append(("--%s--\r\n" % boundary).encode("utf-8"))
+    return b"".join(chunks), "multipart/form-data; boundary=" + boundary
+
+
+def _deepseek_post_multipart(path, fields, file_field, filename, data, timeout=150):
+    """POST a multipart file to the DeepSeek API and return the decoded JSON response."""
+    key = _deepseek_api_key()
+    if not key:
+        raise ValueError("DeepSeek API key is not set")
+    body, ctype = _multipart_body(fields, file_field, filename, data)
+    req = urllib.request.Request(_deepseek_base_url() + path, data=body, headers={
+        "Authorization": "Bearer " + key,
+        "Content-Type": ctype,
+        "Accept": "application/json",
+    })
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8", "replace"))
+
+
+def _http_error_text(err, prefix):
+    """Turn an HTTPError into a concise, user-facing message (bounded detail)."""
+    try:
+        detail = err.read().decode("utf-8", "replace")
+    except Exception:
+        detail = ""
+    return "%s (HTTP %s): %s" % (prefix, getattr(err, "code", "?"), detail[:800])
+
+
+def _probe_deepseek_connection(key, base_url, timeout=8):
+    """Probe the DeepSeek API with a lightweight /models call.
+
+    Returns a status dict (never raises): connected, key_configured, reason
+    (no_key / auth / http / network), detail, latency_ms, checked_at, base_url and, on
+    success, the first few model ids. Used by GET /api/health for the UI status pill.
+    """
+    started = time.monotonic()
+    result = {
+        "connected": False,
+        "key_configured": bool(key),
+        "reason": "",
+        "detail": "",
+        "latency_ms": None,
+        "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "base_url": base_url,
+    }
+    if not key:
+        result["reason"] = "no_key"
+        result["detail"] = "No DeepSeek API key is configured"
+        return result
+    try:
+        req = urllib.request.Request(base_url + "/models", headers={
+            "Authorization": "Bearer " + key,
+            "Accept": "application/json",
+        })
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            body = resp.read(4096)
+        result["latency_ms"] = int((time.monotonic() - started) * 1000)
+        result["connected"] = True
+        result["detail"] = "Reachable"
+        try:
+            data = json.loads(body or b"{}")
+            models = [m.get("id") for m in (data.get("data") or [])
+                      if isinstance(m, dict) and m.get("id")]
+            if models:
+                result["models"] = models[:8]
+        except Exception:
+            pass
+    except urllib.error.HTTPError as e:
+        result["latency_ms"] = int((time.monotonic() - started) * 1000)
+        result["reason"] = "auth" if e.code in (401, 403) else "http"
+        result["detail"] = "HTTP %s" % e.code
+        try:
+            result["detail"] += ": " + e.read().decode("utf-8", "replace")[:300]
+        except Exception:
+            pass
+    except Exception as e:
+        result["latency_ms"] = int((time.monotonic() - started) * 1000)
+        result["reason"] = "network"
+        result["detail"] = str(e)[:300]
+    return result
 
 
 # ------------------------- Folder browsing -------------------------
@@ -304,8 +446,12 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_static(BASE_DIR / "app-icon.svg", "image/svg+xml")
         elif self.path == "/whale-logo.svg":
             self._serve_static(BASE_DIR / "whale-logo.svg", "image/svg+xml")
+        elif self.path.startswith("/api/files/search"):
+            self.handle_files_search()
         elif self.path.startswith("/api/files"):
             self.handle_api_files()
+        elif self.path.startswith("/api/file/image"):
+            self.handle_file_image()
         elif self.path.startswith("/api/file/read"):
             self.handle_file_read()
         elif self.path.startswith("/api/db/schema"):
@@ -320,6 +466,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_terminal_output()
         elif self.path.startswith("/api/settings"):
             self.handle_settings_get()
+        elif self.path == "/api/health":
+            self.handle_health_get()
         elif self.path == "/api/balance":
             self.handle_balance_get()
         elif self.path == "/api/context":
@@ -338,6 +486,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _send_bytes(self, status, data, content_type, cache_seconds=3600):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "public, max-age=%d" % cache_seconds)
+        self.end_headers()
+        self.wfile.write(data)
 
     def _serve_static(self, path, content_type):
         """Serve a static file (e.g. the app icon) with a simple 404 on failure."""
@@ -403,6 +559,10 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_python_run()
         elif self.path == "/api/python/stop":
             self.handle_python_stop()
+        elif self.path == "/api/notebook/run":
+            self.handle_notebook_run()
+        elif self.path == "/api/notebook/restart":
+            self.handle_notebook_restart()
         elif self.path == "/api/terminal/start":
             self.handle_terminal_start()
         elif self.path == "/api/terminal/input":
@@ -421,14 +581,19 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_memory_post()
         elif self.path == "/api/compact":
             self.handle_compact()
+        elif self.path == "/api/upload_file":
+            self.handle_upload_file()
+        elif self.path == "/api/ocr":
+            self.handle_ocr()
         else:
             self.send_error(404)
 
-    def _read_json_body(self):
+    def _read_json_body(self, max_bytes=None):
         """Read and parse the JSON request body; returns (None, error message) on error."""
         try:
+            limit = MAX_BODY_BYTES if max_bytes is None else max_bytes
             length = int(self.headers.get("Content-Length", 0))
-            if length > MAX_BODY_BYTES:
+            if length > limit:
                 return None, "payload too large"
             return json.loads(self.rfile.read(length) or b"{}"), None
         except Exception as e:
@@ -474,6 +639,107 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": False, "cancelled": True})
 
     # --- File read / save ---
+    def handle_files_search(self):
+        """GET /api/files/search?path=<folder>&q=<query> — bounded recursive file search.
+
+        Powers the composer's `#` reference picker. Hidden/heavy folders are skipped and the
+        result count is capped so it stays fast even in large repositories.
+        """
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        folder = (qs.get("path") or [""])[0].strip()
+        query = (qs.get("q") or [""])[0].strip()
+        if not folder:
+            self._send_json(400, {"ok": False, "error": "Missing path parameter"})
+            return
+        try:
+            root = Path(folder).expanduser().resolve()
+            if not root.is_dir():
+                raise ValueError("not a directory")
+        except Exception as e:
+            self._send_json(400, {"ok": False, "error": "Invalid folder: %s" % e})
+            return
+        ql = query.lower()
+        entries = []
+        visited = [0]
+        max_results = 60
+        skip = {".git", "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache",
+                ".checkpoints", "dist", "build", ".next", ".turbo", ".idea", "target"}
+
+        def add(p, rel):
+            if len(entries) >= max_results:
+                return
+            if not ql or ql in rel.lower() or ql in p.name.lower():
+                entry = {"name": p.name, "path": str(p), "rel": rel, "is_dir": p.is_dir()}
+                if p.is_file():
+                    try:
+                        entry["size"] = p.stat().st_size
+                    except OSError:
+                        entry["size"] = 0
+                entries.append(entry)
+
+        def walk(directory, prefix, depth):
+            if depth > 8 or visited[0] > 4000 or len(entries) >= max_results:
+                return
+            try:
+                items = sorted(directory.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))
+            except OSError:
+                return
+            for p in items:
+                if len(entries) >= max_results or visited[0] > 4000:
+                    return
+                if p.is_symlink():
+                    continue
+                name = p.name
+                rel = prefix + name
+                if p.is_dir():
+                    if name in skip or name.startswith(".chrome") or name.startswith("pw-") \
+                            or name.startswith(".autotest") or name.startswith(".visual_tests"):
+                        continue
+                    if name.startswith(".") and name not in (".github",):
+                        continue
+                    visited[0] += 1
+                    add(p, rel)
+                    if ql:
+                        walk(p, rel + "/", depth + 1)
+                else:
+                    visited[0] += 1
+                    if name.startswith("."):
+                        continue
+                    add(p, rel)
+
+        walk(root, "", 0)
+        if ql:
+            entries.sort(key=lambda e: (0 if ql in e["name"].lower() else 1,
+                                        len(e["rel"]), e["rel"].lower()))
+        self._send_json(200, {"ok": True, "entries": entries[:max_results]})
+
+    def handle_file_image(self):
+        """GET /api/file/image?path=<absolute image path> — serve an image for the editor/chat."""
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        path_str = (qs.get("path") or [""])[0].strip()
+        if not path_str:
+            self._send_json(400, {"ok": False, "error": "Missing path parameter"})
+            return
+        try:
+            p = Path(path_str).expanduser().resolve()
+            if not p.is_file():
+                self._send_json(404, {"ok": False, "error": "File does not exist"})
+                return
+            mime = _IMAGE_MIME.get(p.suffix.lower())
+            if not mime:
+                self._send_json(415, {"ok": False, "error": "Not an image file"})
+                return
+            if p.stat().st_size > 60 * 1024 * 1024:
+                self._send_json(413, {"ok": False, "error": "Image too large"})
+                return
+            data = p.read_bytes()
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        self._send_bytes(200, data, mime)
+
     def handle_file_read(self):
         parsed = urllib.parse.urlparse(self.path)
         qs = urllib.parse.parse_qs(parsed.query)
@@ -599,6 +865,22 @@ class Handler(BaseHTTPRequestHandler):
             "continue_enabled": get_continue_enabled(),
             "continue_max_rounds": get_continue_max_rounds(),
             "api_keys": {name: bool(cfg.get("api_key")) for name, cfg in config.BACKENDS.items()},
+            "models": {
+                **{
+                    name: {
+                        "vision": bool(cfg.get("vision")),
+                        "supports_documents": bool(cfg.get("supports_documents")),
+                    }
+                    for name, cfg in config.BACKENDS.items()
+                },
+                config.AUTO_BACKEND: {
+                    "vision": True,
+                    "supports_documents": True,
+                    "members": dict(config.AUTO_MEMBERS),
+                    "planner": config.AUTO_PLANNER_MODEL,
+                },
+            },
+            "reasoning_effort_options": list(config.REASONING_EFFORT_OPTIONS),
             "pricing": config.DEEPSEEK_PRICING,
             "username": username,
         })
@@ -621,6 +903,18 @@ class Handler(BaseHTTPRequestHandler):
             "definitions": definitions_tokens,
             "window": window,
         })
+
+    def handle_health_get(self):
+        """GET /api/health — probe the DeepSeek API connection (no tokens consumed).
+
+        Uses the configured API key and base URL and calls `GET /models`, returning
+        {ok, connected, key_configured, reason, detail, latency_ms, checked_at, base_url}.
+        The frontend polls this for the connection status pill.
+        """
+        cfg = config.BACKENDS.get("deepseek") or {}
+        key = (cfg.get("api_key") or "").strip() or (config.DEEPSEEK_API_KEY or "").strip()
+        base_url = (cfg.get("base_url") or config.DEEPSEEK_BASE_URL or "https://api.deepseek.com").rstrip("/")
+        self._send_json(200, {"ok": True, **_probe_deepseek_connection(key, base_url)})
 
     def handle_balance_get(self):
         """GET /api/balance — query the DeepSeek account balance for the configured API key.
@@ -699,7 +993,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             set_continue_max_rounds(value)
         if "api_key" in payload:
-            backend_name = (payload.get("backend") or "").strip()
+            backend_name = _resolve_api_key_backend(payload.get("backend"))
             if backend_name not in config.BACKENDS:
                 self._send_json(400, {"ok": False, "error": "Unknown backend: " + backend_name})
                 return
@@ -770,9 +1064,9 @@ class Handler(BaseHTTPRequestHandler):
         backend = (payload.get("backend") or "").strip() or "deepseek"
         cfg = config.BACKENDS.get(backend) or config.BACKENDS.get("deepseek")
         lang = (payload.get("lang") or "").strip()
-        zh = lang == "zh" or any("\u4e00" <= ch <= "\u9fff" for m in raw_messages for ch in (m.get("content") or ""))
+        zh = lang == "zh" or any("\u4e00" <= ch <= "\u9fff" for m in raw_messages for ch in content_text(m.get("content")))
         messages = [
-            {"role": str(m.get("role") or "user"), "content": str(m.get("content") or "")}
+            {"role": str(m.get("role") or "user"), "content": m.get("content") or ""}
             for m in raw_messages
             if (m.get("role") in ("user", "assistant", "system"))
         ]
@@ -786,6 +1080,91 @@ class Handler(BaseHTTPRequestHandler):
         out = [{"role": m.get("role"), "content": m.get("content") or ""}
                for m in compacted if m.get("role") in ("user", "assistant", "system")]
         self._send_json(200, {"ok": True, "messages": out})
+
+    # --- DeepSeek Files API / OCR proxies (documents + vision fallback) ---
+    def _decode_upload(self, payload):
+        """Decode {filename, data_b64} from the request body; returns (bytes, name, error)."""
+        fname = (payload.get("filename") or "upload.bin").strip() or "upload.bin"
+        b64 = payload.get("data_b64") or ""
+        if not isinstance(b64, str) or not b64:
+            return None, fname, "Missing file data"
+        if b64.startswith("data:") and "," in b64:
+            b64 = b64.split(",", 1)[1]
+        try:
+            data = base64.b64decode(b64)
+        except Exception:
+            return None, fname, "Invalid base64 data"
+        if not data:
+            return None, fname, "Empty file"
+        if len(data) > 100 * 1024 * 1024:
+            return None, fname, "File is too large (max 100 MiB)"
+        return data, fname, None
+
+    def handle_upload_file(self):
+        """POST /api/upload_file — upload a document/image to the DeepSeek Files API.
+
+        Body: {filename, purpose, data_b64}. `purpose` is `user_data` for images and plain
+        text, or `text_recognition` / `rich_layout_recognition` for PDF/Word/PowerPoint.
+        Returns the stored file object; the chat request references its `file_id`.
+        """
+        payload, err = self._read_json_body(max_bytes=UPLOAD_BODY_MAX_BYTES)
+        if err:
+            self.send_error(400, err)
+            return
+        purpose = (payload.get("purpose") or "").strip()
+        if purpose not in ("user_data", "text_recognition", "rich_layout_recognition"):
+            self._send_json(400, {"ok": False, "error": "Unsupported purpose"})
+            return
+        data, fname, derr = self._decode_upload(payload)
+        if derr:
+            self._send_json(400, {"ok": False, "error": derr})
+            return
+        try:
+            file_obj = _deepseek_post_multipart("/files", [("purpose", purpose)], "file", fname, data)
+        except urllib.error.HTTPError as e:
+            self._send_json(400, {"ok": False, "error": _http_error_text(e, "Upload failed")})
+            return
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": "Upload failed: %s" % e})
+            return
+        self._send_json(200, {"ok": True, "file": file_obj})
+
+    def handle_ocr(self):
+        """POST /api/ocr — extract text with DeepSeek OCR (POST /v1/tools/ocr).
+
+        Body: {filename, purpose, data_b64}. Returns {text, pages, page_count, usage}. Used
+        as the vision fallback for models without native images and for documents that the
+        model cannot reference through the Files API.
+        """
+        payload, err = self._read_json_body(max_bytes=UPLOAD_BODY_MAX_BYTES)
+        if err:
+            self.send_error(400, err)
+            return
+        purpose = (payload.get("purpose") or "text_recognition").strip()
+        if purpose not in ("text_recognition", "rich_layout_recognition"):
+            purpose = "text_recognition"
+        data, fname, derr = self._decode_upload(payload)
+        if derr:
+            self._send_json(400, {"ok": False, "error": derr})
+            return
+        try:
+            result = _deepseek_post_multipart(
+                "/v1/tools/ocr", [("purpose", purpose)], "file", fname, data, timeout=180)
+        except urllib.error.HTTPError as e:
+            self._send_json(400, {"ok": False, "error": _http_error_text(e, "OCR failed")})
+            return
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": "OCR failed: %s" % e})
+            return
+        pages = result.get("pages") or []
+        text = "\n\n".join((p.get("text") or "").strip() for p in pages if isinstance(p, dict))
+        self._send_json(200, {
+            "ok": True,
+            "text": text,
+            "pages": pages,
+            "page_count": result.get("page_count") or len(pages),
+            "usage": result.get("usage") or {},
+        })
 
     # --- Checkpoints (snapshot / restore) ---
     def handle_checkpoint_list(self):
@@ -1054,6 +1433,58 @@ class Handler(BaseHTTPRequestHandler):
         _terminate_process(proc)
         self._send_json(200, {"ok": True})
 
+    # --- Notebook kernels (/api/notebook/*) ---
+    def _notebook_folder(self, payload):
+        folder = (payload.get("folder") or "").strip()
+        if not folder:
+            raise ValueError("Missing working folder")
+        path = Path(folder).expanduser().resolve()
+        if not path.is_dir():
+            raise ValueError("Working folder does not exist")
+        return str(path)
+
+    def handle_notebook_run(self):
+        payload, err = self._read_json_body()
+        if err:
+            self.send_error(400, err)
+            return
+        code = payload.get("code")
+        if not isinstance(code, str):
+            self._send_json(400, {"ok": False, "error": "code is required"})
+            return
+        if len(code) > 500_000:
+            self._send_json(400, {"ok": False, "error": "Cell is too large (limit 500 KB)"})
+            return
+        try:
+            folder = self._notebook_folder(payload)
+        except ValueError as e:
+            self._send_json(400, {"ok": False, "error": str(e)})
+            return
+        interpreter = (payload.get("interpreter") or "").strip() or None
+        try:
+            result = notebook.run_code(folder, code, interpreter=interpreter)
+        except Exception as e:
+            self._send_json(200, notebook._error("Notebook kernel error: %s" % e))
+            return
+        self._send_json(200, result)
+
+    def handle_notebook_restart(self):
+        payload, err = self._read_json_body()
+        if err:
+            self.send_error(400, err)
+            return
+        try:
+            folder = self._notebook_folder(payload)
+        except ValueError as e:
+            self._send_json(400, {"ok": False, "error": str(e)})
+            return
+        try:
+            notebook.restart_kernel(folder)
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        self._send_json(200, {"ok": True})
+
     # --- Interactive terminal ---
     def handle_terminal_start(self):
         payload, err = self._read_json_body()
@@ -1193,16 +1624,19 @@ class Handler(BaseHTTPRequestHandler):
         last_user = ""
         for _m in reversed(messages):
             if _m.get("role") == "user":
-                last_user = _m.get("content") or ""
+                last_user = content_text(_m.get("content"))
                 break
         zh = lang == "zh" or any("\u4e00" <= _ch <= "\u9fff" for _ch in last_user)
 
-        # Select the DeepSeek model (backend field = model id)
+        # Select the DeepSeek model (backend field = model id). "auto" is a meta-model: it is
+        # resolved to the Pro member for model-agnostic setup, then routed per phase below.
         backend = payload.get("backend") or config.DEFAULT_BACKEND
-        if backend not in config.BACKENDS:
+        auto_mode = (backend == config.AUTO_BACKEND)
+        if not auto_mode and backend not in config.BACKENDS:
             backend = config.DEFAULT_BACKEND
-        cfg = config.BACKENDS[backend]
-        client = clients[backend]
+        setup_backend = config.AUTO_PLANNER_MODEL if auto_mode else backend
+        cfg = config.BACKENDS[setup_backend]
+        client = clients[setup_backend]
 
         # DeepSeek requires a real API key; fail fast with a clear message instead of a
         # confusing 401 from the upstream service when the key was never configured.
@@ -1253,9 +1687,23 @@ class Handler(BaseHTTPRequestHandler):
 
         # DeepSeek thinking mode + thinking level (reasoning effort). All abilities are on by default.
         thinking = bool(payload.get("enable_thinking", True))
-        reasoning_effort = (payload.get("reasoning_effort") or "").strip()
-        if reasoning_effort not in config.REASONING_EFFORT_OPTIONS:
-            reasoning_effort = cfg.get("reasoning_effort") or config.DEEPSEEK_REASONING_EFFORT
+        reasoning_effort = config.normalize_reasoning_effort(
+            (payload.get("reasoning_effort") or "").strip()
+            or cfg.get("reasoning_effort") or config.DEEPSEEK_REASONING_EFFORT)
+
+        if auto_mode:
+            if mode == "plan" or not folder:
+                # Auto routing needs Ask/Agent mode and a working folder; Plan mode stays read-only,
+                # so it falls back to the Pro single-model path.
+                auto_mode = False
+                backend = config.AUTO_PLANNER_MODEL
+                cfg = config.BACKENDS[backend]
+                client = clients[backend]
+            else:
+                self._run_auto_agent(wfile, messages, max_tokens, temperature, top_p, folder,
+                                     enable_thinking=thinking, mode=mode, run_id=run_id,
+                                     reasoning_effort=reasoning_effort, zh=zh)
+                return
 
         if agent_mode and folder:
             self._run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, folder,
@@ -1263,10 +1711,13 @@ class Handler(BaseHTTPRequestHandler):
                             reasoning_effort=reasoning_effort, zh=zh)
             return
 
-        # Request-level parameters: DeepSeek controls thinking via extra_body + reasoning_effort.
-        create_extra = {}
+        # Request-level parameters: DeepSeek controls thinking via the `thinking` extra_body flag.
+        # Send `disabled` explicitly when the toggle is off (thinking is enabled by default);
+        # `reasoning_effort` only applies while thinking is enabled.
+        create_extra = {
+            "extra_body": {"thinking": {"type": "enabled" if thinking else "disabled"}},
+        }
         if thinking:
-            create_extra["extra_body"] = {"thinking": {"type": "enabled"}}
             create_extra["reasoning_effort"] = reasoning_effort
 
         # Concurrency limit: avoid the model being overwhelmed by too many requests
@@ -1342,7 +1793,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             usage = usage_acc
 
-        _emit_usage(wfile, usage, start_time, first_token_time)
+        _emit_usage(wfile, usage, start_time, first_token_time, model=cfg["model"])
         sse(wfile, {"type": "done"})
 
     def _run_agent(self, wfile, client, cfg, messages, max_tokens, temperature, top_p, folder,
@@ -1351,6 +1802,13 @@ class Handler(BaseHTTPRequestHandler):
         agent.run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, folder,
                         enable_thinking=enable_thinking, mode=mode, run_id=run_id,
                         reasoning_effort=reasoning_effort, zh=zh)
+
+    def _run_auto_agent(self, wfile, messages, max_tokens, temperature, top_p, folder,
+                        enable_thinking=True, mode="ask", run_id=None, reasoning_effort=None, zh=False):
+        """Auto model entry point: Pro plans the route, then the agent loop routes Pro/Flash."""
+        agent.run_auto_agent(wfile, messages, max_tokens, temperature, top_p, folder,
+                             enable_thinking=enable_thinking, mode=mode, run_id=run_id,
+                             reasoning_effort=reasoning_effort, zh=zh)
 
 # ------------------------- Graceful shutdown -------------------------
 # The active HTTP server, so signal/console handlers can request a clean stop. `shutdown()` must

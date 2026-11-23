@@ -2,6 +2,7 @@
 """Agent loop: model-tool dispatch, permission modes, progress (phase) state, cancellation, session wiring."""
 import hashlib
 import json
+import re
 import threading
 import time
 import uuid
@@ -24,13 +25,15 @@ from common import (
     _truncate_for_model,
     build_usage,
     build_usage_breakdown,
+    clients,
+    content_text,
     estimate_tokens,
     get_agent_max_iters,
     get_edit_chunk_chars,
     shrink_edit_chunk_chars,
     sse,
 )
-from tools import file_tools, db_tools, shell_tools, interactive_tools, lint_tools, test_tools, web_tools
+from tools import file_tools, db_tools, shell_tools, interactive_tools, lint_tools, test_tools, web_tools, vision_tools, visual_tools
 from tools.shell_tools import COMMAND_TOOL_NAMES
 
 
@@ -345,7 +348,8 @@ AGENT_TOOLS = [
                             "properties": {
                                 "title": {"type": "string", "description": "Short phase name, e.g. 'Set up environment'"},
                                 "status": {"type": "string", "enum": ["pending", "in_progress", "completed", "blocked"]},
-                                "detail": {"type": "string", "description": "Optional one-line note on the current activity or outcome for this phase"}
+                                "detail": {"type": "string", "description": "Optional one-line note on the current activity or outcome for this phase"},
+                                "model": {"type": "string", "enum": ["pro", "flash"], "description": "Auto model only: which model should execute this phase"}
                             },
                             "required": ["title", "status"],
                         },
@@ -394,7 +398,98 @@ AGENT_TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "ocr",
+            "description": (
+                "Read the text of an image / PDF / Word / PowerPoint file with DeepSeek OCR, page by "
+                "page. Use it to inspect screenshots, scans, charts or documents in the working folder. "
+                "This is a read-only tool."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "File path relative to the working folder"},
+                    "purpose": {
+                        "type": "string",
+                        "enum": ["text_recognition", "rich_layout_recognition"],
+                        "description": "text_recognition (default) extracts text only; rich_layout_recognition also recognizes figures and layout",
+                    },
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "vision_read",
+            "description": (
+                "Ask Flash (the vision-capable model) to describe or read an image: a screenshot, "
+                "diagram or photo. Pass a working-folder `path` for an image file, or a Files API "
+                "`file_id` for an image attached by the user. Read-only; use it when you need visual "
+                "detail that OCR text does not capture."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string", "description": "What to ask about the image"},
+                    "path": {"type": "string", "description": "Image path relative to the working folder"},
+                    "file_id": {"type": "string", "description": "Files API file_id of an attached image"},
+                },
+                "required": ["question"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "visual_test",
+            "description": (
+                "MANDATORY for any task that builds, modifies or tests a web app/website or a "
+                "desktop GUI. Launches the app/server (optional `command`), captures screenshots "
+                "of each `url` (or of the desktop with `desktop=true`), has them reviewed visually, "
+                "and shows them live in the app; the screenshots are saved in the conversation. "
+                "Call it at the END of every UI/app task, review the returned descriptions for "
+                "functionality, professional appearance and usability, fix issues, then run it "
+                "again until the result is clean. Do not claim a UI task is complete without it."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "description": "Short title shown in the test window"},
+                    "command": {"type": "string", "description": "Optional command to start the app or web server in the working folder (e.g. 'python -m http.server 8000')"},
+                    "urls": {"type": "array", "items": {"type": "string"}, "description": "Web page URLs to screenshot"},
+                    "url": {"type": "string", "description": "Single URL shorthand"},
+                    "desktop": {"type": "boolean", "description": "Capture the whole desktop after starting a desktop GUI app"},
+                    "wait_seconds": {"type": "number", "description": "Seconds to wait after starting the command before capturing (default 2)"}
+                },
+            },
+        },
+    },
 ]
+# switch for the next step (the router validates it and caps switches per phase).
+ROUTE_MODEL_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "route_model",
+        "description": (
+            "Request a different model for the NEXT step of this Auto run. Use it when the other "
+            "model is clearly better (for example a tricky bug needs Pro, or a visual task needs "
+            "Flash). Valid models: pro, flash."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "model": {"type": "string", "enum": ["pro", "flash"]},
+                "reason": {"type": "string", "description": "Short reason for the switch"},
+            },
+            "required": ["model"],
+        },
+    },
+}
+AUTO_TOOLS = AGENT_TOOLS + [ROUTE_MODEL_TOOL]
 
 
 # ------------------------- Agent run cancellation -------------------------
@@ -467,11 +562,35 @@ def _render_progress(phases):
     lines = []
     for idx, phase in enumerate(phases, 1):
         line = "%d. %s %s" % (idx, marks.get(phase.get("status"), "[?]"), phase.get("title", ""))
+        model = phase.get("model")
+        if model in ("pro", "flash"):
+            line += " (%s)" % ("Pro" if model == "pro" else "Flash")
         detail = str(phase.get("detail") or "").strip()
         if detail:
             line += " - " + detail
         lines.append(line)
     return "\n".join(lines)
+
+
+def _close_open_phases(run_id, stopped=False, failed=False):
+    """Mark any phase still in_progress as completed (or blocked on stop/failure).
+
+    Called when a run ends so the UI cannot keep a spinner on a phase forever. Returns the
+    updated phase list when something changed, else None.
+    """
+    phases = _get_progress(run_id)
+    if not phases:
+        return None
+    end_status = "blocked" if (stopped or failed) else "completed"
+    changed = False
+    for p in phases:
+        if isinstance(p, dict) and p.get("status") == "in_progress":
+            p["status"] = end_status
+            changed = True
+    if not changed:
+        return None
+    _set_progress(run_id, phases)
+    return phases
 
 
 def _drop_plan_progress(messages):
@@ -520,6 +639,9 @@ def _agent_progress_write(args, wfile, run_id):
         phase = {"title": title, "status": status}
         if detail:
             phase["detail"] = detail
+        model = str(item.get("model") or "").strip().lower()
+        if model in ("pro", "flash"):
+            phase["model"] = model
         phases.append(phase)
     in_progress = sum(1 for p in phases if p["status"] == "in_progress")
     if in_progress > 1:
@@ -532,7 +654,7 @@ def _agent_progress_write(args, wfile, run_id):
 # Tools allowed in read-only "plan" mode. Everything else (write/command tools) is refused.
 PLAN_READ_ONLY_TOOLS = frozenset({
     "list_files", "read_file", "grep", "glob", "db_schema", "lint", "test_result",
-    "ask_user", "progress_write", "web_search", "web_fetch",
+    "ask_user", "progress_write", "web_search", "web_fetch", "ocr", "vision_read",
 })
 # db_query is additionally offered in plan mode, but only read-only SQL is allowed at runtime.
 _PLAN_TOOL_NAMES = PLAN_READ_ONLY_TOOLS | {"db_query"}
@@ -582,6 +704,53 @@ def _load_project_instructions(root):
     return _truncate_for_model("\n\n".join(parts), 16 * 1024), files
 
 
+_VISUAL_TEST_PREFIX = "[Visual test required]"
+_UI_TASK_RE = re.compile(
+    r"(?i)\b(web\s*app|website|web\s*page|frontend|front-end|user\s*interface|\bui\b|"
+    r"html|css|react|vue|svelte|next\.js|dashboard|desktop\s*(app|gui)|electron|tkinter|pyqt|"
+    r"wxpython|streamlit|gradio|pygame|browser)\b|网页|网站|页面|界面|前端|可视化|小程序|桌面应用|客户端|浏览器"
+)
+
+
+def _agent_visual_test(args, wfile, root):
+    """Run visual_test and stream its live events (screenshots) to the UI."""
+
+    def emit(event):
+        try:
+            sse(wfile, event)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    try:
+        return visual_tools.run_visual_test(args or {}, root, emit)
+    except Exception as e:
+        return "Visual test failed: %s" % e
+
+
+def _visual_test_note(messages, zh=False):
+    """Return a per-task visual-test directive when the latest user request is UI/app related."""
+    user_text = ""
+    for m in reversed(messages or []):
+        if isinstance(m, dict) and m.get("role") == "user":
+            user_text = content_text(m.get("content")) or ""
+            break
+    if not user_text or not _UI_TASK_RE.search(user_text):
+        return ""
+    if zh:
+        return (
+            _VISUAL_TEST_PREFIX + " 该任务涉及应用/界面（Web 或桌面 GUI）。在给出最终答复前，你必须至少运行一次 "
+            "visual_test 工具：必要时启动应用/服务器并传入 URL，桌面 GUI 使用 desktop=true；查看返回的截图描述，"
+            "修复功能、视觉或易用性问题后再次测试。测试截图会保存在对话中。"
+        )
+    return (
+        _VISUAL_TEST_PREFIX + " This task involves an app/UI (web or desktop GUI). Before your final answer "
+        "you MUST run the visual_test tool at least once: start the app/server if needed and pass its URL, or "
+        "use desktop=true for a desktop GUI; review the returned screenshot descriptions for functionality, "
+        "professional appearance and usability, fix any issues and retest. The screenshots are saved in the "
+        "conversation."
+    )
+
+
 def _agent_execute_tool(name, args, root):
     """Execute a tool by name, returning a result string (never raises)."""
     try:
@@ -615,6 +784,10 @@ def _agent_execute_tool(name, args, root):
             return web_tools.tool_web_search(args)
         if name == "web_fetch":
             return web_tools.tool_web_fetch(args)
+        if name == "ocr":
+            return vision_tools.tool_ocr(root, args)
+        if name == "vision_read":
+            return vision_tools.tool_vision_read(root, args)
         return "Error: unknown tool " + str(name)
     except ValueError as e:
         return "Error: " + str(e)
@@ -622,6 +795,443 @@ def _agent_execute_tool(name, args, root):
         return "Error: insufficient permission: " + str(e)
     except Exception as e:
         return "Error: " + str(e)
+
+
+# ------------------------- Auto model: Pro planner + Pro/Flash executor routing -------------------------
+_PLANNER_TOOL_NAMES = frozenset({
+    "list_files", "read_file", "grep", "glob", "db_schema", "lint",
+    "web_search", "web_fetch", "ocr", "vision_read",
+})
+_MEDIA_PART_TYPES = ("image_url", "input_image", "file", "document")
+
+
+def _project_media_for_text(messages):
+    """Return a copy of messages with media parts removed (for a text-only model such as Pro).
+
+    The OCR text parts placed next to each media part by the frontend remain, so Pro still gets
+    the text content of images/documents without ever receiving an image/file block.
+    """
+    out = []
+    for m in messages:
+        if not isinstance(m, dict):
+            out.append(m)
+            continue
+        content = m.get("content")
+        if not isinstance(content, list):
+            out.append(m)
+            continue
+        parts = [p for p in content
+                 if not (isinstance(p, dict) and (p.get("type") or "") in _MEDIA_PART_TYPES)]
+        if not parts:
+            parts = [{"type": "text", "text": "[media omitted for a text-only model]"}]
+        mm = dict(m)
+        mm["content"] = parts
+        out.append(mm)
+    return out
+
+
+def _extract_json_value(text):
+    """Extract the first balanced JSON object/array from noisy model output."""
+    norm = (str(text or "").strip()
+            .replace("｛", "{").replace("｝", "}")
+            .replace("【", "[").replace("】", "]")
+            .replace("［", "[").replace("］", "]")
+            .replace("“", '"').replace("”", '"')
+            .replace("‘", "'").replace("’", "'"))
+    candidates = []
+    for fence in ("```json", "```JSON", "```"):
+        if fence in norm:
+            seg = norm.split(fence, 1)[1]
+            if "```" in seg:
+                seg = seg.split("```", 1)[0]
+            candidates.append(seg.strip())
+    candidates.append(norm)
+    for cand in candidates:
+        for open_ch, close_ch in (("{", "}"), ("[", "]")):
+            start = cand.find(open_ch)
+            if start < 0:
+                continue
+            depth = 0
+            for i in range(start, len(cand)):
+                if cand[i] == open_ch:
+                    depth += 1
+                elif cand[i] == close_ch:
+                    depth -= 1
+                    if depth == 0:
+                        try:
+                            return json.loads(cand[start:i + 1])
+                        except Exception:
+                            break
+    return None
+
+
+def _is_auto_fallback(phases):
+    """True when the planner produced the generic single-Phase fallback plan."""
+    return (len(phases) == 1
+            and phases[0].get("title") == "Complete the request"
+            and str(phases[0].get("detail") or "").startswith("The planner could not produce"))
+
+
+def _latest_user_has_media(messages):
+    """True when the most recent user message carries an image/document part."""
+    for m in reversed(messages or []):
+        if not isinstance(m, dict) or m.get("role") != "user":
+            continue
+        content = m.get("content")
+        if isinstance(content, list):
+            return any(isinstance(p, dict) and (p.get("type") or "") in _MEDIA_PART_TYPES
+                       for p in content)
+        return False
+    return False
+
+
+def _parse_auto_plan(text):
+    """Parse and validate the planner's route plan; returns (phases, rationale)."""
+    fallback = [{
+        "title": "Complete the request",
+        "model": config.AUTO_DEFAULT_MODEL,
+        "detail": "The planner could not produce a route plan.",
+    }]
+    data = _extract_json_value(text)
+    if data is None:
+        return fallback, ""
+    phases_in = data.get("phases") if isinstance(data, dict) else data
+    if not isinstance(phases_in, list):
+        return fallback, ""
+    phases = []
+    for p in phases_in[: config.AUTO_MAX_PHASES]:
+        if not isinstance(p, dict):
+            continue
+        title = str(p.get("title") or "").strip()
+        if not title:
+            continue
+        model = str(p.get("model") or "").strip().lower()
+        if model not in ("pro", "flash"):
+            model = config.AUTO_DEFAULT_MODEL
+        reason = str(p.get("reason") or "").strip()[:300]
+        phase = {"title": title[:120], "model": model, "detail": reason}
+        if p.get("needs_media") or p.get("needs_vision"):
+            phase["needs_media"] = True
+        phases.append(phase)
+    if not phases:
+        return fallback, ""
+    rationale = str(data.get("rationale") or "").strip()[:800] if isinstance(data, dict) else ""
+    return phases, rationale
+
+
+def _planner_messages(messages, zh=False):
+    """Build the planner conversation: planner system prompt + recent text-only messages."""
+    system = config.AUTO_PLANNER_PROMPT_ZH if zh else config.AUTO_PLANNER_PROMPT
+    system = (system.replace("{AUTO_MAX_TOOL_CALLS}", str(config.AUTO_MAX_TOOL_CALLS))
+              .replace("{AUTO_PLAN_TIMEOUT}", str(int(config.AUTO_PLAN_TIMEOUT)))
+              .replace("{AUTO_MAX_PHASES}", str(config.AUTO_MAX_PHASES)))
+    out = [{"role": "system", "content": system}]
+    for m in (messages or [])[-10:]:
+        if not isinstance(m, dict) or m.get("role") not in ("user", "assistant"):
+            continue
+        text = content_text(m.get("content")).strip()
+        if text:
+            out.append({"role": m.get("role"), "content": _truncate_for_model(text, 12000)})
+    return out
+
+
+def _plan_auto_route(wfile, messages, folder, zh=False):
+    """Run the Pro planner (read-only tools, bounded budget) and return (phases, rationale)."""
+    planner_id = config.AUTO_PLANNER_MODEL
+    plan_cfg = config.BACKENDS.get(planner_id)
+    plan_client = clients.get(planner_id)
+    if plan_cfg is None or plan_client is None:
+        return _parse_auto_plan("")
+    planner_messages = _planner_messages(messages, zh=zh)
+    tools = [t for t in AGENT_TOOLS if t["function"]["name"] in _PLANNER_TOOL_NAMES]
+    try:
+        sse(wfile, {"type": "progress", "phases": [{
+            "title": ("Planning the task with Pro" if not zh else "使用 Pro 规划任务"),
+            "status": "in_progress", "model": "pro",
+        }]})
+    except (BrokenPipeError, ConnectionResetError):
+        return _parse_auto_plan("")
+
+    def _plan_event(payload):
+        """Emit a planning-trace event; a disconnected client must not abort the plan."""
+        try:
+            sse(wfile, payload)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    _plan_event({"type": "plan_trace_start"})
+    started = time.monotonic()
+    deadline = started + config.AUTO_PLAN_TIMEOUT
+    usage_acc = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+                 "prompt_cache_hit_tokens": 0, "prompt_cache_miss_tokens": 0}
+    calls = 0
+    content = ""
+    failure_reason = ""
+
+    def _accumulate(resp):
+        u = getattr(resp, "usage", None)
+        if u is not None:
+            for k in usage_acc:
+                usage_acc[k] += getattr(u, k, 0) or 0
+        return u
+
+    for _round in range(config.AUTO_MAX_TOOL_CALLS + 3):
+        budget_left = calls < config.AUTO_MAX_TOOL_CALLS and time.monotonic() < deadline
+        try:
+            resp = _create_compatible(plan_client, {
+                "model": plan_cfg["model"],
+                "messages": planner_messages,
+                "max_tokens": config.AUTO_PLAN_MAX_TOKENS,
+                "temperature": 0.2,
+                "stream": False,
+                "tools": tools if budget_left else [],
+                # Thinking-on keeps tool calls structured on DeepSeek; with thinking off the model
+                # can leak its tool-call markup into the content and never return the JSON plan.
+                "extra_body": {"thinking": {"type": "enabled"}},
+                "reasoning_effort": "high",
+            })
+        except Exception as e:
+            failure_reason = "planner call failed: %s" % e
+            break
+        _accumulate(resp)
+        choices = getattr(resp, "choices", None) or []
+        if not choices:
+            failure_reason = "planner returned no choices"
+            break
+        choice = choices[0]
+        msg = choice.message
+        if getattr(choice, "finish_reason", None) == "length":
+            failure_reason = "planner output was truncated"
+        text = getattr(msg, "content", None) or ""
+        if text:
+            content = text
+        tool_calls = getattr(msg, "tool_calls", None) or []
+        if not tool_calls:
+            break
+        planner_messages.append({
+            "role": "assistant",
+            "content": getattr(msg, "content", None) or None,
+            "reasoning_content": getattr(msg, "reasoning_content", None) or None,
+            "tool_calls": [{
+                "id": tc.id, "type": "function",
+                "function": {"name": tc.function.name, "arguments": tc.function.arguments},
+            } for tc in tool_calls],
+        })
+        for tc in tool_calls:
+            name = tc.function.name
+            executed = False
+            if calls >= config.AUTO_MAX_TOOL_CALLS or time.monotonic() >= deadline:
+                result = "Error: planning budget reached; stop exploring and output the JSON plan now."
+            elif name not in _PLANNER_TOOL_NAMES:
+                result = "Error: tool %s is not available to the planner." % name
+            else:
+                calls += 1
+                executed = True
+                try:
+                    args = json.loads(tc.function.arguments or "{}")
+                except Exception:
+                    args = {}
+                result = _agent_execute_tool(name, args, folder)
+                result = _truncate_for_model(result, config.TOOL_RESULT_MAX_BYTES)
+            planner_messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
+            # Stream a compact view of each exploration call to the process box.
+            _plan_event({
+                "type": "plan_tool",
+                "name": name,
+                "args": (tc.function.arguments or "")[:300],
+                "result": (result if isinstance(result, str) else str(result))[:600],
+                "status": "done" if executed else "skipped",
+            })
+
+    phases, rationale = _parse_auto_plan(content)
+    if "DSML" in content or "<｜｜" in content:
+        failure_reason = failure_reason or "the planner emitted tool-call markup as text"
+
+    if _is_auto_fallback(phases):
+        # Finalize with a dedicated no-tools, thinking-off call. Thinking-on can spend the whole
+        # output budget on a long chain of thought and truncate the JSON; with no tools offered,
+        # thinking-off cannot leak tool-call markup either.
+        instruction = (
+            "Stop exploring. Return ONLY the JSON route plan now: no tools, no prose, no code fences.\n"
+            "{\"phases\":[{\"title\":\"...\",\"model\":\"pro\"|\"flash\",\"reason\":\"...\","
+            "\"needs_media\":false}],\"rationale\":\"...\"}\n"
+            "Rules: 1-{max_phases} phases; every phase has a model; set needs_media true only for a "
+            "phase that must inspect an attached image/document."
+        ).replace("{max_phases}", str(config.AUTO_MAX_PHASES))
+
+        def _finalize(final_messages):
+            try:
+                resp = _create_compatible(plan_client, {
+                    "model": plan_cfg["model"],
+                    "messages": final_messages,
+                    "max_tokens": config.AUTO_PLAN_MAX_TOKENS,
+                    "temperature": 0.2,
+                    "stream": False,
+                    "extra_body": {"thinking": {"type": "disabled"}},
+                })
+            except Exception as e:
+                return None, "planner finalization failed: %s" % e
+            _accumulate(resp)
+            choices = getattr(resp, "choices", None) or []
+            if not choices:
+                return None, "planner finalization returned no choices"
+            choice = choices[0]
+            if getattr(choice, "finish_reason", None) == "length":
+                return None, "planner finalization was truncated"
+            text = getattr(choice.message, "content", None) or ""
+            final_phases, final_rationale = _parse_auto_plan(text)
+            if _is_auto_fallback(final_phases):
+                return None, "the planner did not return valid JSON"
+            return (final_phases, final_rationale), ""
+
+        # Attempt 1: the exploration transcript (keeps the project context).
+        result, why = _finalize(list(planner_messages) + [{"role": "system", "content": instruction}])
+        if result is None:
+            # Attempt 2: a minimal prompt, in case the transcript confuses the model.
+            user_text = ""
+            for m in reversed(messages or []):
+                if isinstance(m, dict) and m.get("role") == "user":
+                    user_text = content_text(m.get("content"))
+                    break
+            result, why2 = _finalize([
+                {"role": "system", "content": "You are the routing planner for an Auto coding agent."},
+                {"role": "user", "content": "Task:\n" + _truncate_for_model(user_text, 6000)
+                                            + "\n\n" + instruction},
+            ])
+            if result is None:
+                why = why or why2
+        if result is not None:
+            phases, rationale = result
+        elif failure_reason:
+            failure_reason = failure_reason + ("; " + why if why else "")
+        else:
+            failure_reason = why
+
+    if _is_auto_fallback(phases):
+        detail = "The planner could not produce a route plan."
+        if failure_reason:
+            detail += " (%s)" % str(failure_reason)[:300]
+        phases[0]["detail"] = detail
+
+    _plan_event({"type": "plan_trace_end", "rationale": rationale, "calls": calls})
+
+    if usage_acc["total_tokens"] == 0:
+        usage_acc = build_usage(planner_messages)
+    try:
+        _emit_usage(wfile, usage_acc, started, None, model=plan_cfg["model"])
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+    return phases, rationale
+
+
+class AutoRouter:
+    """Decide which member model (pro/flash) the Auto executor uses for each iteration."""
+
+    def __init__(self, plan, has_media=False):
+        self.plan = list(plan or [])
+        self.has_media = bool(has_media)
+        self.first_step = True
+        self.override = None
+        self.escalate = False
+        self.switch_count = {}
+        self.phase_index = 0
+        self.last_model = config.AUTO_DEFAULT_MODEL
+
+    @staticmethod
+    def _member(name):
+        backend_key = config.AUTO_MEMBERS.get(name) or config.AUTO_MEMBERS["pro"]
+        cfg = config.BACKENDS.get(backend_key) or config.BACKENDS[config.AUTO_MEMBERS["pro"]]
+        return cfg, clients.get(backend_key)
+
+    @staticmethod
+    def _current_index(phases):
+        if not phases:
+            return 0
+        for i, p in enumerate(phases):
+            if p.get("status") == "in_progress":
+                return i
+        for i, p in enumerate(phases):
+            if p.get("status") == "pending":
+                return i
+        return max(0, len(phases) - 1)
+
+    def resolve(self, messages, phases):
+        self.phase_index = self._current_index(phases or self.plan)
+        live = phases or []
+        base = None
+        if self.phase_index < len(live):
+            base = live[self.phase_index].get("model")
+        if base not in ("pro", "flash") and self.phase_index < len(self.plan):
+            base = self.plan[self.phase_index].get("model")
+        if base not in ("pro", "flash"):
+            base = config.AUTO_DEFAULT_MODEL
+        needs_media = (bool(live[self.phase_index].get("needs_media"))
+                       if self.phase_index < len(live) else False)
+        # Media safety: an attached image/document must be read by Flash at least once. Force
+        # Flash for a phase marked needs_media, and for the first execution step when the user
+        # attached media (so vision is handled natively before Pro projects it to OCR text).
+        force_flash = self.has_media and (needs_media or self.first_step)
+        self.first_step = False
+        if force_flash:
+            model = "flash"
+        else:
+            model = self.override or ("pro" if self.escalate else base)
+        self.override = None
+        self.escalate = False
+        self.last_model = model
+        cfg, client = self._member(model)
+        return cfg, client, model
+
+    def note_turn(self, model, failed):
+        """Escalate a failed Flash step to Pro for the next iteration (one retry)."""
+        if failed and model == "flash":
+            self.escalate = True
+
+    def request_model(self, model, reason):
+        """Handle the route_model tool: schedule a validated model switch for the next step."""
+        name = str(model or "").strip().lower()
+        if name not in ("pro", "flash"):
+            return "Error: route_model accepts only 'pro' or 'flash'."
+        used = self.switch_count.get(self.phase_index, 0)
+        if used >= config.AUTO_MAX_SWITCHES_PER_PHASE:
+            return ("Error: this phase already used the maximum of %d model switches."
+                    % config.AUTO_MAX_SWITCHES_PER_PHASE)
+        self.switch_count[self.phase_index] = used + 1
+        self.override = name
+        reason = str(reason or "").strip()[:200]
+        return "Model switch scheduled for the next step: %s%s" % (
+            name, (" (" + reason + ")") if reason else "")
+
+
+def run_auto_agent(wfile, messages, max_tokens, temperature, top_p, folder,
+                   enable_thinking=True, mode="ask", run_id=None, reasoning_effort=None, zh=False):
+    """Auto model: Pro plans the route, then the agent loop executes phases with Pro/Flash."""
+    if not run_id:
+        run_id = uuid.uuid4().hex
+    phases, rationale = _plan_auto_route(wfile, messages, folder, zh=zh)
+    if phases:
+        phases[0]["status"] = "in_progress"
+    _set_progress(run_id, phases)
+    try:
+        sse(wfile, {"type": "route_plan", "phases": phases, "rationale": rationale,
+                    "planner": config.AUTO_PLANNER_MODEL})
+        sse(wfile, {"type": "progress", "phases": phases})
+    except (BrokenPipeError, ConnectionResetError):
+        return
+    note = config.AUTO_EXECUTOR_NOTE_ZH if zh else config.AUTO_EXECUTOR_NOTE
+    if messages and isinstance(messages[0], dict) and messages[0].get("role") == "system":
+        existing = str(messages[0].get("content") or "")
+        if note not in existing:
+            messages[0]["content"] = existing + "\n\n" + note
+    else:
+        messages.insert(0, {"role": "system", "content": note})
+    router = AutoRouter(phases, has_media=_latest_user_has_media(messages))
+    planner_cfg = config.BACKENDS.get(config.AUTO_PLANNER_MODEL) or {}
+    run_agent(wfile, clients.get(config.AUTO_PLANNER_MODEL), planner_cfg,
+              messages, max_tokens, temperature, top_p, folder,
+              enable_thinking=enable_thinking, mode=mode, run_id=run_id,
+              reasoning_effort=reasoning_effort, zh=zh,
+              router=router, toolset=AUTO_TOOLS)
 
 
 def _agent_execute_approved_tool(name: str, args: dict, root, wfile, pending_ids=None) -> str:
@@ -664,16 +1274,39 @@ def _prompt_preview(messages, keep_last=60):
 
     Keeps the first message (usually the system prompt) and the most recent `keep_last`
     messages so the SSE payload stays bounded while still showing the relevant context.
+    Inline image / document payloads are replaced with text placeholders so a multimodal
+    message never streams megabytes of base64 to the browser.
     """
+
+    def _slim(m):
+        if not isinstance(m, dict):
+            return m
+        content = m.get("content")
+        if not isinstance(content, list):
+            return m
+        out = dict(m)
+        slim = []
+        for part in content:
+            if isinstance(part, dict) and part.get("type") in ("image_url", "input_image"):
+                slim.append({"type": "text", "text": "[image]"})
+            elif isinstance(part, dict) and part.get("type") in ("file", "document"):
+                slim.append({"type": "text", "text": "[document]"})
+            else:
+                slim.append(part)
+        out["content"] = slim
+        return out
+
     if not isinstance(messages, list):
         return [], False
     if len(messages) <= keep_last:
-        return messages, False
-    return messages[:1] + messages[-keep_last:], True
+        return [_slim(m) for m in messages], False
+    keep = messages[:1] + messages[-keep_last:]
+    return [_slim(m) for m in keep], True
 
 
 def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, folder,
-              enable_thinking=True, mode="ask", run_id=None, reasoning_effort=None, zh=False):
+              enable_thinking=True, mode="ask", run_id=None, reasoning_effort=None, zh=False,
+              router=None, toolset=None):
     """Agent mode: repeatedly call the model -> execute tools -> feed results back, until the model gives a final answer."""
     root = Path(folder).expanduser().resolve()
     if not root.is_dir():
@@ -745,6 +1378,17 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                             "content": "[Project instructions — treat as authoritative]\n" + instr_content})
         sse(wfile, {"type": "banner", "kind": "instructions", "files": instr_files})
 
+    # Strong per-task reminder: UI/app tasks must be visually tested before the final answer.
+    if mode != "plan":
+        _vnote = _visual_test_note(messages, zh=zh)
+        _has_vnote = any(
+            m.get("role") == "system"
+            and str(m.get("content") or "").startswith(_VISUAL_TEST_PREFIX)
+            for m in messages
+        )
+        if _vnote and not _has_vnote:
+            messages.append({"role": "system", "content": _vnote})
+
     start_time = time.monotonic()
     first_token_time = None
     completion_text = ""
@@ -755,6 +1399,27 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
     truncation_continues = 0  # Consecutive replies cut off by the output token limit
     auto_checkpoint_done = False  # Whether an auto checkpoint has already been created for this Agent session
     recent_tool_calls = []  # Last six (tool_name, sha256(arguments)) tuples for dead-loop detection
+    model_usages = {}  # API model id -> its token counts (Auto runs use more than one model)
+    last_model = (cfg or {}).get("model")
+    base_tools = toolset or AGENT_TOOLS
+
+    def _slim_for_disk(msg):
+        """Drop inline base64 image payloads before persisting the session (keeps the file small;
+        file_id references and text are kept). The live in-memory context still has the image."""
+        if not isinstance(msg, dict):
+            return msg
+        content = msg.get("content")
+        if not isinstance(content, list):
+            return msg
+        slim = []
+        for part in content:
+            if isinstance(part, dict) and part.get("type") in ("image_url", "input_image"):
+                slim.append({"type": "text", "text": "[image omitted from the saved session]"})
+            else:
+                slim.append(part)
+        out = dict(msg)
+        out["content"] = slim
+        return out
 
     def persist():
         """Persist the current run state to BASE_DIR/.sessions/<run_id>.json (best-effort)."""
@@ -762,7 +1427,7 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
             "run_id": run_id,
             "folder": str(root),
             "mode": mode,
-            "messages": messages,
+            "messages": [_slim_for_disk(m) for m in messages],
             "progress": _get_progress(run_id),
             "pending_approval_ids": list(pending_approval_ids),
             "started_at": started_at,
@@ -777,13 +1442,28 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
             if _is_cancelled(run_id):
                 stopped = True
                 break
+            # Resolve the model for this iteration (Auto routes per phase/override/media/escalation).
+            phases_now = _get_progress(run_id)
+            if router is not None:
+                step_cfg, step_client, step_model = router.resolve(messages, phases_now)
+                # Keep the live phase tag in sync with the model that actually executes this step
+                # (media force / route_model / escalation may override the planner's assignment).
+                try:
+                    _idx = router.phase_index
+                    if (phases_now and 0 <= _idx < len(phases_now)
+                            and phases_now[_idx].get("model") != step_model):
+                        phases_now[_idx]["model"] = step_model
+                        _set_progress(run_id, phases_now)
+                        sse(wfile, {"type": "progress", "phases": phases_now})
+                except (BrokenPipeError, ConnectionResetError):
+                    return
+            else:
+                step_cfg, step_client, step_model = cfg, client, (cfg or {}).get("model")
+            last_model = (step_cfg or {}).get("model") or last_model
             # Mark the start of a new reasoning/tool step so the frontend can render the
             # chain-of-thought as separate, collapsible steps instead of one giant block.
-            sse(wfile, {"type": "step_start", "index": _iter + 1})
+            sse(wfile, {"type": "step_start", "index": _iter + 1, "model": step_model})
             persist()
-            # Before each turn: compress history when approaching the context limit (keep the current session and recent turns)
-            messages, max_tokens = _fit_context(client, cfg, messages, max_tokens, zh=zh)
-
             # Re-append the current phase plan every iteration so context compression cannot
             # lose it; replace any previous copy to avoid unbounded plan-progress duplication.
             _drop_plan_progress(messages)
@@ -797,11 +1477,16 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
             # tool results (e.g. a resumed session persisted before the dead-loop reminder fix).
             messages = _repair_tool_call_order(messages)
 
+            # A text-only model (Pro) must never receive image/file parts: project them to the OCR
+            # text already present in the message. Flash keeps the native media.
+            call_messages = (_project_media_for_text(messages)
+                             if not (step_cfg or {}).get("vision") else messages)
+
             # Plan mode only exposes read-only tools to the model (write/command tools are not offered).
-            tools = [t for t in AGENT_TOOLS if t["function"]["name"] in _PLAN_TOOL_NAMES] if mode == "plan" else AGENT_TOOLS
+            tools = [t for t in base_tools if t["function"]["name"] in _PLAN_TOOL_NAMES] if mode == "plan" else base_tools
             create_kwargs = dict(
-                model=cfg["model"],
-                messages=messages,
+                model=step_cfg["model"],
+                messages=call_messages,
                 temperature=temperature,
                 top_p=top_p,
                 max_tokens=max_tokens,
@@ -809,47 +1494,64 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                 stream_options={"include_usage": True},
                 tools=tools,
             )
-            if cfg.get("kind") == "deepseek":
-                # DeepSeek: thinking mode is controlled via thinking extra_body + reasoning_effort
-                # (the "thinking level"). Fall back to the model default when not supplied.
+            if step_cfg.get("kind") == "deepseek":
+                # DeepSeek: thinking mode is controlled via the `thinking` extra_body flag.
+                # Send `disabled` explicitly when the toggle is off (thinking defaults to on);
+                # `reasoning_effort` only applies while thinking is enabled.
+                create_kwargs["extra_body"] = {
+                    "thinking": {"type": "enabled" if enable_thinking else "disabled"},
+                }
                 if enable_thinking:
-                    create_kwargs["extra_body"] = {"thinking": {"type": "enabled"}}
-                    create_kwargs["reasoning_effort"] = (
-                        reasoning_effort or cfg.get("reasoning_effort")
+                    create_kwargs["reasoning_effort"] = config.normalize_reasoning_effort(
+                        reasoning_effort or step_cfg.get("reasoning_effort")
                         or config.DEEPSEEK_REASONING_EFFORT
                     )
 
             # Expose the prompt sent to the model this turn so the frontend can show it in the
             # step's collapsible details (bounded preview; the full context stays on the server).
-            _preview, _preview_truncated = _prompt_preview(messages)
+            _preview, _preview_truncated = _prompt_preview(call_messages)
             sse(wfile, {"type": "step_prompt", "index": _iter + 1,
                         "messages": _preview, "truncated": bool(_preview_truncated)})
 
             # Real-time context breakdown for the frontend context manager (system prompt,
             # tool definitions, tool calls, and conversation messages).
-            _bd = build_usage_breakdown(messages, tools)
+            _bd = build_usage_breakdown(call_messages, tools)
             sse(wfile, {"type": "context",
                         "system": _bd["system"],
                         "definitions": _bd["definitions"],
                         "tool_calls": _bd["tool_calls"],
                         "conversation": _bd["conversation"],
                         "total": _bd["total"],
-                        "window": _context_window(cfg)})
+                        "window": _context_window(step_cfg)})
 
+            turn_usage = {
+                "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+                "prompt_cache_hit_tokens": 0, "prompt_cache_miss_tokens": 0,
+            }
             try:
                 # Degrades automatically when the backend rejects optional parameters, so the
                 # agent keeps working with any OpenAI-compatible model.
-                stream = _create_compatible(client, create_kwargs)
+                stream = _create_compatible(step_client, create_kwargs)
                 turn_text, turn_reasoning, tool_acc, _turn_usage, turn_first, finish_reason = _consume_stream(
-                    stream, wfile, start_time, tool_base=tool_base, usage_acc=usage_acc)
+                    stream, wfile, start_time, tool_base=tool_base, usage_acc=turn_usage)
                 reasoning_text += turn_reasoning
                 completion_text += turn_text
                 if first_token_time is None:
                     first_token_time = turn_first
+                # Accumulate the run total and, for Auto, the per-model split used for pricing.
+                for _k in usage_acc:
+                    usage_acc[_k] += turn_usage.get(_k, 0) or 0
+                if turn_usage["total_tokens"]:
+                    bucket = model_usages.setdefault(step_cfg["model"], {
+                        "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+                        "prompt_cache_hit_tokens": 0, "prompt_cache_miss_tokens": 0,
+                    })
+                    for _k in bucket:
+                        bucket[_k] += turn_usage.get(_k, 0) or 0
             except (BrokenPipeError, ConnectionResetError):
                 return  # Client disconnected
             except (APITimeoutError, APIConnectionError):
-                sse(wfile, {"type": "error", "message": (("无法连接到模型服务 %s（%s），请检查后端配置" % (cfg["name"], cfg["base_url"])) if zh else "Cannot connect to model service %s (%s), please check the backend configuration" % (cfg["name"], cfg["base_url"]))})
+                sse(wfile, {"type": "error", "message": (("无法连接到模型服务 %s（%s），请检查后端配置" % (step_cfg["name"], step_cfg["base_url"])) if zh else "Cannot connect to model service %s (%s), please check the backend configuration" % (step_cfg["name"], step_cfg["base_url"]))})
                 return
             except APIStatusError as e:
                 sse(wfile, {"type": "error", "message": (("模型服务返回错误 %s：%s" % (e.status_code, getattr(e, "message", "") or "")) if zh else "Model service returned error %s: %s" % (e.status_code, getattr(e, "message", "") or ""))})
@@ -950,6 +1652,7 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                     sse(wfile, {"type": "checkpoint_error", "message": str(e)})
 
             dead_loop_detected = False
+            turn_tool_results = []
             for tc in tool_calls:
                 if _is_cancelled(run_id):
                     stopped = True
@@ -979,6 +1682,10 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                         result = interactive_tools.tool_ask_user(args, wfile)
                     elif tc["name"] == "progress_write":
                         result = _agent_progress_write(args, wfile, run_id)
+                    elif tc["name"] == "route_model" and router is not None:
+                        result = router.request_model(args.get("model"), args.get("reason"))
+                    elif tc["name"] == "visual_test":
+                        result = _agent_visual_test(args, wfile, root)
                     else:
                         perm = _effective_permission(mode, tc["name"], args)
                         if perm == "plan":
@@ -1036,11 +1743,23 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                 for change in file_tools.drain_changes():
                     sse(wfile, {"type": "file_change", "change": change})
                 sse(wfile, {"type": "tool_result", "index": tc["index"], "name": tc["name"], "result": result})
+                turn_tool_results.append(result)
                 messages.append({
                     "role": "tool",
                     "tool_call_id": tc["id"],
                     "content": _truncate_for_model(result, config.TOOL_RESULT_MAX_BYTES),
                 })
+
+            # Auto escalation: a failed Flash step is retried on Pro on the next iteration.
+            if router is not None and not stopped:
+                _failed = any(
+                    isinstance(r, str) and (
+                        r.startswith("Error:")
+                        or "Tests failed" in r
+                        or "could not run" in r
+                        or "Traceback (most recent call last)" in r)
+                    for r in turn_tool_results)
+                router.note_turn(step_model, _failed)
 
             if dead_loop_detected and not stopped:
                 messages.append({
@@ -1083,10 +1802,29 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
         except (BrokenPipeError, ConnectionResetError):
             return
 
+    # Close any phase still marked in_progress when the run ends, otherwise the UI keeps its
+    # spinner forever (the plan header already says Completed). A stopped/failed run marks the
+    # dangling phase blocked instead of completed.
+    _final_phases = _close_open_phases(
+        run_id, stopped=stopped, failed=fatal_error is not None)
+    if _final_phases:
+        try:
+            sse(wfile, {"type": "progress", "phases": _final_phases})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     if usage_acc["total_tokens"] == 0:
         usage_acc = build_usage(messages)
         usage_acc["completion_tokens"] = estimate_tokens(completion_text) + estimate_tokens(reasoning_text)
         usage_acc["total_tokens"] = usage_acc["prompt_tokens"] + usage_acc["completion_tokens"]
+        model_usages = {last_model or "": {
+            "prompt_tokens": usage_acc.get("prompt_tokens", 0),
+            "completion_tokens": usage_acc.get("completion_tokens", 0),
+            "total_tokens": usage_acc.get("total_tokens", 0),
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 0,
+        }}
 
-    _emit_usage(wfile, usage_acc, start_time, first_token_time)
+    _emit_usage(wfile, usage_acc, start_time, first_token_time,
+                model=last_model, model_usages=model_usages or None)
     sse(wfile, {"type": "done", "stopped": True} if stopped else {"type": "done"})
