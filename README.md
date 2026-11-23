@@ -1,250 +1,238 @@
-# 武鲸（Kung Fu Whale）—— DeepSeek AI 编程助手
+<div align="center">
 
-一个**本地自托管**的 AI 编程助手 Web 应用，由 **DeepSeek** 大模型驱动。通过一个 API Key，即可在浏览器里与模型实时对话、查看**思考过程（Chain of Thought）**、实时监控 **Token 用量与生成速度**，并让一个**智能体（Agent）循环**在工作目录内自动读取、编写、编辑、测试和运行代码。
+<img src="docs/assets/hero-zh.jpg" alt="武鲸 · Kung Fu Whale — DeepSeek AI 编程助手" width="100%" />
 
-应用为 **DeepSeek 专属**：一个密钥即可解锁所有 DeepSeek 模型，无需配置其他服务商。
+<h1>武鲸 · Kung Fu Whale</h1>
 
-> 中文 | [English](README_en.md)
+<p><b>会写代码，也会亲眼看结果。</b><br/>
+一个本地自托管、DeepSeek 驱动的 AI 编程助手：Auto 路由、真实视觉验证、每秒费用与 Token 统计。</p>
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
+<p>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.8%2B-3776AB?logo=python&logoColor=white" alt="Python"></a>
+  <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
+  <img src="https://img.shields.io/badge/Agent-Auto%20routing-0F766E" alt="Auto routing">
+  <img src="https://img.shields.io/badge/Visual-testing%20built--in-0F766E" alt="Visual testing">
+</p>
 
----
+<p>
+  <a href="#-演示">演示</a>&nbsp;·&nbsp;
+  <a href="#-界面">界面</a>&nbsp;·&nbsp;
+  <a href="#-快速开始">快速开始</a>&nbsp;·&nbsp;
+  <a href="#-模型与权限模式">模型与模式</a>&nbsp;·&nbsp;
+  <a href="#-架构">架构</a>&nbsp;·&nbsp;
+  <a href="#-项目结构">项目结构</a>&nbsp;·&nbsp;
+  <a href="README_en.md">English</a>
+</p>
 
-## ✨ 功能特性
-
-- 💬 **流式对话** — ChatGPT 风格气泡、打字机效果、可中途停止生成、多会话历史记录。
-- 🧠 **深度思考** — 默认开启思考模式，推理链实时流式展示（可折叠）。
-- 🎚 **模型与思考等级** — 支持 `deepseek-flash` / `deepseek-v4-pro`，思考等级 low / medium / high。
-- 🌐 **中英双语** — 顶部一键切换界面语言；模型会自动跟随对话语言（中文提问就用中文思考与回答）。
-- 🌗 **明暗主题** — 顶部切换浅色 / 深色主题（默认浅色，偏好会被记住）。
-- 🤖 **智能体（Agent）循环** — 自动探索、规划、读写、编辑、删除文件，运行测试与命令，支持三种权限模式（Plan / Ask / Agent）。
-- 📋 **进程可视化** — 智能体每一步（思考、工具调用、工具结果）实时展开为任务列表，完成后自动收起。
-- 🗄 **数据库查看器** — 点击 `.db` 文件即可可视化浏览表 / 视图 / 字段结构、数据表格（筛选、排序、去重），并一键生成表关系图，高效管理 SQLite 数据库。
-- 🔍 **联网搜索** — 内置 `web_search` / `web_fetch` 工具，按需联网查证，可读取网页链接。
-- 📎 **文件附件** — 拖拽、粘贴或选择图片 / PDF / Word / Excel，自动提取文本并删除式管理。
-- 📊 **上下文管理** — 顶部实时展示上下文（输入）与输出 Token 用量，悬停可查看「系统提示词 / 工具定义 / 工具调用 / 对话消息」细分明细，支持一键压缩对话。
-- 🧮 **代码与公式** — highlight.js 高亮代码、KaTeX 渲染公式、HTML 块支持「▶ 运行」预览。
-- 🧩 **大文件分段写入** — 智能体分块写入大文件，失败自动缩小分块。
-- 💰 **余额监控** — 实时余额显示 + 单次交互成本估算（人民币/美元双币种、峰谷折扣）。
-- 🛠 **文件差异附录** — 每次编辑后自动展示文件变更（红色删除、绿色新增）。
-- 🖥 **内置工具链** — 文件浏览器、代码编辑器、终端、Python 运行器、检查点（快照/恢复）。
-- ⚡ **零框架依赖** — 后端仅用 Python 标准库 `http.server` + `openai` SDK。
+</div>
 
 ---
 
-## 📸 界面预览与演示
+## ✨ 为什么是武鲸
 
-**让智能体制作一个「2048」数字滑动游戏（完整演示动画）：**
+> 大多数 AI 编程工具在“生成完”就结束了。武鲸会在结束前**启动应用、截图、自己看一遍**；如果布局、对比度或可用性有问题，它会修改并再次验证。
 
-![制作 2048 游戏演示](docs/demo/2048-demo.gif)
-
-**2048 游戏运行效果：**
-
-![2048 游戏](docs/images/2048-game.png)
-
-**界面截图：**
-
-| 首页 | 智能体实时工作 |
-| --- | --- |
-| ![首页](docs/images/home.png) | ![智能体工作](docs/images/chat-streaming.png) |
-
-| 文件差异附录 | 上下文管理器（悬停查看细分） |
-| --- | --- |
-| ![文件差异](docs/images/file-diff.png) | ![上下文管理](docs/images/context-manager.png) |
-
-| 智能体任务列表（展开的进程） |
-| --- |
-| ![任务列表](docs/images/task-list.png) |
-
-| 数据库查看器 | 表关系可视化 |
-| --- | --- |
-| ![数据库查看](docs/images/db-viewer.png) | ![表关系图](docs/images/db-graph.png) |
+- **视觉验证，而不是“应该可以”** — 每个 Web / 桌面 UI 任务结束前，Agent 会运行 `visual_test`，用真实浏览器截图并交给视觉模型审查，截图保留在对话中。
+- **Auto：让合适的模型做合适的事** — Pro 先以只读方式探索、拆解阶段；执行时按阶段路由到 Pro 或 Flash，把图像/文档交给有原生视觉的 Flash。
+- **工作目录就是边界** — 文件读写限制在你选择的文件夹内；Plan / Ask / Agent 三种权限模式，重要操作由你决定。
+- **账目透明** — 每条回答的生成用时、预估费用，以及底部的余额、费用、平均速度、Token 用量**每秒刷新**；模型调用完成后自动校准为精确值。
+- **本地、轻量、可掌控** — 一个 API Key、一个 `python app.py`；后端仅依赖 Python 标准库与 `openai` SDK，前端是单文件应用。
 
 ---
 
-## 🏗️ 软件架构
+## 🎬 演示
 
-### 整体架构
+<div align="center">
+  <img src="docs/assets/hero-zh.gif" alt="武鲸：从一句话到可验证的咖啡店官网" width="800" />
+  <br/>
+  <sub>一句话 → Auto 规划 → 实现与检查 → 视觉验证 → 完成，所有证据留在对话里。</sub>
+</div>
 
-```
-┌────────────────────────────────────────────────────┐
-│                    浏览器（index.html）              │
-│  单页应用：聊天 UI / 设置 / 文件浏览器 / 编辑器 / 终端 │
-└──────────────────────┬─────────────────────────────┘
-                       │ HTTP + SSE（Server-Sent Events）
-┌──────────────────────▼─────────────────────────────┐
-│                 Python 后端（http.server）           │
-│  ┌──────────┐  ┌──────────┐  ┌───────────────────┐  │
-│  │ server.py │  │ agent.py │  │  tools/（文件/命令/ │  │
-│  │ 路由+SSE  │  │ 智能体循环│  │ 数据库/联网/测试…）│  │
-│  └──────────┘  └──────────┘  └───────────────────┘  │
-│  ┌──────────┐  ┌──────────┐  ┌───────────────────┐  │
-│  │ config.py │  │ common.py│  │ session/checkpoint │  │
-│  │ 集中配置   │  │ 共享状态  │  │ 会话/快照持久化     │  │
-│  └──────────┘  └──────────┘  └───────────────────┘  │
-└──────────────────────┬─────────────────────────────┘
-                       │ openai SDK
-┌──────────────────────▼─────────────────────────────┐
-│              DeepSeek API（chat / tools）            │
-└────────────────────────────────────────────────────┘
-```
-
-### 目录结构
-
-```
-kungfu-whale/
-├── app.py              # 入口：端口管理、启动、公共导出
-├── server.py           # HTTP 服务：路由、SSE、文件浏览、终端、优雅关闭
-├── agent.py            # 智能体循环：模型-工具调度、权限模式、进度、取消
-├── common.py           # 共享运行时状态、Token 估算、上下文压缩、SSE 助手
-├── config.py           # 集中配置（支持环境变量覆盖，DeepSeek 专属）
-├── checkpoints.py      # 工作目录快照 / 恢复
-├── session.py          # 智能体会话持久化（.sessions/*.json）
-├── python_env.py       # Python 环境探测与虚拟环境激活
-├── api_template.py     # DeepSeek 原始调用模板（复用 config.py）
-├── index.html          # 单页前端：聊天 UI、设置、i18n（中/英）、附件、引导
-├── whale-logo.svg      # 应用图标（武鲸）
-├── tools/              # 智能体工具实现（文件、命令、数据库、lint、测试、联网、交互）
-├── tests/              # 测试套件（无需联网）
-├── LICENSE             # Apache-2.0 许可证
-├── NOTICE              # 版权声明
-├── pyproject.toml      # 项目元数据 / 构建配置
-├── requirements.txt    # Python 依赖
-└── README*.md          # 说明文档
-```
+**演示中的页面与视觉测试截图来自真实运行**：Agent 在一个咖啡店项目中工作，启动本地服务，调用 `visual_test` 启动真实浏览器截图，并用视觉模型检查首屏、菜单和预约表单。
 
 ---
 
-## 📦 安装教程
+## 🖼 界面
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/assets/feature-auto-zh.jpg" alt="Auto 规划与阶段路由"><br/><sub><b>Auto 路由</b> — Pro 规划阶段，Flash 执行；过程可展开查看</sub></td>
+    <td width="50%" align="center"><img src="docs/assets/feature-visual-zh.jpg" alt="视觉测试窗口"><br/><sub><b>视觉验证</b> — 真实截图 + 视觉审查；测试结束自动关闭</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/feature-usage-zh.jpg" alt="实时费用与 Token 统计"><br/><sub><b>实时统计</b> — 用时、费用、余额、速度与 Token 每秒更新</sub></td>
+    <td align="center"><img src="docs/assets/feature-refs-zh.jpg" alt="文件引用与附件"><br/><sub><b>文件引用</b> — 拖拽文件，或输入 <code>#</code> 引用工作区文件作为上下文</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/feature-notebook-zh.jpg" alt="Notebook 运行与图片输出"><br/><sub><b>Notebook</b> — 持久内核、图片输出可放大、失败单元可一键 AI 修复</sub></td>
+    <td align="center"><img src="docs/assets/feature-db-zh.jpg" alt="SQLite 数据库与关系图"><br/><sub><b>数据库</b> — 表 / 字段 / 数据浏览，一键生成关系图</sub></td>
+  </tr>
+</table>
+
+---
+
+## 🚀 快速开始
 
 ### 环境要求
 
 - **Python 3.8+**
-- `openai` SDK（见 `requirements.txt`）
-- 一个 **DeepSeek API Key**（`sk-…`，到 <https://platform.deepseek.com/api_keys> 获取）
+- **Chrome 或 Edge**（推荐：本地文件夹访问与视觉测试需要）
+- 一个 **DeepSeek API Key**：<https://platform.deepseek.com/api_keys>
 
-### 安装步骤
+### 安装与启动
 
-```powershell
-# 1. 克隆仓库
+```bash
 git clone https://gitee.com/zhihengdeng/kungfu-whale.git
 cd kungfu-whale
 
-# 2.（推荐）创建并激活虚拟环境
+# 推荐使用虚拟环境
 python -m venv .venv
-.venv\Scripts\Activate.ps1      # Windows
-# source .venv/bin/activate     # macOS / Linux
+# Windows
+.venv\Scripts\Activate.ps1
+# macOS / Linux
+# source .venv/bin/activate
 
-# 3. 安装依赖
 pip install -r requirements.txt
-
-# 4.（可选）配置密钥：复制 .env.example 为 .env 并填入 DEEPSEEK_API_KEY
-# copy .env.example .env
-
-# 5. 启动服务（默认 http://127.0.0.1:8888）
 python app.py
-
-# 如需指定端口
-python app.py --port 8080
 ```
 
-启动后浏览器会自动打开 **http://127.0.0.1:8888**。首次打开会依次弹出：用户指南 → 密钥设置（若未检测到有效密钥）→ 选择工作文件夹 → 欢迎窗口。也可以在右上角 ⚙ **设置** 中手动填写 API Key。
+浏览器会自动打开 **http://127.0.0.1:8888**。首次打开：
 
-### 端口说明（默认 8888）
+1. **连接 DeepSeek** — 粘贴 API Key，立即测试连接；密钥只保存在服务端内存中，不写入磁盘。
+2. **选择工作文件夹** — 选择要处理的项目目录；Agent 只在该目录内读写文件。
+3. **开始对话** — 在底部选择模型与权限模式，描述你的需求即可。
 
-- 应用**默认固定使用 8888 端口**。
-- 若 8888 被占用（如上次未正常关闭的实例），应用会**自动关闭冲突进程并重新在 8888 上启动**，而不会静默切换端口。
-- 关闭应用（Ctrl+C / Ctrl+Break / 关闭控制台）时会释放端口并终止子进程（终端 / 运行中的脚本），方便下次启动。
+> 可选：复制 `.env.example` 为 `.env` 并填入 `DEEPSEEK_API_KEY`，启动时自动加载。
+>
+> 端口被占用时，应用会尝试关闭冲突进程并重新使用 8888；也可用 `python app.py --port 8080` 指定端口。
 
 ---
 
-## 🚀 使用说明
+## 🧠 模型与权限模式
 
-### 1. 配置密钥与模型
+### 模型
 
-点击右上角 ⚙ 打开**设置**：
+| 模型 | 适合 | 视觉 | 上下文 |
+| --- | --- | --- | --- |
+| `DeepSeek Flash` | 日常编码、快速迭代、文件/搜索工具 | 原生读图 | 1M |
+| `DeepSeek V4 Pro` | 复杂推理、架构设计与疑难问题 | 图片经 OCR | 1M |
+| `Auto` | 希望兼顾质量、成本和速度的任务 | Pro 规划，媒体交给 Flash | 1M |
 
-1. **DeepSeek API Key** — 唯一凭证，仅保存在服务端内存中，不落盘。
-2. **模型** — `deepseek-flash`（快速、支持图像）或 `deepseek-v4-pro`（能力更强）。
-3. **思考模式 / 思考等级** — 默认开启，可调 low / medium / high。
-4. **Temperature / Top-p / Max tokens** — 采样参数（默认 0.2 / 0.95 / 393216）。
+- 默认开启**思考模式**；思考强度支持 `low / high / max`。
+- `Auto` 先由 Pro 只读探索并制定阶段计划，执行时逐阶段路由；规划过程可在进程框中展开。
 
-### 2. 选择工作文件夹
-
-在左侧面板输入路径回车，或点击「选择文件夹…」使用系统原生对话框。智能体只会在此文件夹内读写文件。
-
-### 3. 权限模式
-
-输入框左下方的模式选择器控制智能体的自动程度：
+### 权限模式
 
 | 模式 | 行为 |
 | --- | --- |
-| `Plan` | 只读规划：探索并产出落地方案，不修改文件、不运行命令 |
-| `Ask`（默认） | 智能体模式：写文件 / 编辑 / 删除 / 命令前需用户确认 |
-| `Agent` | 全自动：所有工具与命令立即执行，无需确认，请谨慎使用 |
-
-### 4. 其他功能
-
-- **联网搜索**：无需开关，模型按需自动调用 `web_search` / `web_fetch`；不确定时它会先向你确认。
-- **文件附件**：拖拽 / 粘贴文件到输入框，自动提取文本。
-- **上下文管理**：顶部上下文条点击可查看明细，支持「压缩对话」释放上下文。
-- **文件差异**：每次智能体编辑后，回复下方会显示红/绿差异附录；点击文件路径可直接在编辑器中打开。
-- **检查点**：修改文件前自动创建快照，可随时恢复。
+| `Plan` | 只读探索与规划，不写文件、不运行命令 |
+| `Ask` | 写文件 / 修改 / 删除 / 命令前询问你（默认） |
+| `Agent` | 全部自动批准并执行；请只在你信任的目录中使用 |
 
 ---
 
-## ⚙️ 配置
+## 🏗 架构
 
-所有配置集中在 [`config.py`](config.py)，并支持环境变量覆盖。密钥可放在本地 `.env` 文件（见 [`.env.example`](.env.example)），启动时自动加载且已被 gitignore，不会进入版本控制。
+```mermaid
+flowchart LR
+  UI["浏览器 UI<br/>单页应用 · 流式对话"] -- "HTTP + SSE" --> SRV["Python 后端<br/>http.server"]
+  SRV --> AG["Agent 循环<br/>规划 · 工具 · 权限"]
+  AG --> DS["DeepSeek API<br/>Flash / V4 Pro / Auto"]
+  AG --> TOOLS["工具集<br/>文件 · 命令 · 测试 · 网页<br/>OCR · 视觉测试 · 数据库"]
+  SRV --> NB["Notebook 内核<br/>子进程 REPL"]
+  SRV --> SESS["会话 / 检查点<br/>本地持久化"]
+  TOOLS --> WS[("你的工作文件夹")]
+```
 
-| 环境变量 | 默认值 | 说明 |
-| --- | --- | --- |
-| `DEEPSEEK_API_KEY` | _(空，必填)_ | DeepSeek API Key（也可在设置中填写） |
-| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | DeepSeek API 地址 |
-| `DEEPSEEK_MODEL` | `deepseek-flash` | 默认模型 |
-| `DEEPSEEK_V4_PRO_MODEL` | `deepseek-v4-pro` | 高能力模型 |
-| `DEEPSEEK_REASONING_EFFORT` | `high` | 默认思考等级（low / medium / high） |
-| `LLM_CHAT_PORT` | `8888` | Web 服务端口 |
-| `LLM_TIMEOUT` | `300` | 单次请求超时（秒） |
-| `LLM_MAX_CONCURRENT` | `2` | 最大并发生成数 |
-| `LLM_MAX_WAIT` | `60` | 等待并发槽位最长时间（秒） |
-| `LLM_MAX_READ_BYTES` | `1048576` | 单次读取文件大小上限（字节） |
-| `LLM_EDIT_CHUNK_CHARS` | `4000` | 智能体每次写入的分块大小（字符） |
-| `LLM_AGENT_MAX_ITERS` | `200` | 智能体验证/修复循环上限 |
+- **单文件前端**：`index.html` 承载聊天、编辑器、终端、Notebook、数据库与所有设置。
+- **Agent 循环**：模型 → 工具 → 结果 → 模型；SSE 实时推送思考、工具调用、阶段进度和截图。
+- **工具全部在本地执行**：文件、shell、lint、测试、SQLite、OCR、视觉测试；命令只在工作目录中执行。
+- **Auto 路由**：独立的规划器（Pro）产出阶段计划与媒体标记，执行器（Flash/Pro）按阶段运行；每一步都可在 UI 中追踪。
+
+---
+
+## 🛠 核心能力
+
+- **对话与代码**：流式回答、思考链、停止生成、多会话历史、问题导航、编辑历史问题并重新生成。
+- **真正的工程闭环**：读写/编辑/删除文件、grep、glob、lint、pytest、冒烟测试、后台命令与终端。
+- **视觉验证**：`visual_test` 启动应用、截图、视觉模型审查；测试窗口实时显示，结束后自动关闭；截图存入对话。
+- **文件上下文**：拖拽文件到输入框作为附件；输入 `#` 搜索并引用工作区文件；支持图片、PDF、Word、PowerPoint 与文本。
+- **Notebook**：查看/编辑/运行 `.ipynb`；持久内核；文本/HTML/图片输出；拖动排序；错误一键交给 Agent 修复。
+- **数据与预览**：SQLite 表/字段/数据浏览与关系图；HTML 代码块预览；图片查看器；文件差异附录。
+- **安全与可恢复**：每次修改前自动创建检查点；一键恢复；密钥仅存内存；工作目录边界明确。
+- **界面**：中英双语、明暗主题、实时 API 连接状态、余额监控（点击即可充值）。
+
+---
+
+## 📁 项目结构
+
+```text
+kungfu-whale/
+├── app.py                  # 启动入口、端口管理
+├── server.py               # HTTP 路由、SSE、文件/终端/Notebook/图片服务
+├── agent.py                # Agent 循环、工具调度、权限、Auto 路由
+├── common.py               # 共享状态、Token 估算、上下文压缩
+├── config.py               # 集中配置（模型、定价、提示词、权限）
+├── checkpoints.py          # 工作目录快照 / 恢复
+├── session.py              # 智能体会话持久化
+├── notebook.py             # Notebook 内核管理
+├── notebook_driver.py      # 内核子进程（JSON-lines REPL）
+├── python_env.py           # Python 环境探测
+├── api_template.py         # DeepSeek 调用模板
+├── index.html              # 单页前端（聊天 / 编辑器 / 终端 / i18n / 视觉测试 UI）
+├── tools/                  # 工具实现（文件、shell、db、lint、测试、网页、OCR、视觉测试）
+├── tests/                  # 测试套件（无需联网）
+├── docs/assets/            # README 视觉素材
+├── LICENSE
+├── NOTICE
+├── pyproject.toml
+├── requirements.txt
+└── README*.md
+```
+
+---
+
+## 🧪 测试与开发
+
+```bash
+# 可选：安装开发依赖
+pip install pytest
+
+# 运行测试（不需要 API Key / 网络）
+python -m pytest
+```
+
+- 测试覆盖 Agent 安全边界、Auto 路由、连接检测、Notebook 与视觉测试工具。
+- 项目保持“零框架”：后端标准库 + `openai`；前端无构建步骤。
+
+---
+
+## 🔐 隐私与安全
+
+- **API Key 只保存在服务端内存中**，不写入磁盘；重启应用后需要重新输入（或通过 `.env` 提供）。
+- **工作目录即边界**：Agent 的文件工具只接受工作目录内的路径；`Plan` 模式完全只读。
+- **重要操作可控**：`Ask` 模式会在写文件、修改、删除和运行命令前请求确认；`Agent` 模式会自动执行，请先备份重要文件。
+- **检查点**：修改前自动创建快照，可在左下角恢复。
+- **视觉测试截图**：保存在 `.visual_tests/` 与对话中；不会上传到第三方，只有图片会发送给 DeepSeek 视觉接口用于审查。
 
 ---
 
 ## 🤝 参与贡献
 
-感谢你的关注！欢迎以以下方式参与：
-
-1. **Fork 本仓库** — 点击右上角「Fork」复制仓库到你的账号。
-2. **新建分支** — 分支命名建议：`Feat_xxx`（新功能）、`Fix_xxx`（修复）、`Docs_xxx`（文档）。
-   ```bash
-   git checkout -b Feat_xxx
-   ```
-3. **提交代码** — 遵循现有代码风格，提交信息清晰描述改动。
-   ```bash
-   git add .
-   git commit -m "feat: 新增 xxx 功能"
-   ```
-4. **新建 Pull Request** — 推送到你的仓库后，在 Gitee 上发起 Pull Request，描述清楚改动内容与动机。
-
-提交前请确认：
-
-- ✅ 未包含任何密钥 / 个人敏感信息（`.env` 已被 gitignore）。
-- ✅ 通过了 `python -m pytest` 测试。
-- ✅ 代码与现有风格一致。
+1. Fork 仓库并创建分支：`Feat_xxx` / `Fix_xxx` / `Docs_xxx`。
+2. 提交前确认没有密钥或个人信息进入版本控制。
+3. 运行 `python -m pytest`，保持现有代码风格。
+4. 提交 Pull Request，说明改动内容与动机。
 
 ---
 
 ## 📄 许可证
 
-本项目采用 [Apache License 2.0](LICENSE) 开源。版权归 **Zhiheng Deng（邓之恒）** 所有，详见 [NOTICE](NOTICE)。
+本项目使用 [Apache License 2.0](LICENSE)。版权归 **Zhiheng Deng（邓之恒）** 所有，详见 [NOTICE](NOTICE)。
 
 ---
 
 ## ⚠️ 免责声明
 
-本应用需要你自行提供 DeepSeek API Key，所有 API 调用将产生费用。请妥善保管你的密钥，切勿提交到公开仓库。使用智能体（Agent）全自动模式前，请确认工作目录内容安全，并对重要文件做好备份。
+本应用需要你自行提供 DeepSeek API Key，所有 API 调用会产生费用。请妥善保管密钥，切勿提交到公开仓库。使用 Agent 全自动模式前，请确认工作目录内容安全，并对重要文件做好备份。

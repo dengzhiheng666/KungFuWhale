@@ -1,249 +1,238 @@
-# Kung Fu Whale（武鲸）— DeepSeek AI Programming Assistant
+<div align="center">
 
-A **local, self-hosted** AI programming-assistant web app powered by **DeepSeek**. Chat with the model in real time, watch its **reasoning (Chain of Thought)**, monitor **token usage and generation speed live**, and let an **agent loop** read, write, edit, test, and run code inside a working folder — all through a single DeepSeek API key.
+<img src="docs/assets/hero-en.jpg" alt="Kung Fu Whale — DeepSeek AI coding assistant" width="100%" />
 
-The app is **DeepSeek-only**: one API key unlocks every DeepSeek model. There is no other provider to configure.
+<h1>Kung Fu Whale</h1>
 
-> [中文](README.md) | English
+<p><b>It writes the code. Then it checks its work.</b><br/>
+A local, DeepSeek-powered AI coding agent with Auto routing, real visual verification and live cost/token tracking.</p>
 
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue.svg)](https://www.python.org/)
+<p>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.8%2B-3776AB?logo=python&logoColor=white" alt="Python"></a>
+  <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
+  <img src="https://img.shields.io/badge/Agent-Auto%20routing-0F766E" alt="Auto routing">
+  <img src="https://img.shields.io/badge/Visual-testing%20built--in-0F766E" alt="Visual testing">
+</p>
 
----
+<p>
+  <a href="#-demo">Demo</a>&nbsp;·&nbsp;
+  <a href="#-screens">Screens</a>&nbsp;·&nbsp;
+  <a href="#-quick-start">Quick start</a>&nbsp;·&nbsp;
+  <a href="#-models--permissions">Models &amp; permissions</a>&nbsp;·&nbsp;
+  <a href="#-architecture">Architecture</a>&nbsp;·&nbsp;
+  <a href="#-project-layout">Project layout</a>&nbsp;·&nbsp;
+  <a href="README.md">中文</a>
+</p>
 
-## ✨ Highlights
-
-- 💬 **Streaming chat** — ChatGPT-style bubbles with a typewriter effect, stop-generation, and multi-session history.
-- 🧠 **Thinking by default** — the reasoning chain streams in real time (collapsible).
-- 🎚 **Model + thinking level** — choose `deepseek-flash` / `deepseek-v4-pro` and a thinking level (low / medium / high).
-- 🌐 **English / 中文** — one-click UI language switch; the model automatically matches the conversation language.
-- 🌗 **Light / dark theme** — a toggle in the top bar (defaults to light; remembered).
-- 🤖 **Agent loop** — explore, plan, write, edit, delete files, run tests, and execute commands, with three permission modes (Plan / Ask / Agent).
-- 📋 **Process visualization** — each agent step (thinking, tool calls, results) expands live as a task list, auto-collapsing on completion.
-- 🗄 **Database viewer** — click a `.db` file to visually browse tables / views / columns, inspect data (filter, sort, dedupe), and one-click generate a table-relationship graph for efficient SQLite management.
-- 🔍 **Web search** — built-in `web_search` / `web_fetch` tools pull live information on demand.
-- 📎 **File attachments** — drag, paste, or pick images / PDF / Word / Excel; text is extracted automatically.
-- 📊 **Context manager** — a top monitor for input + output tokens; hover for a per-category breakdown (system prompt / tool definitions / tool calls / conversation) and one-click conversation compaction.
-- 🧮 **Code & math** — highlight.js for code, KaTeX for LaTeX, and a "▶ Run" preview for HTML blocks.
-- 🧩 **Piecewise large-file editing** — writes big files in bounded chunks and auto-shrinks on failure.
-- 💰 **Balance monitor** — live balance + per-interaction cost estimate (CNY/USD, peak/off-peak pricing).
-- 🛠 **Diff appendix** — red/green file-change summary after each edit; click a path to open it in the editor.
-- 🖥 **Built-in tooling** — file explorer, code editor, terminal, Python runner, and checkpoints (snapshot/restore).
-- ⚡ **Zero framework dependencies** — the backend uses only the Python standard library `http.server` plus the `openai` SDK.
+</div>
 
 ---
 
-## 📸 Screenshots & Demo
+## ✨ Why Kung Fu Whale
 
-**Asking the agent to build a "2048" sliding-tile game (full demo animation):**
+> Most AI coding tools stop at “the code is generated.” Kung Fu Whale **launches the app, takes a screenshot and looks at it** before calling the task done — then fixes what it sees and verifies again.
 
-![Building a 2048 game demo](docs/demo/2048-demo.gif)
-
-**The 2048 game running:**
-
-![2048 game](docs/images/2048-game.png)
-
-**UI screenshots:**
-
-| Home | Agent streaming |
-| --- | --- |
-| ![Home](docs/images/home.png) | ![Agent streaming](docs/images/chat-streaming.png) |
-
-| File-diff appendix | Context manager (hover for breakdown) |
-| --- | --- |
-| ![File diff](docs/images/file-diff.png) | ![Context manager](docs/images/context-manager.png) |
-
-| Agent task list (expanded process) |
-| --- |
-| ![Task list](docs/images/task-list.png) |
-
-| Database viewer | Table relationships |
-| --- | --- |
-| ![Database viewer](docs/images/db-viewer.png) | ![Relationships](docs/images/db-graph.png) |
+- **Visual verification, not “should work”** — every web/desktop UI task ends with `visual_test`: a real browser screenshot, a vision-model review, and screenshots kept in the conversation.
+- **Auto: the right model for each job** — Pro explores read-only and plans phases; execution routes each phase to Pro or Flash, delegating images and documents to Flash.
+- **Your folder is the boundary** — file access stays inside the working folder you choose. Plan / Ask / Agent modes keep important steps under your control.
+- **Transparent books** — generation time and estimated cost under every answer; balance, cost, average speed and tokens in the status bar update **every second**, then settle to exact values when each model call completes.
+- **Local, lightweight, yours** — one API key, `python app.py`. Backend: Python standard library + `openai` SDK. Frontend: a single HTML file.
 
 ---
 
-## 🏗️ Architecture
+## 🎬 Demo
 
-### Overview
+<div align="center">
+  <img src="docs/assets/hero-en.gif" alt="Kung Fu Whale: from a prompt to a visually verified coffee-shop site" width="800" />
+  <br/>
+  <sub>One prompt → Auto plan → build &amp; inspect → visual verification → done, with every screenshot kept in the conversation.</sub>
+</div>
 
-```
-┌────────────────────────────────────────────────────┐
-│                Browser (index.html)                 │
-│  SPA: chat UI / settings / explorer / editor / term │
-└──────────────────────┬─────────────────────────────┘
-                       │ HTTP + SSE (Server-Sent Events)
-┌──────────────────────▼─────────────────────────────┐
-│                Python backend (http.server)         │
-│  ┌──────────┐  ┌──────────┐  ┌───────────────────┐  │
-│  │ server.py │  │ agent.py │  │  tools/ (file/cmd/ │  │
-│  │ routing   │  │ agent loop│ │  db/web/test …)   │  │
-│  └──────────┘  └──────────┘  └───────────────────┘  │
-│  ┌──────────┐  ┌──────────┐  ┌───────────────────┐  │
-│  │ config.py │  │ common.py│  │ session/checkpoint │  │
-│  └──────────┘  └──────────┘  └───────────────────┘  │
-└──────────────────────┬─────────────────────────────┘
-                       │ openai SDK
-┌──────────────────────▼─────────────────────────────┐
-│              DeepSeek API (chat / tools)            │
-└────────────────────────────────────────────────────┘
-```
-
-### Project structure
-
-```
-kungfu-whale/
-├── app.py              # Entry point: port management, startup, public re-exports
-├── server.py           # HTTP server: routing, SSE, folder browsing, terminal, graceful shutdown
-├── agent.py            # Agent loop: model-tool dispatch, permission modes, progress, cancellation
-├── common.py           # Shared runtime state, token estimation, context compression, SSE helpers
-├── config.py           # Centralized configuration (env-overridable, DeepSeek-only)
-├── checkpoints.py      # Snapshot/restore of working-tree checkpoints
-├── session.py          # Agent session persistence (.sessions/*.json)
-├── python_env.py       # Python environment discovery and venv activation
-├── api_template.py     # Raw DeepSeek call template (reuses config.py)
-├── index.html          # Single-page frontend: chat UI, settings, i18n (en/中文), attachments, guide
-├── whale-logo.svg      # App icon (Kung Fu Whale)
-├── tools/              # Agent tool implementations (file, shell, db, lint, test, web, interactive)
-├── tests/              # Test suite (no network required)
-├── LICENSE             # Apache-2.0 license
-├── NOTICE              # Attribution notice
-├── pyproject.toml      # Project metadata / build config
-├── requirements.txt    # Python dependencies
-└── README*.md          # Documentation
-```
+**The page and visual-test screenshots in this demo come from a real run**: the Agent works inside a coffee-shop project, serves the site locally, runs `visual_test` in a real browser, and has the screenshots reviewed for layout, contrast and usability issues.
 
 ---
 
-## 📦 Installation
+## 🖼 Screens
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/assets/feature-auto-en.jpg" alt="Auto planning and phase routing"><br/><sub><b>Auto routing</b> — Pro plans, Flash builds; expand the trace any time</sub></td>
+    <td width="50%" align="center"><img src="docs/assets/feature-visual-en.jpg" alt="Visual test window"><br/><sub><b>Visual verification</b> — real screenshots + vision review; the test window closes itself</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/feature-usage-en.jpg" alt="Live cost and token tracking"><br/><sub><b>Live metrics</b> — time, cost, balance, speed and tokens, updated every second</sub></td>
+    <td align="center"><img src="docs/assets/feature-refs-en.jpg" alt="File references and attachments"><br/><sub><b>File context</b> — drop files in, or type <code>#</code> to reference workspace files</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/feature-notebook-en.jpg" alt="Notebook with chart output"><br/><sub><b>Notebooks</b> — persistent kernel, zoomable images, one-click AI fixes</sub></td>
+    <td align="center"><img src="docs/assets/feature-db-en.jpg" alt="SQLite viewer and relationship graph"><br/><sub><b>Database</b> — tables, fields, data and a one-click relationship graph</sub></td>
+  </tr>
+</table>
+
+---
+
+## 🚀 Quick start
 
 ### Requirements
 
 - **Python 3.8+**
-- `openai` SDK (see `requirements.txt`)
-- A **DeepSeek API key** (`sk-…`, get one at <https://platform.deepseek.com/api_keys>)
+- **Chrome or Edge** (recommended; needed for local folders and visual testing)
+- A **DeepSeek API key**: <https://platform.deepseek.com/api_keys>
 
-### Steps
+### Install &amp; run
 
-```powershell
-# 1. Clone the repository
+```bash
 git clone https://gitee.com/zhihengdeng/kungfu-whale.git
 cd kungfu-whale
 
-# 2. (Recommended) create and activate a virtual environment
+# Recommended: virtual environment
 python -m venv .venv
-.venv\Scripts\Activate.ps1      # Windows
-# source .venv/bin/activate     # macOS / Linux
+# Windows
+.venv\Scripts\Activate.ps1
+# macOS / Linux
+# source .venv/bin/activate
 
-# 3. Install dependencies
 pip install -r requirements.txt
-
-# 4. (Optional) configure your key: copy .env.example to .env and fill DEEPSEEK_API_KEY
-# copy .env.example .env
-
-# 5. Start the service (serves on http://127.0.0.1:8888)
 python app.py
-
-# Override the port if you need to
-python app.py --port 8080
 ```
 
-The app serves on **http://127.0.0.1:8888** and opens it in your browser automatically. On first launch it walks you through: user guide → key setup (if no valid key is detected) → working-folder selection → welcome. You can also paste your key in ⚙ **Settings** at any time.
+The app opens **http://127.0.0.1:8888** automatically. On first launch:
 
-### Port behavior (8888)
+1. **Connect DeepSeek** — paste your API key and test the connection; the key is held in server memory only.
+2. **Choose a working folder** — the Agent reads and edits files only inside it.
+3. **Start chatting** — pick a model and permission mode, then describe what you want.
 
-- The app **always starts on port 8888** by default.
-- If 8888 is taken, it **automatically closes the conflicting process and reopens on 8888** — it does not silently switch ports.
-- Closing the app releases the socket and terminates child processes (terminal / running scripts).
+> Optional: copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` to load it at startup.
+>
+> If port 8888 is busy, the app tries to release the conflicting process and reuse it; pass `--port 8080` to choose another port.
 
 ---
 
-## 🚀 Usage
+## 🧠 Models &amp; permissions
 
-### 1. Configure key & model
+### Models
 
-Open ⚙ **Settings**:
+| Model | Best for | Vision | Context |
+| --- | --- | --- | --- |
+| `DeepSeek Flash` | everyday coding, fast iteration, file/search tools | native images | 1M |
+| `DeepSeek V4 Pro` | complex reasoning, architecture, hard bugs | images via OCR | 1M |
+| `Auto` | balancing quality, cost and latency | Pro plans; media goes to Flash | 1M |
 
-1. **DeepSeek API key** — the only credential; stored in server memory only, never written to disk.
-2. **Model** — `deepseek-flash` (fast, vision) or `deepseek-v4-pro` (higher capability).
-3. **Thinking mode / level** — on by default; low / medium / high.
-4. **Temperature / Top-p / Max tokens** — sampling controls (defaults 0.2 / 0.95 / 393216).
+- Thinking is on by default; levels: `low / high / max`.
+- `Auto` has Pro explore read-only and produce a phase plan, then routes each phase to Pro or Flash. The planning trace can be expanded in the process box.
 
-### 2. Choose a working folder
-
-Type a path in the left panel and press Enter, or click "Choose folder…" for the native dialog. The agent only reads/writes inside this folder.
-
-### 3. Permission modes
-
-The mode selector (bottom-left of the composer) controls how much the agent may do:
+### Permission modes
 
 | Mode | Behavior |
 | --- | --- |
-| `Plan` | Read-only planning: explore and produce a grounded plan; cannot modify files or run commands. |
-| `Ask` (default) | Agent mode with approval prompts for file writes, edits, deletes, and commands. |
-| `Agent` | Full auto-approve: runs every tool and command immediately. Use with care. |
-
-### 4. Other features
-
-- **Web search**: no toggle needed — the model calls `web_search` / `web_fetch` on demand and asks you first when unsure.
-- **Attachments**: drag/paste files into the composer to extract text.
-- **Context manager**: click the top context bar for a detailed breakdown and "Compact conversation".
-- **Diff appendix**: after each edit, a red/green summary appears; click a path to open it in the editor.
-- **Checkpoints**: a snapshot is auto-created before file modifications; restore anytime.
+| `Plan` | Read-only exploration and planning; no file writes or command execution |
+| `Ask` | Asks before file writes, edits, deletes and commands (default) |
+| `Agent` | Fully auto-approved; use only in folders you trust |
 
 ---
 
-## ⚙️ Configuration
+## 🏗 Architecture
 
-All configuration lives in [`config.py`](config.py) and supports environment-variable overrides. Secrets can be placed in a local `.env` file (see [`.env.example`](.env.example)); it is loaded automatically at startup and is gitignored.
+```mermaid
+flowchart LR
+  UI["Browser UI<br/>single-page app · streaming"] -- "HTTP + SSE" --> SRV["Python backend<br/>http.server"]
+  SRV --> AG["Agent loop<br/>planning · tools · permissions"]
+  AG --> DS["DeepSeek API<br/>Flash / V4 Pro / Auto"]
+  AG --> TOOLS["Tools<br/>files · shell · tests · web<br/>OCR · visual test · database"]
+  SRV --> NB["Notebook kernel<br/>subprocess REPL"]
+  SRV --> SESS["Sessions / checkpoints<br/>local persistence"]
+  TOOLS --> WS[("your working folder")]
+```
 
-| Environment variable | Default | Description |
-| --- | --- | --- |
-| `DEEPSEEK_API_KEY` | _(empty — required)_ | Your DeepSeek API key (or enter it in Settings) |
-| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | DeepSeek API address |
-| `DEEPSEEK_MODEL` | `deepseek-flash` | Default model |
-| `DEEPSEEK_V4_PRO_MODEL` | `deepseek-v4-pro` | Higher-capability model |
-| `DEEPSEEK_REASONING_EFFORT` | `high` | Default thinking level (low / medium / high) |
-| `LLM_CHAT_PORT` | `8888` | Web service port |
-| `LLM_TIMEOUT` | `300` | Per-request timeout (seconds) |
-| `LLM_MAX_CONCURRENT` | `2` | Maximum concurrent generations |
-| `LLM_MAX_WAIT` | `60` | Max wait for a concurrency slot (seconds) |
-| `LLM_MAX_READ_BYTES` | `1048576` | Max file size (bytes) for a single read |
-| `LLM_EDIT_CHUNK_CHARS` | `4000` | Piece size (chars) the agent writes per tool call |
-| `LLM_AGENT_MAX_ITERS` | `200` | Agent verify/fix loop limit |
+- **Single-file frontend** for chat, editor, terminal, notebooks, databases and settings.
+- **Agent loop**: model → tools → results → model; SSE streams thinking, tool calls, phase progress and screenshots.
+- **Tools run locally**: files, shell, lint, tests, SQLite, OCR and visual testing. Commands execute inside the working folder.
+- **Auto routing**: a Pro planner produces phases plus media flags; the executor (Flash/Pro) runs them phase by phase.
+
+---
+
+## 🛠 Capabilities
+
+- **Chat & code**: streaming, thinking chain, stop generation, multi-session history, question navigator, edit and regenerate.
+- **Real engineering loop**: read/write/edit/delete files, grep, glob, lint, pytest, smoke tests, background commands and an embedded terminal.
+- **Visual verification**: `visual_test` launches the app, captures screenshots and has them visually reviewed; the live test window closes at the end and screenshots stay in the conversation.
+- **File context**: drag files into the composer as attachments; type `#` to reference workspace files; supports images, PDF, Word, PowerPoint and text.
+- **Notebooks**: view/edit/run `.ipynb`; persistent kernel; text/HTML/image outputs; drag-to-reorder; one-click AI fixes for failing cells.
+- **Data &amp; preview**: SQLite tables/fields/data and relationship graph; HTML code-block preview; image viewer; file-diff appendix.
+- **Safety &amp; recovery**: automatic checkpoint before edits, one-click restore; memory-only key; explicit folder boundary.
+- **Interface**: English/Chinese, light/dark themes, live API connection status, balance monitor with top-up link.
+
+---
+
+## 📁 Project layout
+
+```text
+kungfu-whale/
+├── app.py                  # entry point, port management
+├── server.py               # HTTP routes, SSE, file/terminal/notebook/image endpoints
+├── agent.py                # agent loop, tool dispatch, permissions, Auto routing
+├── common.py               # shared state, token estimation, context compression
+├── config.py               # centralized config (models, pricing, prompts, permissions)
+├── checkpoints.py          # working-folder snapshots / restores
+├── session.py              # agent session persistence
+├── notebook.py             # notebook kernel management
+├── notebook_driver.py      # kernel subprocess (JSON-lines REPL)
+├── python_env.py           # Python environment discovery
+├── api_template.py         # raw DeepSeek call template
+├── index.html              # single-page frontend (chat/editor/terminal/i18n/visual test UI)
+├── tools/                  # file, shell, db, lint, test, web, OCR, visual-test tools
+├── tests/                  # test suite (no network required)
+├── docs/assets/            # README visual assets
+├── LICENSE
+├── NOTICE
+├── pyproject.toml
+├── requirements.txt
+└── README*.md
+```
+
+---
+
+## 🧪 Testing &amp; development
+
+```bash
+# Optional developer dependency
+pip install pytest
+
+# Run the tests (no API key or network needed)
+python -m pytest
+```
+
+- Tests cover agent safety boundaries, Auto routing, connection probing, notebooks and visual-test utilities.
+- The project stays framework-free: standard library + `openai`; the frontend has no build step.
+
+---
+
+## 🔐 Privacy &amp; security
+
+- **The API key lives in server memory only**, never on disk; it must be entered again after a restart (or provided via `.env`).
+- **The working folder is the boundary**: file tools accept only paths inside it; `Plan` mode is fully read-only.
+- **Important actions stay under control**: `Ask` mode requests approval before writes, edits, deletes and commands. `Agent` mode runs automatically — back up important files first.
+- **Checkpoints** are created automatically before modifications and can be restored from the lower-left panel.
+- **Visual-test screenshots** are stored in `.visual_tests/` and in the conversation. They are sent to the DeepSeek vision endpoint for review, nowhere else.
 
 ---
 
 ## 🤝 Contributing
 
-Thanks for your interest! Please contribute as follows:
-
-1. **Fork this repository** — click "Fork" to copy it to your account.
-2. **Create a branch** — suggested naming: `Feat_xxx` (feature), `Fix_xxx` (bugfix), `Docs_xxx` (docs).
-   ```bash
-   git checkout -b Feat_xxx
-   ```
-3. **Commit your code** — follow the existing code style and write a clear commit message.
-   ```bash
-   git add .
-   git commit -m "feat: add xxx"
-   ```
-4. **Open a Pull Request** — push to your fork and open a PR on Gitee, describing the changes and motivation.
-
-Before submitting, please make sure:
-
-- ✅ No secrets or personal data are included (`.env` is gitignored).
-- ✅ `python -m pytest` passes.
-- ✅ Your code follows the existing style.
+1. Fork the repository and create a branch: `Feat_xxx` / `Fix_xxx` / `Docs_xxx`.
+2. Make sure no keys or personal data enter version control.
+3. Run `python -m pytest` and follow the existing style.
+4. Open a pull request describing the change and motivation.
 
 ---
 
 ## 📄 License
 
-Licensed under the [Apache License 2.0](LICENSE). Copyright © 2026 Zhiheng Deng. See [NOTICE](NOTICE).
+[Apache License 2.0](LICENSE). Copyright **Zhiheng Deng**, see [NOTICE](NOTICE).
 
 ---
 
 ## ⚠️ Disclaimer
 
-This app requires your own DeepSeek API key; all API calls incur costs. Keep your key private and never commit it to a public repository. Before using the autonomous `Agent` mode, make sure the working directory is safe and back up important files.
+This app requires your own DeepSeek API key; API calls incur costs. Keep your key private and never commit it. Before using full-auto Agent mode, make sure the working folder is safe and back up important files.
