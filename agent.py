@@ -33,7 +33,7 @@ from common import (
     shrink_edit_chunk_chars,
     sse,
 )
-from tools import file_tools, db_tools, shell_tools, interactive_tools, lint_tools, test_tools, web_tools, vision_tools, visual_tools
+from tools import asr_tools, file_tools, db_tools, media_tools, shell_tools, interactive_tools, lint_tools, test_tools, web_tools, vision_tools, visual_tools
 from tools.shell_tools import COMMAND_TOOL_NAMES
 
 
@@ -468,6 +468,82 @@ AGENT_TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "text_to_speech",
+            "description": (
+                "Generate speech audio with DeepSeek TTS and write it under the working folder. "
+                "Use it for narration, voice-overs, audiobooks or a soundtrack voice; the returned "
+                "path can be passed to compose_media. Voices: stella (female), tide (male). "
+                "Maximum 10,000 billed characters per call (a Chinese character counts as two)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "description": "Text to read aloud"},
+                    "voice_id": {"type": "string", "enum": ["stella", "tide"], "description": "Voice (default stella)"},
+                    "output": {"type": "string", "description": "Output path relative to the working folder (default media/speech-*.wav)"},
+                    "format": {"type": "string", "enum": ["wav", "mp3"], "description": "wav (default) or mp3 converted with ffmpeg"},
+                },
+                "required": ["text"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "compose_media",
+            "description": (
+                "Compose an MP4 with ffmpeg from a storyboard of images OR an existing video, with "
+                "narration (text synthesized via TTS, or an audio file) and optional background music. "
+                "The result is shown in the chat. Use images for slideshows/storyboards, or video to "
+                "replace/add a voice-over. Example: images=[\"frames/1.png\",\"frames/2.png\"], "
+                "narration=\"Welcome...\", music=\"media/theme.mp3\", output=\"media/intro.mp4\"."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "images": {"type": "array", "items": {"type": "string"}, "description": "Storyboard image paths relative to the working folder"},
+                    "video": {"type": "string", "description": "Existing video path (alternative to images)"},
+                    "narration": {"type": "string", "description": "Narration text; synthesized with TTS"},
+                    "audio": {"type": "string", "description": "Existing audio path (alternative to narration)"},
+                    "music": {"type": "string", "description": "Optional background music path"},
+                    "music_volume": {"type": "number", "description": "Background music volume 0-1 (default 0.22)"},
+                    "voice_id": {"type": "string", "enum": ["stella", "tide"], "description": "TTS voice for narration (default stella)"},
+                    "output": {"type": "string", "description": "Output MP4 path relative to the working folder (default media/video-*.mp4)"},
+                    "width": {"type": "integer", "description": "Video width (default 1280)"},
+                    "height": {"type": "integer", "description": "Video height (default 720)"},
+                    "fps": {"type": "integer", "description": "Frames per second (default 30)"},
+                    "seconds_per_image": {"type": "number", "description": "Seconds per storyboard image; default derived from the narration length"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "speech_to_text",
+            "description": (
+                "Transcribe an audio or video file from the working folder with DeepSeek ASR. "
+                "Use it to extract spoken context from voice notes, meetings, interviews, screen "
+                "recordings or narration (wav, ogg, mp3, m4a, webm, mp4, flac and other ffmpeg-"
+                "readable formats). Long files are converted and split locally; one call supports "
+                "up to 30 minutes and returns timestamped sections. The language is detected "
+                "automatically. This is a read-only tool."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Audio/video path relative to the working folder"},
+                    "start_seconds": {"type": "number", "description": "Optional start offset in seconds"},
+                    "end_seconds": {"type": "number", "description": "Optional end offset in seconds"},
+                    "timestamps": {"type": "boolean", "description": "Prefix each section with its time range (default true)"},
+                },
+                "required": ["path"],
+            },
+        },
+    },
 ]
 # switch for the next step (the router validates it and caps switches per phase).
 ROUTE_MODEL_TOOL = {
@@ -655,6 +731,7 @@ def _agent_progress_write(args, wfile, run_id):
 PLAN_READ_ONLY_TOOLS = frozenset({
     "list_files", "read_file", "grep", "glob", "db_schema", "lint", "test_result",
     "ask_user", "progress_write", "web_search", "web_fetch", "ocr", "vision_read",
+    "speech_to_text",
 })
 # db_query is additionally offered in plan mode, but only read-only SQL is allowed at runtime.
 _PLAN_TOOL_NAMES = PLAN_READ_ONLY_TOOLS | {"db_query"}
@@ -788,6 +865,12 @@ def _agent_execute_tool(name, args, root):
             return vision_tools.tool_ocr(root, args)
         if name == "vision_read":
             return vision_tools.tool_vision_read(root, args)
+        if name == "text_to_speech":
+            return media_tools.tool_text_to_speech(root, args)
+        if name == "compose_media":
+            return media_tools.tool_compose_media(root, args)
+        if name == "speech_to_text":
+            return asr_tools.tool_speech_to_text(root, args)
         return "Error: unknown tool " + str(name)
     except ValueError as e:
         return "Error: " + str(e)
@@ -1739,6 +1822,12 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                     else:
                         result = "%s\n[The piece size was reduced automatically to %d characters. %s]" % (
                             result, new_size, _piece_size_hint(new_size))
+                artifact = getattr(result, "artifact", None)
+                if artifact:
+                    try:
+                        sse(wfile, {"type": "media_artifact", "artifact": artifact})
+                    except (BrokenPipeError, ConnectionResetError):
+                        return
                 # Stream any file changes (red/green diff appendix) captured by the file tools.
                 for change in file_tools.drain_changes():
                     sse(wfile, {"type": "file_change", "change": change})

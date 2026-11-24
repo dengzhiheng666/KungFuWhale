@@ -8,6 +8,9 @@
 # DeepSeek API SDK (OpenAI-compatible client)
 openai>=2.48.0
 
+# Media composition (bundled ffmpeg binary for compose_media)
+imageio-ffmpeg>=0.4.9
+
 # --- Development / testing (optional; install separately) ---
 # pip install pytest
 # python -m pytest

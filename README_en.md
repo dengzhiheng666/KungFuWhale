@@ -157,9 +157,10 @@ flowchart LR
 - **Chat & code**: streaming, thinking chain, stop generation, multi-session history, question navigator, edit and regenerate.
 - **Real engineering loop**: read/write/edit/delete files, grep, glob, lint, pytest, smoke tests, background commands and an embedded terminal.
 - **Visual verification**: `visual_test` launches the app, captures screenshots and has them visually reviewed; the live test window closes at the end and screenshots stay in the conversation.
-- **File context**: drag files into the composer as attachments; type `#` to reference workspace files; supports images, PDF, Word, PowerPoint and text.
-- **Notebooks**: view/edit/run `.ipynb`; persistent kernel; text/HTML/image outputs; drag-to-reorder; one-click AI fixes for failing cells.
-- **Data &amp; preview**: SQLite tables/fields/data and relationship graph; HTML code-block preview; image viewer; file-diff appendix.
+- **File context**: drag files into the composer as attachments; type `#` to reference workspace files; supports images, PDF, Word, PowerPoint and text. File paths in answers are clickable and open in the editor's built-in viewers for text, code, Office, PDF, images, audio/video and more.
+- **Voice & media**: a Read aloud button under every answer (Stella/Tide voices configured in Settings; code, tables and links are skipped by default; answers over 5,000 billed characters ask before synthesis). The composer microphone records up to two minutes, fixes recognition errors and structures the transcript into a prompt for review, with one-click original restore; audio attachments are transcribed automatically. The agent can generate narration with `text_to_speech`, transcribe workspace audio/video with `speech_to_text` (auto-split, up to 30 minutes, timestamped), then use `compose_media` to mux a storyboard of images or an existing video with narration/background music into an MP4 under `media/`, previewed in the conversation.
+- **Notebooks**: a VS Code Jupyter-style `.ipynb` editor — color-coded cells per type (code / Markdown / raw), the same syntax colors as the code editor, line numbers, command/edit-mode shortcuts (A/B/DD/M/Y/Shift+Enter…), live streamed output, interrupt/restart kernel, run above/below, collapsible inputs/outputs, execution time and status, an outline, ANSI-colored output, and one-click AI fixes for failing cells. Each cell can switch language (written as standard Jupyter magics, so VS Code runs the file too): `%%html` / `%%javascript` (sandboxed iframe), `%%markdown` / `%%latex` / `%%svg`, `%%sql` (SQLite with `:var` binding), `%%bash` / `%%cmd` / PowerShell / Node.js (persistent sessions), Bun / Deno TypeScript, Ruby / Perl / PHP / R / Julia / Lua, plus app-only C / C++ / Go / Rust / Java — runtimes already on the machine are detected automatically, no extra dependencies. Python cells support `!cmd`, `%pip`, `%cd`, `%env`, `%time` / `%timeit` and `%%writefile`, and `{{var}}` inserts Python values into other-language cells.
+- **Data &amp; preview**: open almost any file from the explorer with color-coded file icons — unified highlighting for 60+ languages; CSV/TSV tables with rainbow columns; SVG preview/source toggle; read-only PDF, audio/video, Excel and Word viewers; binary-file info and download; SQLite tables/fields/data and relationship graph; HTML code-block preview; image viewer; file-diff appendix.
 - **Safety &amp; recovery**: automatic checkpoint before edits, one-click restore; memory-only key; explicit folder boundary.
 - **Interface**: English/Chinese, light/dark themes, live API connection status, balance monitor with top-up link.
 
@@ -178,6 +179,8 @@ kungfu-whale/
 ├── session.py              # agent session persistence
 ├── notebook.py             # notebook kernel management
 ├── notebook_driver.py      # kernel subprocess (JSON-lines REPL)
+├── notebook_magics.py      # cell/line magics, language sessions and SQL
+├── notebook_langs.py       # cell-language registry and runtime detection
 ├── python_env.py           # Python environment discovery
 ├── api_template.py         # raw DeepSeek call template
 ├── index.html              # single-page frontend (chat/editor/terminal/i18n/visual test UI)

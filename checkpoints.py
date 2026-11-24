@@ -18,7 +18,8 @@ CHECKPOINT_EXCLUDE_DIRS = {
 }
 # In Agent mode, the following tools add/delete/modify files in the working folder;
 # an auto checkpoint is created before the first execution of these tools, so the user can restore with one click.
-AUTO_CHECKPOINT_MODIFY_TOOLS = {"write_file", "edit_file", "delete_file", "create_directory"}
+AUTO_CHECKPOINT_MODIFY_TOOLS = {"write_file", "edit_file", "delete_file", "create_directory",
+                              "text_to_speech", "compose_media"}
 
 
 def _tool_call_modifies(name, arguments):

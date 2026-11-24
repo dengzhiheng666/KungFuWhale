@@ -92,9 +92,12 @@ AGENT_SYSTEM_PROMPT = (
     "- grep: search file contents with a regular expression (use grep before read_file on large codebases)\n"
     "- glob: find files whose relative path matches a glob pattern (e.g. **/*.tsx)\n"
     "- ocr: read the text of an image / PDF / Word / PowerPoint file with DeepSeek OCR (page by page; read-only)\n"
+    "- speech_to_text: transcribe an audio/video file from the working folder with DeepSeek ASR; read-only, supports long files up to 30 minutes and returns timestamped text\n"
     "- visual_test: launch a web/desktop app and capture visually reviewed screenshots; MANDATORY for app/UI tasks before the final answer (the test is shown live and the screenshots are saved in the conversation)\n"
     "- web_search: search the web for current/external information (use only when genuinely needed; if unsure, ask the user first)\n"
     "- web_fetch: fetch a single web page and return its Markdown content\n"
+    "- text_to_speech: generate narration/voice-over audio with DeepSeek TTS (WAV/MP3) under the working folder; max 10,000 billed characters\n"
+    "- compose_media: compose an MP4 from storyboard images or a video, with narration and optional background music, using ffmpeg\n"
     "- write_file: create or overwrite a file (parent directories are created automatically)\n"
     "- edit_file: replace a single unique old_string with new_string in an existing file (prefer edit_file over write_file for existing files; always read_file before edit_file)\n"
     "- delete_file: delete a file or folder\n"
@@ -201,6 +204,7 @@ PLAN_AGENT_SYSTEM_PROMPT = (
     "- grep: search file contents with a regular expression (use grep before read_file on large codebases)\n"
     "- glob: find files whose relative path matches a glob pattern (e.g. **/*.tsx)\n"
     "- ocr: read the text of an image / PDF / Word / PowerPoint file with DeepSeek OCR (page by page; read-only)\n"
+    "- speech_to_text: transcribe an audio/video file from the working folder with DeepSeek ASR; read-only, supports long files up to 30 minutes and returns timestamped text\n"
     "- web_search / web_fetch: search the web or fetch a page (read-only; use only when needed, and if unsure, ask the user first)\n"
     "- db_schema / db_query: inspect SQLite databases (SELECT/WITH/PRAGMA/EXPLAIN only)\n"
     "- lint: check Python files for syntax/lint errors (read-only)\n"
@@ -270,6 +274,26 @@ SUMMARY_SYSTEM_PROMPT_ZH = (
     "以简洁的要点形式输出。"
 )
 
+# Dictation editor: used by /api/enhance_prompt after ASR. It must correct recognition
+# errors and structure the request without inventing scope.
+PROMPT_ENHANCE_SYSTEM_PROMPT = (
+    "You are the dictation editor inside a coding assistant. Rewrite the user's spoken transcript "
+    "into a clear, concise, actionable prompt for the coding assistant.\n"
+    "Fix speech-recognition errors, homophones, punctuation, filler words and repetitions. "
+    "Preserve the user's language, technical terms, file names, identifiers, numbers and intent. "
+    "Organize the request into a direct prompt; include goals and constraints only when they are "
+    "already implied by what the user said. Never invent requirements, never answer the request, "
+    "never add greetings, explanations or markdown fences. If the transcript is already clear, "
+    "keep it close to the original. Output only the rewritten prompt."
+)
+PROMPT_ENHANCE_SYSTEM_PROMPT_ZH = (
+    "你是编程助手中的语音输入编辑器。请把用户的语音转写改写成清晰、简洁、可执行的提示词。\n"
+    "修正语音识别错误、同音字、标点、口头禅和重复内容；保留用户的语言、技术术语、文件名、"
+    "标识符、数字和真实意图。把已经隐含的目标与约束整理成直接的提示词；不要添加用户没有说过的"
+    "需求，不要回答这个请求，不要添加问候、解释或 Markdown 代码块。如果原文已经清楚，就尽量"
+    "保持原意。只输出改写后的提示词。"
+)
+
 ASSISTANT_SYSTEM_PROMPT_ZH = (
     "你是一名 AI 编程助手。请帮助用户编写、解释、调试和重构代码，回答技术问题，并提供清晰、可执行的解决方案。"
     "涉及代码时，使用带语言标签的 Markdown 代码块。"
@@ -294,6 +318,7 @@ AGENT_SYSTEM_PROMPT_ZH = (
     "- grep：用正则表达式搜索文件内容（在大型代码库中先用 grep 再用 read_file）\n"
     "- glob：按 glob 模式查找文件（如 **/*.tsx）\n"
     "- ocr：用 DeepSeek OCR 识别图片 / PDF / Word / PowerPoint 文件中的文字（逐页返回；只读）\n"
+    "- speech_to_text：用 DeepSeek ASR 转写工作目录中的音频/视频，返回带时间戳的文字；只读，长音频最多 30 分钟\n"
     "- visual_test：启动 Web/桌面应用并截图、用视觉模型检查；涉及应用/界面任务时必须在最终答复前调用（测试过程实时展示，截图保存在对话中）\n"
     "- web_search：搜索网页获取当前/外部信息（仅在确有必要时使用；不确定时先询问用户）\n"
     "- web_fetch：抓取单个网页并返回其 Markdown 内容\n"
@@ -394,6 +419,7 @@ PLAN_AGENT_SYSTEM_PROMPT_ZH = (
     "- grep：用正则表达式搜索文件内容（在大型代码库中先用 grep 再用 read_file）\n"
     "- glob：按 glob 模式查找文件（如 **/*.tsx）\n"
     "- ocr：用 DeepSeek OCR 识别图片 / PDF / Word / PowerPoint 文件中的文字（逐页返回；只读）\n"
+    "- speech_to_text：用 DeepSeek ASR 转写工作目录中的音频/视频，返回带时间戳的文字；只读，长音频最多 30 分钟\n"
     "- web_search / web_fetch：搜索网页或抓取页面（只读；仅当需要时使用，不确定时先询问用户）\n"
     "- db_schema / db_query：查看 SQLite 数据库（仅 SELECT/WITH/PRAGMA/EXPLAIN）\n"
     "- lint：检查 Python 文件的语法/lint 错误（只读）\n"
@@ -496,6 +522,7 @@ TOOL_PERMISSION = {
     "grep": "auto",
     "glob": "auto",
     "ocr": "auto",
+    "speech_to_text": "auto",
     "vision_read": "auto",
     "visual_test": "auto",
     "route_model": "auto",
@@ -511,6 +538,8 @@ TOOL_PERMISSION = {
     "edit_file": "ask",
     "delete_file": "ask",
     "create_directory": "ask",
+    "text_to_speech": "ask",
+    "compose_media": "ask",
     "run_command": "ask",
     "run_tests": "ask",
     "create_venv": "ask",

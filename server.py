@@ -4,10 +4,12 @@ import base64
 import codecs
 import concurrent.futures
 import json
+import mimetypes
 import os
 import signal
 import sqlite3
 import subprocess
+import tempfile
 import threading
 import time
 import urllib.error
@@ -20,11 +22,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import agent
+import asr_api
 import config
+import files_api
 import notebook
+import notebook_langs
+import tts_api
 from agent import _cancel_run
 from checkpoints import _create_checkpoint, _delete_checkpoint, _list_checkpoints, _restore_checkpoint
 from session import load_session as _load_session
+from tools import asr_tools
 from tools.db_tools import _db_query, _db_schema_tables
 from tools.interactive_tools import _resolve_approval, _resolve_ask
 from common import (
@@ -76,6 +83,26 @@ _IMAGE_MIME = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
     ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml",
     ".bmp": "image/bmp", ".ico": "image/x-icon",
+}
+
+# Explicit types for /api/file/raw where mimetypes' registry (which differs per OS) may be missing.
+_RAW_MIME = {
+    ".pdf": "application/pdf",
+    ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".oga": "audio/ogg",
+    ".m4a": "audio/mp4", ".aac": "audio/aac", ".flac": "audio/flac", ".opus": "audio/ogg",
+    ".weba": "audio/webm",
+    ".mp4": "video/mp4", ".m4v": "video/mp4", ".webm": "video/webm", ".ogv": "video/ogg",
+    ".mov": "video/quicktime",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".xls": "application/vnd.ms-excel",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+    ".webp": "image/webp", ".bmp": "image/bmp", ".ico": "image/x-icon", ".avif": "image/avif",
+}
+# Never serve these with their real type from /api/file/raw (they could execute in our origin).
+_ACTIVE_MIME = {
+    "image/svg+xml", "application/xhtml+xml", "application/xml", "application/javascript",
+    "application/x-javascript", "application/ecmascript",
 }
 
 
@@ -448,12 +475,20 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_static(BASE_DIR / "whale-logo.svg", "image/svg+xml")
         elif self.path.startswith("/api/files/search"):
             self.handle_files_search()
+        elif self.path.startswith("/api/deepseek/files/list"):
+            self.handle_deepseek_files_list()
+        elif self.path.startswith("/api/deepseek/files/info"):
+            self.handle_deepseek_files_retrieve()
         elif self.path.startswith("/api/files"):
             self.handle_api_files()
         elif self.path.startswith("/api/file/image"):
             self.handle_file_image()
+        elif self.path.startswith("/api/file/raw"):
+            self.handle_file_raw()
         elif self.path.startswith("/api/file/read"):
             self.handle_file_read()
+        elif self.path.startswith("/api/notebook/languages"):
+            self.handle_notebook_languages()
         elif self.path.startswith("/api/db/schema"):
             self.handle_db_schema()
         elif self.path.startswith("/api/checkpoints"):
@@ -561,6 +596,10 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_python_stop()
         elif self.path == "/api/notebook/run":
             self.handle_notebook_run()
+        elif self.path == "/api/notebook/run_stream":
+            self.handle_notebook_run_stream()
+        elif self.path == "/api/notebook/interrupt":
+            self.handle_notebook_interrupt()
         elif self.path == "/api/notebook/restart":
             self.handle_notebook_restart()
         elif self.path == "/api/terminal/start":
@@ -583,10 +622,28 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_compact()
         elif self.path == "/api/upload_file":
             self.handle_upload_file()
+        elif self.path == "/api/deepseek/files/upload":
+            self.handle_upload_file()
+        elif self.path == "/api/deepseek/files/delete":
+            self.handle_deepseek_files_delete()
+        elif self.path == "/api/tts":
+            self.handle_tts()
+        elif self.path == "/api/asr":
+            self.handle_asr()
+        elif self.path == "/api/enhance_prompt":
+            self.handle_enhance_prompt()
         elif self.path == "/api/ocr":
             self.handle_ocr()
         else:
             self.send_error(404)
+
+    def do_DELETE(self):
+        """DELETE /api/deepseek/files/<file_id> — documented delete shape."""
+        if not self.path.startswith("/api/deepseek/files/"):
+            self.send_error(404)
+            return
+        file_id = urllib.parse.unquote(self.path.rsplit("/", 1)[-1])
+        self.handle_deepseek_files_delete(file_id)
 
     def _read_json_body(self, max_bytes=None):
         """Read and parse the JSON request body; returns (None, error message) on error."""
@@ -740,6 +797,89 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send_bytes(200, data, mime)
 
+    def handle_file_raw(self):
+        """GET /api/file/raw?path=<absolute path>[&download=1] — stream any file's bytes.
+
+        Used by the editor's PDF / audio / video / Office viewers and the binary-file download
+        link. Supports single HTTP Range requests so media can seek. Active content types
+        (HTML, SVG, XML, JS) are served as plain text so they can never run in the app's origin.
+        """
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        path_str = (qs.get("path") or [""])[0].strip()
+        download = (qs.get("download") or [""])[0] in ("1", "true")
+        if not path_str:
+            self._send_json(400, {"ok": False, "error": "Missing path parameter"})
+            return
+        try:
+            p = Path(path_str).expanduser().resolve()
+            if not p.is_file():
+                self._send_json(404, {"ok": False, "error": "File does not exist"})
+                return
+            size = p.stat().st_size
+        except OSError as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        mime = _RAW_MIME.get(p.suffix.lower()) or mimetypes.guess_type(p.name)[0] or "application/octet-stream"
+        if mime in _ACTIVE_MIME or mime.startswith("text/"):
+            mime = "text/plain; charset=utf-8"
+
+        start, end = 0, size - 1
+        status = 200
+        rng = (self.headers.get("Range") or "").strip()
+        if rng.startswith("bytes=") and "," not in rng and size > 0:
+            first, _, last = rng[6:].partition("-")
+            try:
+                if first:
+                    start = int(first)
+                    end = int(last) if last else size - 1
+                else:
+                    start = max(0, size - int(last))
+                end = min(end, size - 1)
+                if start > end:
+                    raise ValueError
+                status = 206
+            except ValueError:
+                self.send_response(416)
+                self.send_header("Content-Range", "bytes */%d" % size)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+        length = max(0, end - start + 1)
+        try:
+            fh = p.open("rb")
+        except PermissionError as e:
+            self._send_json(403, {"ok": False, "error": "No permission to read: " + str(e)})
+            return
+        except OSError as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(length))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Cache-Control", "no-cache")
+            disposition = "attachment" if download else "inline"
+            self.send_header("Content-Disposition", "%s; filename*=UTF-8''%s"
+                             % (disposition, urllib.parse.quote(p.name)))
+            if status == 206:
+                self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+            self.end_headers()
+            fh.seek(start)
+            remaining = length
+            while remaining > 0:
+                chunk = fh.read(min(256 * 1024, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+        finally:
+            fh.close()
+
     def handle_file_read(self):
         parsed = urllib.parse.urlparse(self.path)
         qs = urllib.parse.parse_qs(parsed.query)
@@ -756,7 +896,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             if p.stat().st_size > get_read_limit():
-                self._send_json(413, {"ok": False, "error": "File too large (exceeds %d MB), cannot open in the editor" % (get_read_limit() // (1024 * 1024))})
+                self._send_json(413, {"ok": False, "too_large": True, "size": p.stat().st_size,
+                                      "error": "File too large (exceeds %d MB), cannot open in the editor" % (get_read_limit() // (1024 * 1024))})
                 return
         except OSError:
             pass
@@ -769,7 +910,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(500, {"ok": False, "error": str(e)})
             return
         if b"\x00" in raw:
-            self._send_json(400, {"ok": False, "error": "Binary file, cannot open in the editor"})
+            self._send_json(400, {"ok": False, "binary": True, "size": len(raw),
+                                  "error": "Binary file, cannot open in the editor"})
             return
         try:
             text = raw.decode("utf-8")
@@ -1100,34 +1242,229 @@ class Handler(BaseHTTPRequestHandler):
             return None, fname, "File is too large (max 100 MiB)"
         return data, fname, None
 
-    def handle_upload_file(self):
-        """POST /api/upload_file — upload a document/image to the DeepSeek Files API.
+    def _files_api_error(self, e):
+        """Send a Files API / validation error with the right HTTP class."""
+        status = e.status if 400 <= e.status < 500 else 502
+        self._send_json(status, {"ok": False, "error": e.message, "upstream_status": e.status})
 
-        Body: {filename, purpose, data_b64}. `purpose` is `user_data` for images and plain
-        text, or `text_recognition` / `rich_layout_recognition` for PDF/Word/PowerPoint.
-        Returns the stored file object; the chat request references its `file_id`.
+    def handle_upload_file(self):
+        """POST /api/upload_file and /api/deepseek/files/upload.
+
+        Body: {filename, purpose, data_b64, expires_seconds?}. Uploads through the DeepSeek
+        Files API with per-purpose validation and content-based reuse. Returns the stored file
+        object plus `reused` so the client knows whether a cached id was returned.
         """
         payload, err = self._read_json_body(max_bytes=UPLOAD_BODY_MAX_BYTES)
         if err:
             self.send_error(400, err)
             return
         purpose = (payload.get("purpose") or "").strip()
-        if purpose not in ("user_data", "text_recognition", "rich_layout_recognition"):
-            self._send_json(400, {"ok": False, "error": "Unsupported purpose"})
-            return
         data, fname, derr = self._decode_upload(payload)
         if derr:
             self._send_json(400, {"ok": False, "error": derr})
             return
         try:
-            file_obj = _deepseek_post_multipart("/files", [("purpose", purpose)], "file", fname, data)
-        except urllib.error.HTTPError as e:
-            self._send_json(400, {"ok": False, "error": _http_error_text(e, "Upload failed")})
+            result = files_api.upload_file(
+                fname, data, purpose,
+                expires_seconds=payload.get("expires_seconds"),
+            )
+        except files_api.FilesApiError as e:
+            self._files_api_error(e)
             return
         except Exception as e:
             self._send_json(500, {"ok": False, "error": "Upload failed: %s" % e})
             return
+        self._send_json(200, {
+            "ok": True,
+            "file": result["file"],
+            "reused": bool(result.get("reused")),
+            "kind": result.get("kind") or "",
+        })
+
+    def handle_deepseek_files_list(self):
+        """GET /api/deepseek/files/list?limit=&after=&order=&purpose= — paginated listing."""
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        try:
+            data = files_api.list_files(
+                limit=(qs.get("limit") or ["100"])[0],
+                after=(qs.get("after") or [""])[0] or None,
+                order=(qs.get("order") or [""])[0] or None,
+                purpose=(qs.get("purpose") or [""])[0] or None,
+            )
+        except files_api.FilesApiError as e:
+            self._files_api_error(e)
+            return
+        payload = {"ok": True}
+        payload.update(data)
+        self._send_json(200, payload)
+
+    def handle_deepseek_files_retrieve(self):
+        """GET /api/deepseek/files/info?id=<file_id> — file metadata."""
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        file_id = (qs.get("id") or [""])[0].strip()
+        try:
+            file_obj = files_api.retrieve_file(file_id)
+        except files_api.FilesApiError as e:
+            self._files_api_error(e)
+            return
         self._send_json(200, {"ok": True, "file": file_obj})
+
+    def handle_deepseek_files_delete(self, file_id=None):
+        """Delete a stored file (POST body {id} or DELETE /api/deepseek/files/<id>)."""
+        if not file_id:
+            payload, err = self._read_json_body()
+            if err:
+                self.send_error(400, err)
+                return
+            file_id = (payload.get("id") or "").strip()
+        if not file_id:
+            self._send_json(400, {"ok": False, "error": "Missing file id"})
+            return
+        try:
+            result = files_api.delete_file(file_id)
+        except files_api.FilesApiError as e:
+            self._files_api_error(e)
+            return
+        self._send_json(200, {"ok": True, "result": result})
+
+    def handle_tts(self):
+        """POST /api/tts — synthesize speech with DeepSeek TTS and return WAV audio.
+
+        Body: {text, voice_id?, format?, filter_markdown?}. Text is capped at 10,000 billed
+        characters; long text is split into sentence-boundary chunks and merged into one WAV.
+        """
+        payload, err = self._read_json_body(max_bytes=256 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        text = payload.get("text") or ""
+        voice = (payload.get("voice_id") or tts_api.DEFAULT_VOICE).strip()
+        fmt = (payload.get("format") or "wav").strip().lower()
+        filter_md = payload.get("filter_markdown")
+        try:
+            result = tts_api.synthesize(
+                text,
+                voice_id=voice,
+                fmt=fmt,
+                filter_markdown=True if filter_md is None else bool(filter_md),
+            )
+        except tts_api.TtsApiError as e:
+            status = e.status if 400 <= e.status < 500 else 502
+            self._send_json(status, {"ok": False, "error": e.message, "upstream_status": e.status})
+            return
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": "Speech synthesis failed: %s" % e})
+            return
+        data = result["audio"]
+        self.send_response(200)
+        self.send_header("Content-Type", result["mime"])
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-TTS-Billed", str(result["billed"]))
+        self.send_header("X-TTS-Chunks", str(result["chunks"]))
+        self.send_header("X-TTS-Duration", str(result["duration"]))
+        self.send_header("X-TTS-Voice", result["voice_id"])
+        self.end_headers()
+        self.wfile.write(data)
+
+    def handle_asr(self):
+        """POST /api/asr — transcribe raw audio (any ffmpeg-readable format) locally→DeepSeek.
+
+        The browser sends the recording/attachment body with X-Filename; the service converts it
+        to 16 kHz mono WAV, slices long audio into <120 s pieces, calls DeepSeek ASR and returns
+        the joined transcript. Microphone recordings are capped client-side at two minutes.
+        """
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            self._send_json(400, {"ok": False, "error": "Invalid Content-Length"})
+            return
+        if length <= 0:
+            self._send_json(400, {"ok": False, "error": "Audio body is empty"})
+            return
+        if length > 64 * 1024 * 1024:
+            self._send_json(413, {"ok": False, "error": "Audio upload is larger than 64 MB"})
+            return
+        data = self.rfile.read(length)
+        raw_name = urllib.parse.unquote(self.headers.get("X-Filename") or "audio.webm")
+        filename = Path(raw_name).name or "audio.webm"
+        suffix = Path(filename).suffix.lower() or ".audio"
+        tmp_path = None
+        try:
+            fd, tmp = tempfile.mkstemp(prefix="dsh-asr-upload-", suffix=suffix)
+            tmp_path = Path(tmp)
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+            result = asr_tools.transcribe_path(tmp_path, max_seconds=asr_tools.MAX_SECONDS)
+        except asr_api.AsrApiError as e:
+            status = e.status if 400 <= e.status <= 599 else 502
+            self._send_json(status, {"ok": False, "error": e.message, "upstream_status": e.status})
+            return
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": "Transcription failed: %s" % e})
+            return
+        finally:
+            if tmp_path is not None:
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
+        self._send_json(200, dict({"ok": True}, **result))
+
+    def handle_enhance_prompt(self):
+        """POST /api/enhance_prompt — turn an ASR transcript into a polished coding prompt."""
+        payload, err = self._read_json_body(max_bytes=64 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        text = str(payload.get("text") or "").strip()
+        if not text:
+            self._send_json(400, {"ok": False, "error": "Transcript is empty"})
+            return
+        if len(text) > 8000:
+            self._send_json(400, {"ok": False, "error": "Transcript is too long to enhance"})
+            return
+        zh = any("\u4e00" <= ch <= "\u9fff" for ch in text)
+        cfg = config.BACKENDS.get("deepseek") or {}
+        if not (cfg.get("api_key") or "").strip():
+            self._send_json(400, {"ok": False, "error": "DeepSeek API key is not set"})
+            return
+        system = config.PROMPT_ENHANCE_SYSTEM_PROMPT_ZH if zh else config.PROMPT_ENHANCE_SYSTEM_PROMPT
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": "Spoken transcript:\n" + text},
+        ]
+        try:
+            resp = _create_compatible(clients["deepseek"], {
+                "model": cfg.get("model") or config.DEEPSEEK_MODEL,
+                "messages": messages,
+                "temperature": 0.2,
+                "max_tokens": 1000,
+            })
+            out = (content_text(getattr(resp.choices[0].message, "content", "")) or "").strip()
+        except Exception as e:
+            self._send_json(502, {"ok": False, "error": "Prompt polishing failed: %s" % e})
+            return
+        if not out:
+            self._send_json(502, {"ok": False, "error": "The model returned an empty prompt"})
+            return
+        if out.startswith("```"):
+            out = out.split("\n", 1)[-1]
+            if "```" in out:
+                out = out.rsplit("```", 1)[0]
+            out = out.strip()
+        if len(out) >= 2 and out[0] == out[-1] and out[0] in ('"', "'", "“", "”"):
+            out = out[1:-1].strip()
+        usage = getattr(resp, "usage", None)
+        usage_obj = {
+            "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
+            "completion_tokens": getattr(usage, "completion_tokens", 0) or 0,
+            "total_tokens": getattr(usage, "total_tokens", 0) or 0,
+        } if usage is not None else {}
+        self._send_json(200, {"ok": True, "text": out, "model": cfg.get("model") or "",
+                              "usage": usage_obj})
 
     def handle_ocr(self):
         """POST /api/ocr — extract text with DeepSeek OCR (POST /v1/tools/ocr).
@@ -1434,6 +1771,17 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True})
 
     # --- Notebook kernels (/api/notebook/*) ---
+    def handle_notebook_languages(self):
+        """GET /api/notebook/languages[?refresh=1] — cell languages and whether each is installed."""
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        force = (qs.get("refresh") or [""])[0] in ("1", "true")
+        try:
+            languages = notebook_langs.detect_languages(force=force)
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        self._send_json(200, {"ok": True, "languages": languages})
+
     def _notebook_folder(self, payload):
         folder = (payload.get("folder") or "").strip()
         if not folder:
@@ -1467,6 +1815,86 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, notebook._error("Notebook kernel error: %s" % e))
             return
         self._send_json(200, result)
+
+    def handle_notebook_run_stream(self):
+        """POST /api/notebook/run_stream — run a cell, streaming stdout/stderr as SSE events.
+
+        Events: {"type": "stream", "name", "text"}, {"type": "display" | "execute_result", "data"}
+        while running, then one {"type": "result", ...} carrying the same fields as /api/notebook/run.
+        """
+        payload, err = self._read_json_body()
+        if err:
+            self.send_error(400, err)
+            return
+        code = payload.get("code")
+        if not isinstance(code, str):
+            self._send_json(400, {"ok": False, "error": "code is required"})
+            return
+        if len(code) > 500_000:
+            self._send_json(400, {"ok": False, "error": "Cell is too large (limit 500 KB)"})
+            return
+        try:
+            folder = self._notebook_folder(payload)
+        except ValueError as e:
+            self._send_json(400, {"ok": False, "error": str(e)})
+            return
+        interpreter = (payload.get("interpreter") or "").strip() or None
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+
+        state = {"gone": False}
+        kernel = None
+
+        def on_event(event):
+            if state["gone"]:
+                return
+            try:
+                if event.get("type") == "stream":
+                    sse(self.wfile, {"type": "stream", "name": event.get("name") or "stdout",
+                                     "text": event.get("text") or ""})
+                else:
+                    sse(self.wfile, {"type": event.get("type"), "data": event.get("data") or {}})
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                # The page went away: stop the cell instead of letting it run unobserved.
+                state["gone"] = True
+                if kernel is not None:
+                    kernel.interrupt()
+
+        try:
+            kernel = notebook.get_kernel(folder, interpreter)
+            result = kernel.execute(code, on_event=on_event)
+        except Exception as e:
+            result = notebook._error("Notebook kernel error: %s" % e)
+        if state["gone"]:
+            return
+        result = dict(result)
+        result["type"] = "result"
+        try:
+            sse(self.wfile, result)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+
+    def handle_notebook_interrupt(self):
+        payload, err = self._read_json_body()
+        if err:
+            self.send_error(400, err)
+            return
+        try:
+            folder = self._notebook_folder(payload)
+        except ValueError as e:
+            self._send_json(400, {"ok": False, "error": str(e)})
+            return
+        try:
+            interrupted = notebook.interrupt_kernel(folder)
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        self._send_json(200, {"ok": True, "interrupted": bool(interrupted)})
 
     def handle_notebook_restart(self):
         payload, err = self._read_json_body()

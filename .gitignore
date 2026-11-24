@@ -29,6 +29,7 @@ htmlcov/
 .app.pid
 
 # ---- Test / debug artifacts ----
+.dsh-tmp/
 .shots/
 .testdeps/
 .testtmp*/

@@ -157,9 +157,10 @@ flowchart LR
 - **对话与代码**：流式回答、思考链、停止生成、多会话历史、问题导航、编辑历史问题并重新生成。
 - **真正的工程闭环**：读写/编辑/删除文件、grep、glob、lint、pytest、冒烟测试、后台命令与终端。
 - **视觉验证**：`visual_test` 启动应用、截图、视觉模型审查；测试窗口实时显示，结束后自动关闭；截图存入对话。
-- **文件上下文**：拖拽文件到输入框作为附件；输入 `#` 搜索并引用工作区文件；支持图片、PDF、Word、PowerPoint 与文本。
-- **Notebook**：查看/编辑/运行 `.ipynb`；持久内核；文本/HTML/图片输出；拖动排序；错误一键交给 Agent 修复。
-- **数据与预览**：SQLite 表/字段/数据浏览与关系图；HTML 代码块预览；图片查看器；文件差异附录。
+- **文件上下文**：拖拽文件到输入框作为附件；输入 `#` 搜索并引用工作区文件；支持图片、PDF、Word、PowerPoint 与文本。回答中的文件路径可直接点击，用编辑器内置查看器打开文本、代码、Office、PDF、图片、音视频等文件。
+- **语音与媒体**：每条回答下方的「朗读」按钮（Stella/Tide 音色，设置中配置；默认跳过代码、表格与链接；超过 5,000 计费字符先确认费用）；输入框麦克风支持语音输入（单次 2 分钟，自动纠错并整理成提示词供检查，可一键恢复原文；音频附件自动转写）；Agent 可用 `text_to_speech` 生成旁白、`speech_to_text` 转写工作区音频/视频（自动切分，最长 30 分钟，带时间戳），再用 `compose_media` 把图片分镜或现有视频与旁白/背景音乐合成为 MP4，成品保存在 `media/` 并直接在对话中预览。
+- **Notebook**：对齐 VS Code Jupyter 的 `.ipynb` 编辑器——按类型着色的单元（代码/Markdown/原始）、与编辑器一致的语法高亮、行号、命令/编辑模式快捷键（A/B/DD/M/Y/Shift+Enter…）、实时流式输出、中断/重启内核、运行上方/下方、折叠输入输出、执行耗时与状态、大纲目录、ANSI 彩色输出；错误一键交给 Agent 修复。单元可切换语言（写入标准 Jupyter 魔法命令，VS Code 兼容）：`%%html` / `%%javascript`（沙箱 iframe）、`%%markdown` / `%%latex` / `%%svg`、`%%sql`（SQLite，支持 `:变量` 绑定）、`%%bash` / `%%cmd` / PowerShell / Node.js（会话保持变量）、Bun / Deno TypeScript、Ruby / Perl / PHP / R / Julia / Lua，以及 C / C++ / Go / Rust / Java（仅本应用）；自动检测本机已安装的运行时，无需额外依赖。Python 单元支持 `!命令`、`%pip`、`%cd`、`%env`、`%time` / `%timeit`、`%%writefile`，并可用 `{{变量}}` 把 Python 值插入其他语言单元。
+- **数据与预览**：可点击打开几乎任意文件并按类型着色图标——60+ 种语言统一配色高亮；CSV/TSV 表格（彩虹列）；SVG 预览/源码切换；PDF、音视频、Excel、Word 只读查看；二进制文件信息与下载；SQLite 表/字段/数据浏览与关系图；HTML 代码块预览；图片查看器；文件差异附录。
 - **安全与可恢复**：每次修改前自动创建检查点；一键恢复；密钥仅存内存；工作目录边界明确。
 - **界面**：中英双语、明暗主题、实时 API 连接状态、余额监控（点击即可充值）。
 
@@ -178,6 +179,8 @@ kungfu-whale/
 ├── session.py              # 智能体会话持久化
 ├── notebook.py             # Notebook 内核管理
 ├── notebook_driver.py      # 内核子进程（JSON-lines REPL）
+├── notebook_magics.py      # 单元/行魔法命令、多语言会话与 SQL
+├── notebook_langs.py       # 单元语言注册表与运行时检测
 ├── python_env.py           # Python 环境探测
 ├── api_template.py         # DeepSeek 调用模板
 ├── index.html              # 单页前端（聊天 / 编辑器 / 终端 / i18n / 视觉测试 UI）
