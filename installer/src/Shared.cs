@@ -953,7 +953,8 @@ namespace KungFuWhale
                 string output;
                 int exitCode;
                 bool ok = ProcessUtil.RunCapture("icacls.exe", arguments, null, 180000, out output, out exitCode);
-                if (!ok || exitCode != 0 || (!string.IsNullOrEmpty(output) && output.IndexOf("Failed processing", StringComparison.OrdinalIgnoreCase) >= 0))
+                // icacls prints "Failed processing 0 files" on success; rely on the exit code.
+                if (!ok || exitCode != 0)
                 {
                     error = string.IsNullOrEmpty(output) ? ("icacls exit " + exitCode) : output.Trim();
                     return false;
