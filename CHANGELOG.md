@@ -8,7 +8,9 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ### Added
 
-- **Windows installer** — per-user setup for Python 3.12+ machines with a bilingual wizard,
+- **Windows installer** — administrator (UAC) setup for Python 3.12+ machines with a bilingual wizard,
+  monochrome black/white theme, any-drive `KungFuWhale` parent-folder picker, tray launcher, same-exe
+  maintenance/uninstall, and writable-data ACL.
   isolated venv, dependency installation, desktop/Start Menu shortcuts, tray launcher, Add/Remove
   Programs entry and a same-binary uninstaller.
 - **In-app updates** — Gitee Release checks at startup and every 6 hours, a status-bar update badge,

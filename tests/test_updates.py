@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 """Tests for the Gitee-backed in-app updater (no real network access)."""
 import hashlib
+import sys
+
+import pytest
 
 import updates
 
@@ -170,3 +173,52 @@ def test_install_requires_ready_state(monkeypatch):
     updates._reset_state()
     result = updates.install()
     assert result["ok"] is False
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows installer flow")
+def test_install_uses_runas_and_current_directory(monkeypatch, tmp_path):
+    payload = b"installer payload for tests"
+    filename = "KungFuWhale-Setup-0.5.0.exe"
+    (tmp_path / filename).write_bytes(payload)
+    install_dir = tmp_path / "Program Files" / "KungFuWhale"
+    captured = {}
+
+    def fake_shell(path, arguments, work_dir):
+        captured.update(path=path, arguments=arguments, work_dir=work_dir)
+        return True, 42
+
+    monkeypatch.setattr(updates, "DOWNLOAD_DIR", tmp_path)
+    monkeypatch.setattr(updates, "BASE_DIR", install_dir)
+    monkeypatch.setattr(updates, "is_installed", lambda: True)
+    monkeypatch.setattr(updates, "_shell_execute_runas", fake_shell)
+    updates._reset_state()
+    updates._set_state(phase="ready", progress=100, filename=filename,
+                       sha256=hashlib.sha256(payload).hexdigest())
+    result = updates.install()
+    assert result["ok"] is True
+    assert captured["path"] == tmp_path / filename
+    assert "/silent" in captured["arguments"]
+    assert "/dir=" in captured["arguments"]
+    assert "/launch" in captured["arguments"]
+    assert "/noopen" in captured["arguments"]
+    assert str(install_dir) in captured["arguments"]
+    assert captured["work_dir"] == tmp_path
+    assert updates.status()["phase"] == "installing"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows installer flow")
+def test_install_reports_cancelled_uac(monkeypatch, tmp_path):
+    payload = b"installer payload for tests"
+    filename = "KungFuWhale-Setup-0.5.0.exe"
+    (tmp_path / filename).write_bytes(payload)
+    monkeypatch.setattr(updates, "DOWNLOAD_DIR", tmp_path)
+    monkeypatch.setattr(updates, "BASE_DIR", tmp_path / "install")
+    monkeypatch.setattr(updates, "is_installed", lambda: True)
+    monkeypatch.setattr(updates, "_shell_execute_runas", lambda *args: (False, 1223))
+    updates._reset_state()
+    updates._set_state(phase="ready", progress=100, filename=filename,
+                       sha256=hashlib.sha256(payload).hexdigest())
+    result = updates.install()
+    assert result["ok"] is False
+    assert "cancelled" in result["error"]
+    assert updates.status()["phase"] == "error"

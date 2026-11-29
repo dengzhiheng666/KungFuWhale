@@ -1,8 +1,13 @@
 # Kung Fu Whale · Windows installer
 
-A per-user Windows installer and tray launcher for **武鲸 · Kung Fu Whale**. It turns this source
-checkout into a normal Windows app: one `Setup.exe`, a Start Menu/desktop shortcut, a tray icon, an
+A Windows installer and tray launcher for **武鲸 · Kung Fu Whale**. It turns this source checkout
+into a normal Windows app: one `Setup.exe`, a Start Menu/desktop shortcut, a tray icon, an
 Add/Remove Programs entry and a working uninstaller.
+
+Setup requests **administrator rights (UAC)**, installs to `C:\Program Files\KungFuWhale` by default,
+and lets the user choose a parent folder on any drive (for example `D:\` → `D:\KungFuWhale`). After
+installation it grants the current Windows account Modify rights on the install folder so the
+non-elevated tray/server can keep writing `.env`, sessions, checkpoints and logs.
 
 The installer is intentionally **slim**: the target machine must have **Python 3.12 or newer**
 installed. Setup creates an isolated virtual environment for the app, so the system Python is never
@@ -12,7 +17,7 @@ modified. This keeps the download at ~1 MB instead of bundling a 200 MB Python r
 
 | Item | Location |
 | --- | --- |
-| Application files | `%LOCALAPPDATA%\Programs\Kung Fu Whale` (default, configurable) |
+| Application files | `C:\Program Files\KungFuWhale` (default; any parent folder/drive can be chosen) |
 | Isolated Python environment | `<install>\runtime` |
 | Tray launcher | `<install>\KungFuWhale.exe` |
 | Uninstaller | `<install>\uninstall.exe` |
@@ -22,14 +27,16 @@ modified. This keeps the download at ~1 MB instead of bundling a 200 MB Python r
 | Sessions / checkpoints | `<install>\.sessions`, `<install>\.checkpoints`, `<install>\.memory.json` |
 | Launcher and server logs | `<install>\logs` (last 10 app logs) |
 
-No administrator rights are required, nothing is written to `Program Files`, and the local service
-continues to listen on `127.0.0.1` only.
+The install folder is writable by the installing Windows account (ACL applied by setup); the local
+service continues to listen on `127.0.0.1` only.
 
 ## Requirements
 
 **End-user machine**
 
 - Windows 10 or Windows 11 (x64 or ARM64).
+- Administrator rights to install, upgrade or uninstall (UAC prompt). The installer requires
+  `requireAdministrator`; the tray launcher does not.
 - Python 3.12 or newer, installed for the current user (the official python.org installer with the
   default options is ideal). The wizard detects `py.exe`, the registry, `PATH` and common install
   folders, or lets the user browse for `python.exe`.
@@ -109,17 +116,25 @@ the build machine.
   </tr>
 </table>
 
-Double-click `KungFuWhale-Setup-0.4.0.exe` and follow the wizard:
+Double-click `KungFuWhale-Setup-0.4.0.exe` and accept the Windows UAC prompt. Setup requests
+administrator rights so it can write to Program Files or any drive (for example `D:\KungFuWhale`).
 
 1. Welcome and Apache-2.0 license.
 2. Python detection (browse, re-detect, or download Python).
-3. Installation folder and free-space check.
+3. Installation folder: default `C:\Program Files\KungFuWhale`. **Browse** chooses a parent folder and
+   creates `KungFuWhale` inside it (`D:\` → `D:\KungFuWhale`); typing a bare drive works too.
 4. Shortcuts, optional DeepSeek API key (saved to `.env` as plain text), and pip mirror.
 5. Progress with an expandable detail log and retry on failure.
 6. Finish page with an optional launch.
 
+After the files are installed, setup grants the current Windows account Modify rights on the install
+folder, so the non-elevated app can continue writing `.env`, sessions, checkpoints and logs. Browser
+links and the “Open installation folder” action are handed to the normal Explorer shell instead of
+being launched elevated, which avoids Edge’s “existing instance is running with elevated privileges”
+error.
+
 The wizard follows the Windows UI language: Simplified Chinese for `zh-*`, English otherwise. The
-UI is DPI-aware and uses a bundled whale icon.
+UI is DPI-aware, uses a monochrome black/white theme, and ships a matching black tile/white whale icon.
 
 After installation the app runs in the notification area. Right-click the whale icon for:
 
@@ -162,7 +177,7 @@ uninstall confirmation keeps the API key, sessions and checkpoints by default:
 ## Silent installation and deployment
 
 ```powershell
-KungFuWhale-Setup-0.4.0.exe /silent /dir="D:\Apps\Kung Fu Whale" `
+KungFuWhale-Setup-0.4.0.exe /silent /dir="D:\KungFuWhale" `
     /python="C:\Users\me\AppData\Local\Programs\Python\Python312\python.exe" `
     /mirror=tsinghua /desktop=1 /startmenu=1 /log="C:\Temp\kfw-install.log"
 ```
@@ -170,7 +185,7 @@ KungFuWhale-Setup-0.4.0.exe /silent /dir="D:\Apps\Kung Fu Whale" `
 | Option | Meaning |
 | --- | --- |
 | `/silent` | No UI; exits `0` on success, `1` on failure. |
-| `/dir=<folder>` | Installation folder (default `%LOCALAPPDATA%\Programs\Kung Fu Whale`). |
+| `/dir=<folder>` | Installation folder (default `C:\Program Files\KungFuWhale`). Run the command from an elevated PowerShell; setup itself requests UAC. |
 | `/python=<exe>` | Explicit Python 3.12+ interpreter; otherwise auto-detection. |
 | `/key=<api key>` | Writes `DEEPSEEK_API_KEY` to `.env`. Keep in mind it appears in process command lines. |
 | `/mirror=pypi\|tsinghua\|aliyun` | pip index to use. |
@@ -213,10 +228,12 @@ server-side and cached, so the UI never talks to Gitee directly. When a newer ve
 - a badge appears in the bottom status bar (and Settings → About shows the state);
 - clicking it opens a release-notes dialog with size, publication date, signature state and notes;
 - **Download & install** downloads the installer, verifies its SHA-256, verifies the Authenticode
-  signature when the manifest carries a signer thumbprint, starts
-  `KungFuWhale-Setup-<version>.exe /silent /launch /noopen`, and polls `/api/version`;
+  signature when the manifest carries a signer thumbprint, and starts
+  `KungFuWhale-Setup-<version>.exe /silent /dir=<current install> /launch /noopen` through
+  `ShellExecute` with the `runas` verb. Windows shows the UAC prompt (the setup requires
+  administrator); after approval it installs and polls `/api/version`;
 - once the new server answers with the target version, the current tab reloads. The installer
-  restarts the tray app with `--no-open`, so no duplicate browser tab is opened.
+  restarts the tray app with `--no-open` through Explorer, so no duplicate browser tab is opened.
 
 The source-checkout mode cannot auto-install (there is no registered installation); it shows the
 release page instead. Download/install POSTs are same-origin checked.
@@ -281,7 +298,10 @@ If it is absent, the UI marks the build as unsigned and warns that Smart App Con
 
 ## Security model
 
-- Setup is per-user and requests no elevation (`asInvoker`).
+- Setup and the uninstaller require administrator rights (`requireAdministrator`); the tray launcher
+  runs with `asInvoker` at normal user integrity.
+- Setup grants the current Windows account Modify rights on the install folder so `.env`, sessions
+  and logs remain writable by the non-elevated app. App data stays local to that folder.
 - `pip` installs into the private `runtime` folder; no user or system site-packages are modified.
 - The app listens on `127.0.0.1` only. `/api/shutdown` is refused unless the caller presents the
   random `X-KFW-Token` that the tray launcher generated for that server process (sent through the
@@ -303,8 +323,9 @@ installer/
 │   ├── Setup.cs           # options, Python discovery, install/uninstall engines
 │   └── Wizard.cs          # bilingual setup and uninstall UI
 └── assets/
-    ├── app.manifest       # per-monitor DPI awareness, asInvoker
-    ├── app.ico            # built icon (committed for reproducible builds)
+    ├── app.manifest       # per-monitor DPI, asInvoker (tray launcher)
+    ├── setup.manifest     # per-monitor DPI, requireAdministrator (setup/uninstaller)
+    ├── app.ico            # monochrome icon (committed)
     └── app-256.png
 ```
 
@@ -325,7 +346,7 @@ icon (ICO and PNG for the banner), and `LICENSE`. The tray launcher and setup ar
 
 ## Validation
 
-Run the smoke test against the latest build:
+Run the smoke test from an **elevated PowerShell** against the latest build:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\installer\test_install.ps1 -SkipDeps -PrepareVenv
@@ -351,14 +372,17 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 - The one-time `pip install` was not exercised end to end on this machine. Isolated venv creation
   was validated separately with Python 3.12.10, and the installer's dependency failure path was
   reviewed.
-- The installer smoke test passed on the build immediately before Smart App Control switched from
+- The admin setup manifest was verified with `mt.exe` (`requireAdministrator`), and the tray launcher
+  remains `asInvoker`. Parent-folder normalization (`D:\` → `D:\KungFuWhale`) and the `icacls` grant
+  were tested; the end-to-end smoke test now requires an elevated PowerShell window.
+- The installer smoke test passed on an earlier build before Smart App Control switched from
   evaluation to enforcement. The current unsigned build cannot be executed on this machine because
   SAC blocks it. Signed self-test builds were also blocked once SAC enforced, confirming that only
   a CA-issued trusted certificate is a reliable release path here.
-- The update backend has 9 unit tests (manifest parsing, URL safety, hash verification, download
-  state); `/api/version` and `/api/update/*` were exercised against a running server, and the
-  status badge, Settings → About and update dialog were rendered in headless Edge with no console
-  errors.
+- The update backend has 11 unit tests (manifest parsing, URL safety, hash verification, download
+  state, runas command construction and UAC cancellation); `/api/version` and `/api/update/*` were
+  exercised against a running server, and the status badge, Settings → About and update dialog were
+  rendered in headless Edge with no console errors.
 
 ## Troubleshooting
 
@@ -390,9 +414,10 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 
 - 构建：`powershell -ExecutionPolicy Bypass -File installer\build.ps1`，产物在 `dist\`。
 - 安装条件：目标电脑需要 **Python 3.12+**；安装程序会创建独立虚拟环境，不改动系统 Python。
-- 默认安装到 `%LOCALAPPDATA%\Programs\Kung Fu Whale`，无需管理员权限；同时创建桌面/开始菜单快捷方式、托盘启动器和卸载项。
+- 默认安装到 `C:\Program Files\KungFuWhale`，安装时请求管理员权限；可在位置页选择任意磁盘的父文件夹（例如 `D:\` 会自动创建 `D:\KungFuWhale`）。
+- 安装程序会为当前 Windows 账户授予安装目录写入权限（用于 `.env`、会话、检查点与日志）。
 - 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.4.0.exe /uninstall`。
-- 静默安装：`KungFuWhale-Setup-0.4.0.exe /silent /dir="D:\Apps\Kung Fu Whale" /mirror=tsinghua`。
+- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.4.0.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
 - 静默卸载：`KungFuWhale-Setup-0.4.0.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
 - **正式发布必须签名**：未签名的安装包会被 Windows 11 Smart App Control 拦截。使用
   `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。

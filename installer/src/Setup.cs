@@ -760,7 +760,12 @@ namespace KungFuWhale.Setup
                     VerifyInstall();
                 }
 
-                Report(82, "shortcuts", "Creating shortcuts");
+                Report(82, "shortcuts", "Granting folder access");
+                string aclError;
+                if (!SecurityUtil.GrantCurrentUserModify(_target, out aclError))
+                    throw new InvalidOperationException(I18n.T("error.acl") + "\r\n" + aclError);
+
+                Report(84, "shortcuts", "Creating shortcuts");
                 ShellIntegration.WriteEnv(_target, NormalizeKey(_options.Key), _log);
                 ShellIntegration.CreateShortcuts(_target, _options, _log);
 
@@ -783,10 +788,10 @@ namespace KungFuWhale.Setup
         {
             string launcher = Path.Combine(_target, AppInfo.LauncherExe);
             if (!File.Exists(launcher)) throw new FileNotFoundException("Launcher not found", launcher);
-            ProcessStartInfo info = new ProcessStartInfo(launcher, noOpen ? "--no-open" : "");
-            info.UseShellExecute = true;
-            info.WorkingDirectory = _target;
-            Process.Start(info);
+            string error;
+            if (!ElevatedLaunch.Launch(launcher, noOpen ? "--no-open" : "", _target, out error))
+                throw new InvalidOperationException(error);
+            _log.Write("Tray launcher started" + (noOpen ? " (no browser)" : ""));
         }
 
         private static string NormalizeKey(string key)
@@ -1184,6 +1189,17 @@ namespace KungFuWhale.Setup
                     {
                         ShowHelp();
                         return 0;
+                    }
+
+                    if (!SecurityUtil.IsElevated())
+                    {
+                        log.Write("Setup started without administrator rights.");
+                        if (!options.Silent)
+                        {
+                            MessageBox.Show(I18n.T("error.admin"), I18n.T("error.title"),
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
+                        return 1;
                     }
 
                     // Running the same setup again on an installed machine offers a maintenance

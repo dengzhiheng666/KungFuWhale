@@ -1,4 +1,4 @@
-// Kung Fu Whale setup wizard UI (bilingual) and the matching uninstall UI.
+﻿// Kung Fu Whale setup wizard UI (bilingual) and the matching uninstall UI.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,6 +17,63 @@ namespace KungFuWhale.Setup
         public Panel View;
         public Func<string> Validate;
         public Action Enter;
+    }
+
+    internal sealed class MonoCheckBox : CheckBox
+    {
+        private const int GlyphSize = 14;
+
+        public MonoCheckBox()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            FlatStyle = FlatStyle.Flat;
+            BackColor = Theme.Surface;
+            ForeColor = Theme.Ink;
+            AutoSize = true;
+            Cursor = Cursors.Hand;
+            UseVisualStyleBackColor = false;
+        }
+
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            Size text = TextRenderer.MeasureText(Text ?? "", Font);
+            return new Size(GlyphSize + 8 + text.Width + 2, Math.Max(19, text.Height + 2));
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.Clear(BackColor);
+            int top = Math.Max(0, (Height - GlyphSize) / 2);
+            Rectangle box = new Rectangle(0, top, GlyphSize, GlyphSize);
+            if (Checked)
+            {
+                using (SolidBrush fill = new SolidBrush(Theme.Accent))
+                    e.Graphics.FillRectangle(fill, box);
+                using (Pen check = new Pen(Color.White, 2f))
+                {
+                    check.StartCap = LineCap.Round;
+                    check.EndCap = LineCap.Round;
+                    e.Graphics.DrawLines(check, new Point[]
+                    {
+                        new Point(3, top + 7), new Point(6, top + 10), new Point(11, top + 4)
+                    });
+                }
+            }
+            else
+            {
+                using (Pen border = new Pen(Color.FromArgb(132, 134, 138)))
+                    e.Graphics.DrawRectangle(border, box);
+            }
+
+            int textX = GlyphSize + 8;
+            Rectangle textBounds = new Rectangle(textX, 0, Math.Max(0, Width - textX), Height);
+            TextRenderer.DrawText(e.Graphics, Text, Font, textBounds, ForeColor,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            if (Focused)
+                ControlPaint.DrawFocusRectangle(e.Graphics,
+                    new Rectangle(textX, 1, Math.Max(0, Width - textX - 1), Height - 2), ForeColor, BackColor);
+        }
     }
 
     internal sealed class ProgressBarEx : Control
@@ -53,7 +110,7 @@ namespace KungFuWhale.Setup
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle track = new Rectangle(0, 0, Width - 1, Height - 1);
             using (GraphicsPath path = RoundedRect(track, Height / 2))
-            using (Brush trackBrush = new SolidBrush(Color.FromArgb(231, 236, 239)))
+            using (Brush trackBrush = new SolidBrush(Color.FromArgb(228, 229, 231)))
                 g.FillPath(trackBrush, path);
 
             int fillWidth = (int)Math.Round((Width - 1) * (double)_value / _maximum);
@@ -61,7 +118,7 @@ namespace KungFuWhale.Setup
             {
                 Rectangle fill = new Rectangle(0, 0, Math.Max(Height, fillWidth), Height - 1);
                 using (GraphicsPath path = RoundedRect(fill, Height / 2))
-                using (Brush fillBrush = new LinearGradientBrush(fill, Theme.Accent, Color.FromArgb(22, 154, 146), LinearGradientMode.Horizontal))
+                using (Brush fillBrush = new LinearGradientBrush(fill, Theme.Accent, Color.FromArgb(74, 76, 80), LinearGradientMode.Horizontal))
                     g.FillPath(fillBrush, path);
             }
         }
@@ -523,7 +580,7 @@ namespace KungFuWhale.Setup
             license.Size = new Size(728, 238);
             page.Controls.Add(license);
 
-            _licenseAccept = new CheckBox();
+            _licenseAccept = new MonoCheckBox();
             _licenseAccept.Text = I18n.T("license.accept");
             _licenseAccept.AutoSize = true;
             _licenseAccept.Location = new Point(0, 336);
@@ -667,14 +724,14 @@ namespace KungFuWhale.Setup
             shortcuts.Size = new Size(728, 84);
             page.Controls.Add(shortcuts);
 
-            _desktopBox = new CheckBox();
+            _desktopBox = new MonoCheckBox();
             _desktopBox.Text = I18n.T("options.desktop");
             _desktopBox.Checked = _options.Desktop;
             _desktopBox.AutoSize = true;
             _desktopBox.Location = new Point(16, 24);
             shortcuts.Controls.Add(_desktopBox);
 
-            _startMenuBox = new CheckBox();
+            _startMenuBox = new MonoCheckBox();
             _startMenuBox.Text = I18n.T("options.startmenu");
             _startMenuBox.Checked = _options.StartMenu;
             _startMenuBox.AutoSize = true;
@@ -787,7 +844,7 @@ namespace KungFuWhale.Setup
             _bar.Size = new Size(728, 10);
             page.Controls.Add(_bar);
 
-            _detailsCheck = new CheckBox();
+            _detailsCheck = new MonoCheckBox();
             _detailsCheck.Text = I18n.T("progress.details");
             _detailsCheck.AutoSize = true;
             _detailsCheck.Font = Theme.Font(8.8F);
@@ -835,7 +892,7 @@ namespace KungFuWhale.Setup
             _finishPath.Location = new Point(82, 54);
             page.Controls.Add(_finishPath);
 
-            _finishLaunch = new CheckBox();
+            _finishLaunch = new MonoCheckBox();
             _finishLaunch.Text = I18n.T("finish.launch");
             _finishLaunch.Checked = true;
             _finishLaunch.AutoSize = true;
@@ -917,10 +974,10 @@ namespace KungFuWhale.Setup
             _stepLabel.Text = _index < 5 ? I18n.F("nav.step", _index + 1, 5) : "";
 
             if (_index == 1 && !_licenseAccept.Checked) _next.Enabled = false;
-            _next.BackColor = _next.Enabled ? Theme.Accent : Color.FromArgb(206, 218, 216);
-            _next.ForeColor = _next.Enabled ? Color.White : Color.FromArgb(246, 250, 249);
-            _back.ForeColor = _back.Enabled ? Theme.Ink : Color.FromArgb(170, 178, 184);
-            _cancel.ForeColor = _cancel.Enabled ? Theme.Muted : Color.FromArgb(176, 184, 190);
+            _next.BackColor = _next.Enabled ? Theme.Accent : Color.FromArgb(210, 211, 213);
+            _next.ForeColor = _next.Enabled ? Color.White : Color.FromArgb(250, 250, 250);
+            _back.ForeColor = _back.Enabled ? Theme.Ink : Color.FromArgb(160, 161, 164);
+            _cancel.ForeColor = _cancel.Enabled ? Theme.Muted : Color.FromArgb(174, 176, 179);
         }
 
         private void NextClicked()
@@ -1098,23 +1155,41 @@ namespace KungFuWhale.Setup
             catch { }
         }
 
+        private static string WithInstallFolder(string parent)
+        {
+            if (string.IsNullOrEmpty(parent)) return AppInfo.DefaultInstallDir;
+            string trimmed = parent.TrimEnd('\\');
+            if (trimmed.Length == 0) return AppInfo.DefaultInstallDir;
+            string leaf = Path.GetFileName(trimmed);
+            if (string.Equals(leaf, "KungFuWhale", StringComparison.OrdinalIgnoreCase)) return trimmed;
+            if (trimmed.EndsWith(":", StringComparison.Ordinal)) trimmed += "\\";
+            return Path.Combine(trimmed, "KungFuWhale");
+        }
+
         private void BrowseLocation()
         {
             using (FolderBrowserDialog dialog = new FolderBrowserDialog())
             {
-                dialog.Description = I18n.T("location.body");
+                dialog.Description = I18n.T("location.browseHint");
                 dialog.ShowNewFolderButton = true;
                 try
                 {
-                    if (Directory.Exists(_locationBox.Text)) dialog.SelectedPath = _locationBox.Text;
+                    string current = Path.GetFullPath(_locationBox.Text.Trim());
+                    DirectoryInfo info = new DirectoryInfo(current);
+                    if (string.Equals(info.Name, "KungFuWhale", StringComparison.OrdinalIgnoreCase) && info.Parent != null)
+                        dialog.SelectedPath = info.Parent.FullName;
+                    else if (Directory.Exists(current))
+                        dialog.SelectedPath = current;
                 }
                 catch { }
-                if (dialog.ShowDialog(this) == DialogResult.OK) _locationBox.Text = dialog.SelectedPath;
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                    _locationBox.Text = WithInstallFolder(dialog.SelectedPath);
             }
         }
 
         private string ValidateLocation()
         {
+            if (!SecurityUtil.IsElevated()) return I18n.T("error.admin");
             string dir = _locationBox.Text.Trim().Trim('"');
             if (dir.Length == 0) return I18n.T("location.empty");
 
@@ -1124,13 +1199,15 @@ namespace KungFuWhale.Setup
 
             string root = Path.GetPathRoot(full);
             if (string.IsNullOrEmpty(root) || full.TrimEnd('\\').Equals(root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-                return I18n.T("location.invalid");
+            {
+                // A bare drive such as D:\ means "create KungFuWhale here", matching Browse.
+                full = Path.Combine(full, "KungFuWhale");
+                _locationBox.Text = full;
+            }
 
             string[] blocked = new string[]
             {
                 Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
                 Environment.GetFolderPath(Environment.SpecialFolder.System)
             };
             foreach (string item in blocked)
@@ -1145,8 +1222,12 @@ namespace KungFuWhale.Setup
             try
             {
                 Directory.CreateDirectory(full);
-                string probe = Path.Combine(full, ".kfw-write-test");
-                File.WriteAllText(probe, "ok");
+                string probe = Path.Combine(full, "kfw-write-" + Guid.NewGuid().ToString("N") + ".tmp");
+                using (FileStream stream = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    stream.WriteByte(0x41);
+                    stream.Flush(true);
+                }
                 File.Delete(probe);
             }
             catch (Exception ex)
@@ -1214,9 +1295,9 @@ namespace KungFuWhale.Setup
             string prefix;
             Color color;
             FontStyle style = FontStyle.Regular;
-            if (state == 2) { prefix = "✓  "; color = Theme.Accent; }
-            else if (state == 1) { prefix = "●  "; color = Theme.Ink; style = FontStyle.Bold; }
-            else { prefix = "○  "; color = Theme.Muted; }
+            if (state == 2) { prefix = "âœ“  "; color = Theme.Accent; }
+            else if (state == 1) { prefix = "â—  "; color = Theme.Ink; style = FontStyle.Bold; }
+            else { prefix = "â—‹  "; color = Theme.Muted; }
             _stepLabels[index].Text = prefix + text;
             _stepLabels[index].ForeColor = color;
             _stepLabels[index].Font = Theme.Font(9.2F, style);
@@ -1244,7 +1325,7 @@ namespace KungFuWhale.Setup
             if (!string.IsNullOrEmpty(detail))
             {
                 string line = detail.Trim();
-                if (line.Length > 300) line = line.Substring(0, 300) + "…";
+                if (line.Length > 300) line = line.Substring(0, 300) + "â€¦";
                 if (_detailsBox.Text.Length > 60000) _detailsBox.Text = _detailsBox.Text.Substring(_detailsBox.Text.Length - 40000);
                 _detailsBox.AppendText(line + "\r\n");
             }
@@ -1266,7 +1347,7 @@ namespace KungFuWhale.Setup
                 string summary = error;
                 int newline = summary.IndexOf('\n');
                 if (newline > 0) summary = summary.Substring(0, newline);
-                if (summary.Length > 180) summary = summary.Substring(0, 180) + "…";
+                if (summary.Length > 180) summary = summary.Substring(0, 180) + "â€¦";
                 _progressError.Text = summary + "\r\n" + I18n.F("error.logpath", _log.Path);
                 _progressError.Visible = true;
                 _detailsCheck.Checked = true;
@@ -1423,7 +1504,7 @@ namespace KungFuWhale.Setup
             body.Location = new Point(0, 48);
             confirm.Controls.Add(body);
 
-            _keepData = new CheckBox();
+            _keepData = new MonoCheckBox();
             _keepData.Text = I18n.T("uninstall.keep");
             _keepData.Checked = true;
             _keepData.AutoSize = true;

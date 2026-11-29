@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 <#
 .SYNOPSIS
     End-to-end smoke test for the Kung Fu Whale installer.
@@ -9,9 +9,11 @@
     verifies cleanup. Intended for the build machine; it writes a temporary Add/Remove Programs
     entry and (unless -SkipShortcuts) desktop/Start Menu shortcuts, all removed by the test.
 
-    The registry and shortcut steps need a normal user token. The DSH workspace sandbox runs
-    commands at low integrity, which denies HKCU uninstall-key writes, so run this test outside
-    the sandbox (or with full access) when validating those parts.
+    The registry and shortcut steps need an elevated token because Setup itself now requires
+    administrator rights. Run this script from an elevated PowerShell window; it will fail early
+    with a clear message when the current window is not elevated.
+
+    The DSH workspace sandbox is not suitable for this test; run it outside the agent sandbox.
 
 .PARAMETER Setup
     Setup executable to test. Defaults to the newest dist\KungFuWhale-Setup-*.exe.
@@ -51,6 +53,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    throw "Run this smoke test from an elevated PowerShell window: setup now requires administrator rights (requireAdministrator)."
+}
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
 function Write-Step {

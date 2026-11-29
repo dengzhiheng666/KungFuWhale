@@ -12,6 +12,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -51,10 +52,9 @@ namespace KungFuWhale
         {
             get
             {
-                return Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Programs",
-                    "Kung Fu Whale");
+                string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+                if (string.IsNullOrEmpty(programFiles)) programFiles = @"C:\Program Files";
+                return Path.Combine(programFiles, "KungFuWhale");
             }
         }
 
@@ -88,16 +88,16 @@ namespace KungFuWhale
 
     internal static class Theme
     {
-        public static readonly Color Accent = Color.FromArgb(11, 122, 117);
-        public static readonly Color AccentDark = Color.FromArgb(7, 88, 84);
-        public static readonly Color AccentSoft = Color.FromArgb(232, 244, 243);
-        public static readonly Color Ink = Color.FromArgb(29, 39, 46);
-        public static readonly Color Muted = Color.FromArgb(104, 119, 129);
+        public static readonly Color Accent = Color.FromArgb(17, 19, 21);
+        public static readonly Color AccentDark = Color.FromArgb(0, 0, 0);
+        public static readonly Color AccentSoft = Color.FromArgb(244, 244, 245);
+        public static readonly Color Ink = Color.FromArgb(20, 22, 24);
+        public static readonly Color Muted = Color.FromArgb(100, 104, 108);
         public static readonly Color Surface = Color.White;
-        public static readonly Color Footer = Color.FromArgb(246, 248, 249);
-        public static readonly Color Border = Color.FromArgb(222, 228, 232);
+        public static readonly Color Footer = Color.FromArgb(247, 247, 248);
+        public static readonly Color Border = Color.FromArgb(220, 221, 223);
         public static readonly Color Danger = Color.FromArgb(179, 38, 30);
-        public static readonly Color Warning = Color.FromArgb(154, 103, 0);
+        public static readonly Color Warning = Color.FromArgb(90, 92, 96);
 
         public static string UiFontName
         {
@@ -177,17 +177,17 @@ namespace KungFuWhale
             Add("welcome.title", "Welcome to Kung Fu Whale", "欢迎使用武鲸");
             Add("welcome.subtitle", "Your local, DeepSeek-powered AI coding assistant", "本地自托管、DeepSeek 驱动的 AI 编程助手");
             Add("welcome.body",
-                "This wizard installs Kung Fu Whale for the current user. Setup will:\r\n\r\n" +
-                "    •  Copy the application into your user profile (no administrator rights)\r\n" +
+                "This wizard installs Kung Fu Whale with administrator rights. Setup will:\r\n\r\n" +
+                "    •  Copy the application into the folder you choose (any drive, including D:)\r\n" +
                 "    •  Create an isolated Python environment and install the dependencies\r\n" +
-                "    •  Add desktop and Start Menu shortcuts\r\n" +
-                "    •  Register an uninstaller in Windows Settings\r\n\r\n" +
+                "    •  Grant your Windows account write access for settings, sessions and logs\r\n" +
+                "    •  Add desktop and Start Menu shortcuts and an uninstaller\r\n\r\n" +
                 "Kung Fu Whale needs Python 3.12 or newer. Setup checks for it on the next step.",
-                "本向导将为当前用户安装武鲸。安装程序会：\r\n\r\n" +
-                "    •  把应用复制到你的用户目录（无需管理员权限）\r\n" +
+                "本向导将以管理员权限安装武鲸。安装程序会：\r\n\r\n" +
+                "    •  把应用复制到你选择的文件夹（支持任意磁盘，包括 D 盘）\r\n" +
                 "    •  创建独立的 Python 运行环境并安装依赖\r\n" +
-                "    •  创建桌面与开始菜单快捷方式\r\n" +
-                "    •  在 Windows“设置”中注册卸载程序\r\n\r\n" +
+                "    •  为你的 Windows 账户授予设置、会话与日志的写入权限\r\n" +
+                "    •  创建桌面/开始菜单快捷方式与卸载程序\r\n\r\n" +
                 "武鲸需要 Python 3.12 或更高版本，安装程序会在下一步检测。");
             Add("welcome.note",
                 "Privacy: the service listens on 127.0.0.1 only, and the agent can read and write files only inside the folder you choose.",
@@ -216,13 +216,16 @@ namespace KungFuWhale
             Add("python.required", "Please install or select Python 3.12 or newer.", "请安装或选择 Python 3.12 或更高版本。");
             Add("python.browse_filter", "Python interpreter (python.exe)|python.exe|Executables (*.exe)|*.exe", "Python 解释器 (python.exe)|python.exe|可执行文件 (*.exe)|*.exe");
             Add("location.title", "Choose a folder", "选择安装位置");
-            Add("location.body", "Setup installs the application and its isolated Python environment in this folder. You do not need administrator rights.",
-                "安装程序会把应用及其独立 Python 环境安装到此文件夹，不需要管理员权限。");
+            Add("location.body",
+                "Setup runs with administrator rights and installs the app and its isolated Python environment in this folder. You can choose any drive, including D:. Browse creates a KungFuWhale folder under the parent you pick.",
+                "安装程序以管理员权限运行，会把应用及其独立 Python 环境安装到此文件夹。支持任意磁盘（包括 D 盘）；点击“浏览”会在你选择的父文件夹下自动创建 KungFuWhale 文件夹。");
             Add("location.browse", "Browse…", "浏览…");
+            Add("location.browseHint", "Choose a parent folder. Setup creates a KungFuWhale folder inside it.",
+                "请选择父文件夹；安装程序会在其中创建 KungFuWhale 文件夹。");
             Add("location.free", "Free space: {0} GB", "可用空间：{0} GB");
             Add("location.upgrade", "Version {0} is already installed here. Continuing upgrades the app and keeps .env, sessions and checkpoints.",
                 "此处已安装版本 {0}。继续将升级应用，并保留 .env、会话与检查点。");
-            Add("location.invalid", "Choose a folder that is not a drive root, Windows, Program Files or System32.", "请选择非磁盘根目录、Windows、Program Files 或 System32 的文件夹。");
+            Add("location.invalid", "Choose a folder that is not the root of a drive, Windows or System32.", "请选择非磁盘根目录、Windows 或 System32 的文件夹。");
             Add("location.empty", "Please enter an installation folder.", "请输入安装文件夹。");
             Add("location.denied", "Setup cannot write to this folder: {0}", "安装程序无法写入此文件夹：{0}");
             Add("location.space", "At least 300 MB of free disk space is required.", "至少需要 300 MB 可用磁盘空间。");
@@ -267,6 +270,12 @@ namespace KungFuWhale
             Add("error.cancelled", "Installation was cancelled.", "安装已取消。");
             Add("error.logpath", "Log file: {0}", "日志文件：{0}");
             Add("error.python_missing", "Python 3.12 or newer was not found. Install it, then run setup again.", "未找到 Python 3.12 或更高版本。请安装后重新运行安装程序。");
+            Add("error.admin", "Setup must run with administrator rights. Right-click the installer and choose “Run as administrator”.",
+                "安装程序需要管理员权限。请右键单击安装包并选择“以管理员身份运行”。");
+            Add("error.acl", "Setup could not grant your account write access to the install folder. Choose a folder under your user profile or ask your administrator.",
+                "安装程序无法为你的账户授予安装文件夹的写入权限。请选择用户目录下的文件夹，或联系管理员。");
+            Add("error.openurl", "Could not open the browser automatically. The link has been copied to the clipboard:\r\n{0}",
+                "无法自动打开浏览器。链接已复制到剪贴板：\r\n{0}");
             Add("error.venv", "Could not create the Python environment. Make sure Python includes pip (reinstall Python with the default options and try again).",
                 "无法创建 Python 环境。请确认 Python 包含 pip（使用默认选项重新安装 Python 后重试）。");
             Add("error.pip", "Dependency installation failed. Check your network connection or choose a different package source, then retry.",
@@ -746,8 +755,30 @@ namespace KungFuWhale
 
         public static void OpenUrl(string url)
         {
-            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-            catch (Exception ex) { throw new InvalidOperationException(ex.Message, ex); }
+            // An elevated setup must not launch the default browser with an elevated token: Edge
+            // rejects that when a normal browser instance is already running. Delegate through the
+            // existing Explorer shell first, then fall back to the shell and finally the clipboard.
+            if (SecurityUtil.IsElevated())
+            {
+                try
+                {
+                    ProcessStartInfo explorer = new ProcessStartInfo("explorer.exe", "\"" + url + "\"");
+                    explorer.UseShellExecute = false;
+                    explorer.CreateNoWindow = true;
+                    Process.Start(explorer);
+                    return;
+                }
+                catch { }
+            }
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                return;
+            }
+            catch { }
+            try { Clipboard.SetText(url); } catch { }
+            MessageBox.Show(I18n.F("error.openurl", url), I18n.T("error.title"),
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         public static bool StartHiddenAndWait(string fileName, string arguments, int timeoutMs)
@@ -764,6 +795,57 @@ namespace KungFuWhale
                 }
             }
             catch { return false; }
+        }
+    }
+
+    internal static class ElevatedLaunch
+    {
+        /// <summary>
+        /// Start the tray launcher as the logged-on user, even when setup runs elevated. Explorer
+        /// opens a temporary shortcut so the child process inherits the normal user token.
+        /// </summary>
+        public static bool Launch(string exe, string arguments, string workDir, out string error)
+        {
+            error = null;
+            try
+            {
+                if (!SecurityUtil.IsElevated())
+                {
+                    ProcessStartInfo normal = new ProcessStartInfo(exe, arguments ?? "");
+                    normal.UseShellExecute = true;
+                    normal.WorkingDirectory = workDir;
+                    Process.Start(normal);
+                    return true;
+                }
+
+                string link = Path.Combine(Path.GetTempPath(), "KungFuWhale-launch-" + Guid.NewGuid().ToString("N") + ".lnk");
+                string createError;
+                if (!ShortcutUtil.TryCreate(link, exe, arguments ?? "", workDir, exe, AppInfo.DisplayName, out createError))
+                {
+                    error = createError;
+                    // Last resort: direct start (may inherit elevation, but the app still runs).
+                    ProcessStartInfo direct = new ProcessStartInfo(exe, arguments ?? "");
+                    direct.UseShellExecute = true;
+                    direct.WorkingDirectory = workDir;
+                    Process.Start(direct);
+                    return true;
+                }
+                ProcessStartInfo explorer = new ProcessStartInfo("explorer.exe", "\"" + link + "\"");
+                explorer.UseShellExecute = false;
+                explorer.CreateNoWindow = true;
+                Process.Start(explorer);
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    Thread.Sleep(15000);
+                    try { if (File.Exists(link)) File.Delete(link); } catch { }
+                });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
         }
     }
 
@@ -843,6 +925,46 @@ namespace KungFuWhale
             StringBuilder sb = new StringBuilder(bytes.Length * 2);
             foreach (byte b in bytes) sb.Append(b.ToString("x2", CultureInfo.InvariantCulture));
             return sb.ToString();
+        }
+
+        public static bool IsElevated()
+        {
+            try
+            {
+                using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
+                {
+                    return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+                }
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// Grant the current Windows account Modify rights on the install folder so the
+        /// non-elevated tray/server can keep writing .env, sessions, checkpoints and logs.
+        /// </summary>
+        public static bool GrantCurrentUserModify(string path, out string error)
+        {
+            error = null;
+            try
+            {
+                string user = WindowsIdentity.GetCurrent().Name;
+                string arguments = "\"" + path + "\" /grant \"" + user + ":(OI)(CI)M\" /T /Q";
+                string output;
+                int exitCode;
+                bool ok = ProcessUtil.RunCapture("icacls.exe", arguments, null, 180000, out output, out exitCode);
+                if (!ok || exitCode != 0 || (!string.IsNullOrEmpty(output) && output.IndexOf("Failed processing", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    error = string.IsNullOrEmpty(output) ? ("icacls exit " + exitCode) : output.Trim();
+                    return false;
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
         }
     }
 
