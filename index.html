@@ -2026,7 +2026,19 @@
     padding-left: 0; padding-right: 0;
     border-right: none; opacity: 0; pointer-events: none; overflow: hidden;
   }
-  .explorer-head { display: flex; align-items: center; justify-content: space-between; }
+  .explorer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .explorer-refresh {
+    flex: none; width: 28px; height: 28px; border-radius: 8px;
+    color: var(--text-2);
+  }
+  .explorer-refresh:hover:not(:disabled) { color: var(--text-0); background: var(--bg-2); }
+  .explorer-refresh:disabled { opacity: .42; cursor: not-allowed; }
+  .explorer-refresh .ico { width: 14px; height: 14px; transform-origin: center; }
+  .explorer-refresh.refreshing .ico { animation: explorer-spin .8s linear infinite; }
+  @keyframes explorer-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .explorer-refresh.refreshing .ico { animation: none; }
+  }
   .explorer-brand { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
   .explorer-toolbar { display: flex; gap: 8px; }
   .explorer-toolbar input {
@@ -4043,6 +4055,9 @@
   <aside id="fileExplorer" data-min="160">
     <div class="explorer-head">
       <div class="explorer-brand"><img class="whale-icon" src="/whale-logo.svg" alt=""><span data-i18n="app.name">Kung Fu Whale</span></div>
+      <button type="button" class="icon-btn explorer-refresh" id="explorerRefreshBtn" title="Refresh working folder" aria-label="Refresh working folder" data-i18n-title="explorer.refresh" data-i18n-label="explorer.refresh" disabled>
+        <svg class="ico" aria-hidden="true"><use href="#icon-refresh"></use></svg>
+      </button>
     </div>
     <div class="explorer-toolbar">
       <input type="text" id="folderPath" placeholder="Enter folder path…" spellcheck="false" autocomplete="off" readonly data-i18n-ph="explorer.pathPh">
@@ -4607,6 +4622,10 @@
     "explorer.open": { en: "Open" },
     "file.openInEditor": { en: "Open in editor" },
     "explorer.pick": { en: "Choose folder…" },
+    "explorer.refresh": { en: "Refresh working folder" },
+    "explorer.refreshing": { en: "Refreshing…" },
+    "explorer.refreshed": { en: "Working folder refreshed" },
+    "explorer.refreshFailed": { en: "Could not refresh the working folder" },
     "folderPick.title": { en: "Select working folder" },
     "folderPick.select": { en: "Select this folder" },
     "folderPick.hint": { en: "Tip: pick a project folder — the assistant only works inside it." },
@@ -5220,6 +5239,10 @@
     "explorer.open": "打开",
     "file.openInEditor": "在编辑器中打开",
     "explorer.pick": "选择文件夹…",
+    "explorer.refresh": "刷新工作文件夹",
+    "explorer.refreshing": "正在刷新…",
+    "explorer.refreshed": "工作文件夹已刷新",
+    "explorer.refreshFailed": "无法刷新工作文件夹",
     "folderPick.title": "选择工作文件夹",
     "folderPick.select": "选择此文件夹",
     "folderPick.hint": "提示：请选择项目文件夹 —— AI 只会在其中操作。",
@@ -5660,6 +5683,7 @@
     (root || document).querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
     (root || document).querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
     (root || document).querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+    (root || document).querySelectorAll("[data-i18n-label]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nLabel)); });
   }
   let apiStatusData = null;    // last /api/health response (connection pill)
   let apiStatusPending = null; // in-flight probe promise (shared by concurrent callers)
@@ -5682,6 +5706,7 @@
     renderCheckpoints(checkpoints);
     renderApiStatus(apiStatusData, false);
     renderUpdateUI();
+    updateExplorerRefreshButton();
     if (tourOpen) showTourStep(tourIndex);
   }
 
@@ -11693,6 +11718,7 @@
   const fileExplorer = $("fileExplorer");
   const folderPathInput = $("folderPath");
   const folderPickerBtn = $("folderPickerBtn");
+  const explorerRefreshBtn = $("explorerRefreshBtn");
   const explorerPathEl = $("explorerPath");
   const explorerListEl = $("explorerList");
   const folderPickerModal = $("folderPickerModal");
@@ -11720,6 +11746,23 @@
   let folderPickParent = null;     // folder picker dialog parent path
   let checkpoints = [];            // checkpoint list of the current working folder
   let pendingApprovalId = null;    // id of the currently pending command (Agent command approval dialog)
+  let explorerRefreshing = false;  // true while the working-folder refresh is running
+
+  function hasWorkingFolder() {
+    return (fsMode === "server" && !!serverPath) || (fsMode === "client" && !!clientHandle);
+  }
+
+  function updateExplorerRefreshButton() {
+    if (!explorerRefreshBtn) return;
+    const busy = explorerRefreshing;
+    explorerRefreshBtn.disabled = busy || !hasWorkingFolder();
+    explorerRefreshBtn.classList.toggle("refreshing", busy);
+    if (busy) explorerRefreshBtn.setAttribute("aria-busy", "true");
+    else explorerRefreshBtn.removeAttribute("aria-busy");
+    const label = t(busy ? "explorer.refreshing" : "explorer.refresh");
+    explorerRefreshBtn.title = label;
+    explorerRefreshBtn.setAttribute("aria-label", label);
+  }
 
   // Agent mode can only act on backend-accessible paths (server mode); folder-picker (client) mode has no absolute path,
   // so return an empty string to ensure the previously selected serverPath is not reused as the "latest selection".
@@ -11922,7 +11965,36 @@
     // On first open (no memory), keep the initial "no folder selected" state without presetting any working folder
   }
 
-  async function loadServerDir(path) {
+  function findExplorerEntry(entries, path) {
+    for (const entry of entries || []) {
+      if (!entry || !entry.isDir) continue;
+      if (entry.path === path) return entry;
+      if (entry.path && expandedDirs.has(entry.path)) {
+        const found = findExplorerEntry(expandedDirs.get(entry.path), path);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  async function restoreExpandedDirs(rootEntries, paths) {
+    const unique = Array.from(new Set((paths || []).filter((key) => typeof key === "string" && key)));
+    unique.sort((a, b) => a.length - b.length);
+    for (const path of unique) {
+      const entry = findExplorerEntry(rootEntries, path);
+      if (!entry) continue;
+      try {
+        const children = await loadDirChildren(entry);
+        expandedDirs.set(entry.path, children);
+      } catch (err) {}
+    }
+  }
+
+  async function loadServerDir(path, options) {
+    const keepExpanded = !!(options && options.preserveExpansion);
+    const previousExpanded = keepExpanded
+      ? Array.from(expandedDirs.keys()).filter((key) => typeof key === "string")
+      : [];
     try {
       const res = await fetch("/api/files?path=" + encodeURIComponent(path));
       const data = await res.json();
@@ -11933,15 +12005,21 @@
       expandedDirs = new Map(); // Clear expansion state when switching working folders
       setExplorerPath(data.path);
       folderPathInput.value = data.path;
-      renderExplorer(data.entries.map((e) => ({
+      const entries = data.entries.map((e) => ({
         name: e.name, isDir: e.is_dir, size: e.size,
         mtimeMs: e.mtime ? e.mtime * 1000 : 0,
         path: joinPath(data.path, e.name),
-      })));
+      }));
+      if (keepExpanded) await restoreExpandedDirs(entries, previousExpanded);
+      renderExplorer(entries);
       loadCheckpoints();
       saveMemory(serverPath); // Remember the current working folder and restore it automatically on next open
+      updateExplorerRefreshButton();
+      return true;
     } catch (err) {
       renderExplorerError("" + (err.message || err));
+      updateExplorerRefreshButton();
+      return false;
     }
   }
 
@@ -11965,8 +12043,39 @@
       }
       entries.sort((a, b) => (a.isDir === b.isDir ? (b.mtimeMs - a.mtimeMs) : (a.isDir ? -1 : 1)));
       renderExplorer(entries);
+      updateExplorerRefreshButton();
+      return true;
     } catch (err) {
       renderExplorerError(t("fs.cantReadPerm"));
+      updateExplorerRefreshButton();
+      return false;
+    }
+  }
+
+  async function refreshWorkingFolder() {
+    if (explorerRefreshing || !hasWorkingFolder()) return;
+    explorerRefreshing = true;
+    updateExplorerRefreshButton();
+    const previousScroll = explorerListEl.scrollTop;
+    let ok = false;
+    try {
+      if (fsMode === "server" && serverPath) {
+        ok = await loadServerDir(serverPath, { preserveExpansion: true });
+      } else if (fsMode === "client" && clientHandle) {
+        ok = await loadClientDir(clientHandle);
+      }
+    } catch (err) {
+      renderExplorerError("" + (err.message || err));
+      ok = false;
+    } finally {
+      explorerRefreshing = false;
+      updateExplorerRefreshButton();
+      if (ok) {
+        explorerListEl.scrollTop = previousScroll;
+        showToast(t("explorer.refreshed"));
+      } else {
+        showToast(t("explorer.refreshFailed"), "error", 4000);
+      }
     }
   }
 
@@ -12386,6 +12495,7 @@
 
   // The working directory can only be changed via the "Choose folder…" button; the path input is read-only display
   folderPickerBtn.addEventListener("click", openFolderPicker);
+  explorerRefreshBtn.addEventListener("click", refreshWorkingFolder);
   folderPickerClose.addEventListener("click", closeFolderPicker);
   checkpointAddBtn.addEventListener("click", createCheckpoint);
   folderPickOpen.addEventListener("click", () => {

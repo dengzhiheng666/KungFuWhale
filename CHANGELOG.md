@@ -4,6 +4,14 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Working-folder refresh** — a header refresh button reloads the current folder,
+  preserves expanded subfolders and scroll position, shows a spinner/disabled state
+  while loading, and reports success or failure with a toast.
+
 ## [0.4.0] - 2026-11-29
 
 ### Added
