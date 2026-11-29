@@ -87,6 +87,9 @@
     <td align="center"><img src="docs/assets/feature-notebook.jpg" alt="Notebook 运行 HTML 游戏"><br/><sub><b>Notebook</b> — 持久内核、实时输出、HTML/Markdown 与图片渲染</sub></td>
     <td align="center"><img src="docs/assets/feature-asr.jpg" alt="Agent 转写音频文件"><br/><sub><b>Agent 转写</b> — <code>speech_to_text</code> 提取音频中的上下文并保留时间戳</sub></td>
   </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/assets/tour-zh.png" width="720" alt="新手引导：聚光灯与本步进度"><br/><sub><b>新手引导</b> — 每次启动在引导流程后显示五步导览；可勾选不再显示，或从帮助中重播</sub></td>
+  </tr>
 </table>
 
 ---

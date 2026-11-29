@@ -1509,6 +1509,76 @@
   .guide-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
   .guide-foot label { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-2); cursor: pointer; }
   .guide-foot label input { width: 14px; height: 14px; accent-color: var(--emerald); }
+
+  /* ---------- Guided product tour ---------- */
+  .tour-overlay { position: fixed; inset: 0; z-index: 120; display: none; pointer-events: auto; }
+  .tour-overlay.open { display: block; }
+  .tour-overlay.no-target { background: rgba(6, 8, 10, .58); }
+  .tour-spotlight {
+    position: fixed; z-index: 0; border-radius: 14px; pointer-events: none;
+    box-shadow: 0 0 0 9999px rgba(6, 8, 10, .64), 0 0 0 1px rgba(255, 255, 255, .72) inset,
+                0 0 0 4px rgba(16, 185, 129, .22);
+    transition: left .22s cubic-bezier(.2, .7, .2, 1), top .22s cubic-bezier(.2, .7, .2, 1),
+                width .22s cubic-bezier(.2, .7, .2, 1), height .22s cubic-bezier(.2, .7, .2, 1);
+  }
+  .tour-spotlight[hidden] { display: none; }
+  .tour-card {
+    position: fixed; z-index: 2; width: min(400px, calc(100vw - 32px));
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+    max-height: calc(100vh - 32px); overflow: auto;
+    background: var(--panel); color: var(--text-0);
+    border: 1px solid var(--border-strong); border-radius: 18px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, .48), 0 2px 8px rgba(0, 0, 0, .2);
+    padding: 20px 20px 18px; outline: none;
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+  }
+  .tour-card:focus, .tour-card:focus-visible { outline: none; }
+  .tour-card::-webkit-scrollbar { width: 6px; }
+  .tour-card::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 6px; }
+  .tour-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .tour-kicker {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--text-2);
+  }
+  .tour-kicker b { color: var(--emerald); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+  .tour-kicker .tour-kicker-sep { width: 3px; height: 3px; border-radius: 50%; background: var(--border-strong); }
+  .tour-card h3 { margin: 16px 0 8px; font-size: 20px; line-height: 1.28; letter-spacing: -.015em; }
+  .tour-card p { margin: 0; font-size: 13px; line-height: 1.75; color: var(--text-1); }
+  .tour-dots { display: flex; align-items: center; gap: 6px; margin: 18px 0 4px; }
+  .tour-dot {
+    width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px;
+    background: var(--border-strong); cursor: pointer; transition: width .2s ease, background .2s ease;
+  }
+  .tour-dot:hover { background: var(--text-2); }
+  .tour-dot.active { width: 20px; background: var(--emerald); }
+  .tour-optout {
+    display: inline-flex; align-items: center; gap: 8px;
+    margin: 14px 0 16px; font-size: 12px; color: var(--text-2);
+    cursor: pointer; user-select: none;
+  }
+  .tour-optout input { width: 14px; height: 14px; margin: 0; accent-color: var(--emerald); }
+  .tour-actions {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding-top: 14px; border-top: 1px solid var(--border);
+  }
+  .tour-nav { display: flex; align-items: center; gap: 8px; }
+  .tour-card .btn[disabled] { opacity: .42; pointer-events: none; }
+  @media (max-width: 640px) {
+    .tour-overlay { background: rgba(6, 8, 10, .58); }
+    .tour-spotlight { display: none !important; }
+    .tour-card {
+      left: 16px !important; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); top: auto !important;
+      width: auto; max-height: 60vh; border-radius: 16px;
+      transform: none !important;
+    }
+    .tour-actions { flex-wrap: wrap; }
+    .tour-nav { margin-left: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tour-spotlight, .tour-dot { transition: none; }
+  }
+
   /* ---------- Command approval dialog (confirm before Agent runs a shell command) ---------- */
   .cmd-approve { max-width: 600px; display: flex; flex-direction: column; }
   .cmd-approve .kind-tag {
@@ -3635,6 +3705,34 @@
     </div>
   </div>
 
+  <div class="tour-overlay" id="tourOverlay" aria-hidden="true">
+    <div class="tour-spotlight" id="tourSpotlight" hidden></div>
+    <section class="tour-card" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourBody" tabindex="-1">
+      <div class="tour-head">
+        <div class="tour-kicker">
+          <b id="tourStepLabel">1 / 5</b>
+          <span class="tour-kicker-sep" aria-hidden="true"></span>
+          <span data-i18n="tour.kicker">Quick tour</span>
+        </div>
+        <button class="icon-btn" id="tourClose" title="Close tour" data-i18n-title="tour.close"><svg class="ico"><use href="#icon-close"></use></svg></button>
+      </div>
+      <h3 id="tourTitle" aria-live="polite"></h3>
+      <p id="tourBody" aria-live="polite"></p>
+      <div class="tour-dots" id="tourDots"></div>
+      <label class="tour-optout">
+        <input type="checkbox" id="tourDontShow">
+        <span data-i18n="tour.dontShow">Don't show on next start</span>
+      </label>
+      <div class="tour-actions">
+        <button type="button" class="btn" id="tourSkip" data-i18n="tour.skip">Skip tour</button>
+        <div class="tour-nav">
+          <button type="button" class="btn" id="tourPrev" data-i18n="tour.back">Back</button>
+          <button type="button" class="btn primary" id="tourNext" data-i18n="tour.next">Next</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <div class="modal-overlay" id="guideModal">
     <div class="modal guide">
       <div class="modal-head">
@@ -3680,8 +3778,8 @@
         </div>
       </div>
       <div class="guide-foot">
-        <label><input type="checkbox" id="guideDontShow" checked> <span data-i18n="guide.dontShow">Don't show again</span></label>
-        <button class="btn primary" id="guideStart" data-i18n="guide.start">Get started</button>
+        <button class="btn" id="guideTour" data-i18n="tour.replay">Replay tour</button>
+        <button class="btn primary" id="guideStart" data-i18n="common.close">Close</button>
       </div>
     </div>
   </div>
@@ -4334,6 +4432,26 @@
     "guide.s4g": { en: "Multi-session history, question navigator, English/中文 UI and themes." },
     "guide.dontShow": { en: "Don't show again" },
     "guide.start": { en: "Get started" },
+    "tour.kicker": { en: "Quick tour" },
+    "tour.s1.title": { en: "Describe the task" },
+    "tour.s1.body": { en: "Type what you want to build or fix, attach files, and press Enter. The agent streams its plan and changes into this chat." },
+    "tour.s2.title": { en: "Work inside a folder" },
+    "tour.s2.body": { en: "Choose a working folder from the folder panel. The agent can read and write only inside it, and every file edit stays reviewable." },
+    "tour.s3.title": { en: "Pick a model and mode" },
+    "tour.s3.body": { en: "Flash responds fastest; V4 Pro is stronger; Auto routes phases automatically. Plan is read-only, Ask confirms changes, Agent runs end to end." },
+    "tour.s4.title": { en: "Sessions and checkpoints" },
+    "tour.s4.body": { en: "Open History to switch or fork conversations. Create a checkpoint before risky edits and restore it with one click." },
+    "tour.s5.title": { en: "Settings, keys and updates" },
+    "tour.s5.body": { en: "Add your DeepSeek API key, switch language/theme or check for releases in Settings. Reopen this tour any time from Help." },
+    "tour.dontShow": { en: "Don't show on next start" },
+    "tour.skip": { en: "Skip tour" },
+    "tour.back": { en: "Back" },
+    "tour.next": { en: "Next" },
+    "tour.finish": { en: "Start coding" },
+    "tour.replay": { en: "Replay tour" },
+    "tour.close": { en: "Close tour" },
+    "tour.stepOf": { en: "Step {n} of {total}" },
+    "tour.stepAria": { en: "Go to step {n}" },
     "common.close": { en: "Close" },
     "common.cancel": { en: "Cancel" },
     "confirm.title": { en: "Please confirm" },
@@ -5458,6 +5576,26 @@
     "guide.s4g": "多会话历史、问题导航、中英文界面与明暗主题。",
     "guide.dontShow": "不再显示",
     "guide.start": "开始使用",
+    "tour.kicker": "快速导览",
+    "tour.s1.title": "描述任务",
+    "tour.s1.body": "输入你想构建或修复的内容，附加文件后按 Enter。Agent 会在此对话中实时展示计划与修改。",
+    "tour.s2.title": "在文件夹中工作",
+    "tour.s2.body": "在文件夹面板中选择工作文件夹。Agent 只能在该文件夹内读写，所有文件修改都可审查。",
+    "tour.s3.title": "选择模型与模式",
+    "tour.s3.body": "Flash 响应最快，V4 Pro 更强，Auto 会自动规划阶段。Plan 只读，Ask 修改前确认，Agent 全自动执行。",
+    "tour.s4.title": "会话与检查点",
+    "tour.s4.body": "打开历史记录可切换或分叉会话。进行高风险修改前创建检查点，即可一键恢复。",
+    "tour.s5.title": "设置、密钥与更新",
+    "tour.s5.body": "在设置中添加 DeepSeek API Key、切换语言/主题或检查新版本。随时可从帮助重新播放本导览。",
+    "tour.dontShow": "下次启动不再显示",
+    "tour.skip": "跳过导览",
+    "tour.back": "上一步",
+    "tour.next": "下一步",
+    "tour.finish": "开始编程",
+    "tour.replay": "重新播放导览",
+    "tour.close": "关闭导览",
+    "tour.stepOf": "第 {n} 步，共 {total} 步",
+    "tour.stepAria": "转到第 {n} 步",
   };
   const LANG_KEY = "llm-chat-lang";
   let lang = (function () {
@@ -5544,6 +5682,7 @@
     renderCheckpoints(checkpoints);
     renderApiStatus(apiStatusData, false);
     renderUpdateUI();
+    if (tourOpen) showTourStep(tourIndex);
   }
 
   // ---------- Default parameters and limits for each DeepSeek model ----------
@@ -6552,19 +6691,328 @@
     if (e.target === settingsModal) closeSettings();
   });
 
-  // First-run user guide
-  const GUIDE_KEY = "llm-chat-guide-seen";
+  // Reference guide (manual). The guided product tour below is the primary walkthrough.
   const guideModal = $("guideModal");
   function openGuide() { guideModal.classList.add("open"); }
   function closeGuide() { guideModal.classList.remove("open"); }
   $("guideBtn").addEventListener("click", openGuide);
-  $("guideClose").addEventListener("click", () => { closeGuide(); setTimeout(runOnboarding, 350); });
-  guideModal.addEventListener("click", (e) => { if (e.target === guideModal) { closeGuide(); setTimeout(runOnboarding, 350); } });
-  $("guideStart").addEventListener("click", () => {
-    if ($("guideDontShow").checked) { try { localStorage.setItem(GUIDE_KEY, "1"); } catch (e) {} }
+  $("guideClose").addEventListener("click", closeGuide);
+  guideModal.addEventListener("click", (e) => { if (e.target === guideModal) closeGuide(); });
+  $("guideStart").addEventListener("click", closeGuide);
+  $("guideTour").addEventListener("click", () => {
     closeGuide();
-    setTimeout(runOnboarding, 350);
+    startTour(true);
   });
+
+  // ---------- Guided product tour ----------
+  // Shown after onboarding on every page load/start until the user ticks the opt-out.
+  const TOUR_DISABLED_KEY = "llm-chat-tour-disabled";
+  const TOUR_STEPS = [
+    {
+      title: "tour.s1.title",
+      body: "tour.s1.body",
+      targets: ["#composerBox", "#input"],
+    },
+    {
+      title: "tour.s2.title",
+      body: "tour.s2.body",
+      targets: ["#fileExplorer", "#folderPickerBtn"],
+    },
+    {
+      title: "tour.s3.title",
+      body: "tour.s3.body",
+      targets: [".composer-meta"],
+    },
+    {
+      title: "tour.s4.title",
+      body: "tour.s4.body",
+      targets: ["#historyBtn"],
+    },
+    {
+      title: "tour.s5.title",
+      body: "tour.s5.body",
+      targets: ["#settingsBtn", "#guideBtn"],
+    },
+  ];
+  const tourOverlay = $("tourOverlay");
+  const tourSpotlight = $("tourSpotlight");
+  const tourCard = $("tourCard");
+  const tourStepLabel = $("tourStepLabel");
+  const tourTitle = $("tourTitle");
+  const tourBody = $("tourBody");
+  const tourDots = $("tourDots");
+  const tourDontShow = $("tourDontShow");
+  const tourSkip = $("tourSkip");
+  const tourPrev = $("tourPrev");
+  const tourNext = $("tourNext");
+  const tourClose = $("tourClose");
+  let tourOpen = false;
+  let tourIndex = 0;
+  let tourTarget = null;
+  let tourPreviousFocus = null;
+  let tourSidebarWasHidden = false;
+  let tourPositionTimer = null;
+  let tourAutoTimer = null;
+  let tourAutoAttempts = 0;
+
+  function tourIsDisabled() {
+    try { return localStorage.getItem(TOUR_DISABLED_KEY) === "1"; } catch (e) { return false; }
+  }
+  function setTourDisabled(value) {
+    try {
+      if (value) localStorage.setItem(TOUR_DISABLED_KEY, "1");
+      else localStorage.removeItem(TOUR_DISABLED_KEY);
+    } catch (e) {}
+  }
+  function tourStepText(key, index) {
+    return t(key).replace("{n}", String(index + 1)).replace("{total}", String(TOUR_STEPS.length));
+  }
+  function tourFocusable() {
+    return Array.prototype.slice.call(tourCard.querySelectorAll(
+      "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])"
+    )).filter((el) => el.offsetParent !== null || el === tourCard);
+  }
+  function restoreTourSidebar() {
+    if (!tourSidebarWasHidden) return;
+    const explorer = $("fileExplorer");
+    if (explorer) explorer.classList.add("hidden");
+    tourSidebarWasHidden = false;
+  }
+  function prepareTourStep(index) {
+    const explorer = $("fileExplorer");
+    if (index === 1 && explorer && explorer.classList.contains("hidden") && window.innerWidth >= 640) {
+      explorer.classList.remove("hidden");
+      tourSidebarWasHidden = true;
+    } else if (index !== 1) {
+      restoreTourSidebar();
+    }
+  }
+  function visibleTourTarget(step) {
+    for (let i = 0; i < step.targets.length; i++) {
+      const el = document.querySelector(step.targets[i]);
+      if (!el || el.closest("[hidden]")) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 2 && rect.height > 2) return el;
+    }
+    return null;
+  }
+  function renderTourDots() {
+    if (!tourDots.children.length) {
+      TOUR_STEPS.forEach((_, i) => {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "tour-dot";
+        dot.dataset.tourStep = String(i);
+        dot.addEventListener("click", () => showTourStep(i));
+        tourDots.appendChild(dot);
+      });
+    }
+    Array.prototype.forEach.call(tourDots.children, (dot, i) => {
+      dot.classList.toggle("active", i === tourIndex);
+      if (i === tourIndex) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+      dot.setAttribute("aria-label", t("tour.stepAria").replace("{n}", String(i + 1)));
+    });
+  }
+  function centerTourCard() {
+    tourCard.style.transform = "translate(-50%, -50%)";
+    tourCard.style.left = "50%";
+    tourCard.style.top = "50%";
+  }
+  function clampTour(value, min, max) {
+    return Math.min(Math.max(value, min), Math.max(min, max));
+  }
+  function positionTour(target) {
+    if (!tourOpen) return;
+    if (window.innerWidth <= 640 || !target || !target.isConnected) {
+      tourSpotlight.hidden = true;
+      tourOverlay.classList.add("no-target");
+      tourCard.style.left = "";
+      tourCard.style.top = "";
+      tourCard.style.transform = "";
+      return;
+    }
+    const rect = target.getBoundingClientRect();
+    const pad = 8;
+    tourSpotlight.style.left = Math.max(0, rect.left - pad) + "px";
+    tourSpotlight.style.top = Math.max(0, rect.top - pad) + "px";
+    tourSpotlight.style.width = Math.max(0, rect.width + pad * 2) + "px";
+    tourSpotlight.style.height = Math.max(0, rect.height + pad * 2) + "px";
+    tourSpotlight.hidden = false;
+    tourOverlay.classList.remove("no-target");
+
+    const cw = tourCard.offsetWidth || 380;
+    const ch = tourCard.offsetHeight || 280;
+    const gap = 18;
+    const margin = 16;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const centerX = rect.left + rect.width / 2 - cw / 2;
+    const centerY = rect.top + rect.height / 2 - ch / 2;
+    const sideY = clampTour(centerY, margin, vh - ch - margin);
+    const candidates = [
+      { x: rect.right + gap, y: sideY },
+      { x: rect.left - cw - gap, y: sideY },
+      { x: centerX, y: rect.bottom + gap },
+      { x: centerX, y: rect.top - ch - gap },
+    ];
+    let point = candidates.find((p) =>
+      p.x >= margin && p.y >= margin && p.x + cw <= vw - margin && p.y + ch <= vh - margin
+    );
+    if (!point) {
+      const below = rect.bottom + gap;
+      const above = rect.top - ch - gap;
+      point = {
+        x: clampTour(centerX, margin, vw - cw - margin),
+        y: below + ch <= vh - margin ? below : clampTour(above, margin, vh - ch - margin),
+      };
+    }
+    tourCard.style.transform = "none";
+    tourCard.style.left = Math.round(point.x) + "px";
+    tourCard.style.top = Math.round(point.y) + "px";
+  }
+  function scheduleTourPosition() {
+    if (!tourOpen || !tourTarget) return;
+    if (tourPositionTimer) clearTimeout(tourPositionTimer);
+    tourPositionTimer = setTimeout(() => {
+      tourPositionTimer = null;
+      positionTour(tourTarget);
+    }, 80);
+  }
+  function showTourStep(index) {
+    if (!tourOpen) return;
+    tourIndex = Math.max(0, Math.min(TOUR_STEPS.length - 1, index));
+    const step = TOUR_STEPS[tourIndex];
+    prepareTourStep(tourIndex);
+    tourStepLabel.textContent = tourStepText("tour.stepOf", tourIndex);
+    tourTitle.textContent = t(step.title);
+    tourBody.textContent = t(step.body);
+    tourPrev.disabled = tourIndex === 0;
+    tourSkip.textContent = t("tour.skip");
+    tourPrev.textContent = t("tour.back");
+    tourNext.textContent = tourIndex === TOUR_STEPS.length - 1 ? t("tour.finish") : t("tour.next");
+    renderTourDots();
+
+    const stepIndex = tourIndex;
+    tourTarget = visibleTourTarget(step);
+    if (!tourTarget) {
+      tourSpotlight.hidden = true;
+      tourOverlay.classList.add("no-target");
+      centerTourCard();
+      // The folder sidebar has a short width transition; re-measure after it settles.
+      if (tourIndex === 1 && window.innerWidth >= 640) {
+        setTimeout(() => {
+          if (!tourOpen || tourIndex !== stepIndex) return;
+          tourTarget = visibleTourTarget(step);
+          if (tourTarget) positionTour(tourTarget);
+        }, 320);
+      }
+      return;
+    }
+    const rect = tourTarget.getBoundingClientRect();
+    if (rect.height < window.innerHeight * 0.72 && (rect.top < 12 || rect.bottom > window.innerHeight - 12)) {
+      tourTarget.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
+    }
+    tourSpotlight.hidden = true;
+    setTimeout(() => {
+      if (!tourOpen || tourIndex !== stepIndex) return;
+      tourTarget = visibleTourTarget(step) || tourTarget;
+      positionTour(tourTarget);
+    }, 280);
+  }
+  function startTour(force) {
+    if (tourOpen) return;
+    if (!force && tourIsDisabled()) return;
+    if (document.querySelector(".modal-overlay.open")) return;
+    tourOpen = true;
+    tourAutoAttempts = 0;
+    if (tourAutoTimer) { clearTimeout(tourAutoTimer); tourAutoTimer = null; }
+    tourPreviousFocus = document.activeElement;
+    tourDontShow.checked = tourIsDisabled();
+    tourOverlay.classList.add("open");
+    tourOverlay.setAttribute("aria-hidden", "false");
+    renderTourDots();
+    showTourStep(0);
+    tourCard.focus({ preventScroll: true });
+    document.addEventListener("keydown", onTourKeyDown, true);
+    window.addEventListener("resize", scheduleTourPosition);
+  }
+  function closeTour() {
+    if (!tourOpen) return;
+    setTourDisabled(tourDontShow.checked);
+    tourOpen = false;
+    tourTarget = null;
+    if (tourAutoTimer) { clearTimeout(tourAutoTimer); tourAutoTimer = null; }
+    if (tourPositionTimer) { clearTimeout(tourPositionTimer); tourPositionTimer = null; }
+    tourOverlay.classList.remove("open", "no-target");
+    tourOverlay.setAttribute("aria-hidden", "true");
+    tourSpotlight.hidden = true;
+    tourCard.style.left = "";
+    tourCard.style.top = "";
+    tourCard.style.transform = "";
+    restoreTourSidebar();
+    document.removeEventListener("keydown", onTourKeyDown, true);
+    window.removeEventListener("resize", scheduleTourPosition);
+    if (tourPreviousFocus && document.contains(tourPreviousFocus) && tourPreviousFocus.getClientRects().length) {
+      try { tourPreviousFocus.focus(); } catch (e) {}
+    }
+    tourPreviousFocus = null;
+  }
+  function onTourKeyDown(e) {
+    if (!tourOpen) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeTour();
+      return;
+    }
+    if (e.key === "Tab") {
+      const items = tourFocusable();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === tourCard)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) return;
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      if (tourIndex < TOUR_STEPS.length - 1) showTourStep(tourIndex + 1);
+      else closeTour();
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      if (tourIndex > 0) showTourStep(tourIndex - 1);
+    }
+  }
+  function maybeStartTour() {
+    if (tourOpen || tourIsDisabled()) return;
+    if (document.querySelector(".modal-overlay.open")) {
+      if (tourAutoAttempts++ < 20) {
+        if (tourAutoTimer) clearTimeout(tourAutoTimer);
+        tourAutoTimer = setTimeout(() => {
+          tourAutoTimer = null;
+          maybeStartTour();
+        }, 500);
+      }
+      return;
+    }
+    tourAutoAttempts = 0;
+    startTour(false);
+  }
+  tourClose.addEventListener("click", closeTour);
+  tourSkip.addEventListener("click", closeTour);
+  tourPrev.addEventListener("click", () => { if (tourIndex > 0) showTourStep(tourIndex - 1); });
+  tourNext.addEventListener("click", () => {
+    if (tourIndex < TOUR_STEPS.length - 1) showTourStep(tourIndex + 1);
+    else closeTour();
+  });
+  tourDontShow.addEventListener("change", () => setTourDisabled(tourDontShow.checked));
 
   // Onboarding flow: connect DeepSeek -> working-folder check -> welcome window.
   let onboardingState = "idle"; // idle | keyshown | done
@@ -6644,12 +7092,15 @@
       btn.textContent = label;
     }
   }
-  function closeWelcome() { $("welcomeModal").classList.remove("open"); }
-  // Set when the first-run guide opened on page load: it already welcomed the user, so the
-  // onboarding flow should not stack a second welcome dialog right after it.
-  let firstRunGuideShown = false;
+  function closeWelcome() {
+    $("welcomeModal").classList.remove("open");
+    // The product tour runs only after onboarding has finished, so no dialogs stack.
+    setTimeout(() => {
+      tourAutoAttempts = 0;
+      maybeStartTour();
+    }, 320);
+  }
   function showWelcome() {
-    if (firstRunGuideShown) return;
     const name = serverUsername || "";
     $("welcomeTitle").textContent = t("onboard.welcomeTitle").replace("{name}", name);
     const folderTip = $("welcomeFolderHint");
@@ -17241,17 +17692,9 @@
   setTimeout(() => checkForUpdates(false), 2000);
   setInterval(() => checkForUpdates(false), UPDATE_INTERVAL);
 
-  // Show the first-run user guide for new users (until they tick "Don't show again"),
-  // then run the onboarding flow (key check -> folder check -> welcome). When the guide was
-  // already seen, run the onboarding directly.
-  let guideSeen = false;
-  try { guideSeen = localStorage.getItem(GUIDE_KEY) === "1"; } catch (e) {}
-  if (!guideSeen) {
-    firstRunGuideShown = true;
-    openGuide();
-  } else {
-    setTimeout(runOnboarding, 600);
-  }
+  // The reference guide is manual. On every start, onboarding runs first; closing the welcome
+  // window then starts the guided product tour (unless the user opted out).
+  setTimeout(runOnboarding, 600);
 })();
 </script>
 </body>

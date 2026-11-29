@@ -87,6 +87,9 @@ The loop uses current-UI captures: a PDF deliverable, Auto phase planning, a run
     <td align="center"><img src="docs/assets/feature-notebook.jpg" alt="Notebook running an HTML game"><br/><sub><b>Notebooks</b> — persistent kernel, live output, HTML/Markdown and image rendering</sub></td>
     <td align="center"><img src="docs/assets/feature-asr.jpg" alt="Agent transcribing an audio file"><br/><sub><b>Agent transcription</b> — <code>speech_to_text</code> extracts audio context with timestamps</sub></td>
   </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/assets/tour-en.png" width="720" alt="Guided product tour with spotlight and progress"><br/><sub><b>Guided tour</b> — five steps after onboarding on every start; opt out or replay from Help</sub></td>
+  </tr>
 </table>
 
 ---
