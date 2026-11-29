@@ -1,4 +1,4 @@
-﻿// Kung Fu Whale setup wizard UI (bilingual) and the matching uninstall UI.
+// Kung Fu Whale setup wizard UI (bilingual) and the matching uninstall UI.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -1295,9 +1295,9 @@ namespace KungFuWhale.Setup
             string prefix;
             Color color;
             FontStyle style = FontStyle.Regular;
-            if (state == 2) { prefix = "âœ“  "; color = Theme.Accent; }
-            else if (state == 1) { prefix = "â—  "; color = Theme.Ink; style = FontStyle.Bold; }
-            else { prefix = "â—‹  "; color = Theme.Muted; }
+            if (state == 2) { prefix = "✓  "; color = Theme.Accent; }
+            else if (state == 1) { prefix = "●  "; color = Theme.Ink; style = FontStyle.Bold; }
+            else { prefix = "○  "; color = Theme.Muted; }
             _stepLabels[index].Text = prefix + text;
             _stepLabels[index].ForeColor = color;
             _stepLabels[index].Font = Theme.Font(9.2F, style);
@@ -1325,7 +1325,7 @@ namespace KungFuWhale.Setup
             if (!string.IsNullOrEmpty(detail))
             {
                 string line = detail.Trim();
-                if (line.Length > 300) line = line.Substring(0, 300) + "â€¦";
+                if (line.Length > 300) line = line.Substring(0, 300) + "…";
                 if (_detailsBox.Text.Length > 60000) _detailsBox.Text = _detailsBox.Text.Substring(_detailsBox.Text.Length - 40000);
                 _detailsBox.AppendText(line + "\r\n");
             }
@@ -1347,7 +1347,7 @@ namespace KungFuWhale.Setup
                 string summary = error;
                 int newline = summary.IndexOf('\n');
                 if (newline > 0) summary = summary.Substring(0, newline);
-                if (summary.Length > 180) summary = summary.Substring(0, 180) + "â€¦";
+                if (summary.Length > 180) summary = summary.Substring(0, 180) + "…";
                 _progressError.Text = summary + "\r\n" + I18n.F("error.logpath", _log.Path);
                 _progressError.Visible = true;
                 _detailsCheck.Checked = true;
