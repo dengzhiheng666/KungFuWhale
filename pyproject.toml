@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kungfu-whale"
+version = "0.4.0"
+description = "Kung Fu Whale (武鲸) — a local DeepSeek-powered AI coding assistant with Auto routing, visual verification, voice/media tools and an agent loop"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { file = "LICENSE" }
+dependencies = [
+    "openai>=2.48.0",
+    "imageio-ffmpeg>=0.4.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+]
+
+[tool.setuptools]
+# The app is run directly from the repository (python app.py); no package discovery is needed.
+py-modules = [
+    "agent",
+    "asr_api",
+    "api_template",
+    "app",
+    "checkpoints",
+    "common",
+    "config",
+    "files_api",
+    "notebook",
+    "notebook_driver",
+    "notebook_langs",
+    "notebook_magics",
+    "python_env",
+    "server",
+    "session",
+    "tts_api",
+    "updates",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
