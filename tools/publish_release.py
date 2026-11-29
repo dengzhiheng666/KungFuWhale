@@ -58,7 +58,9 @@ def _api(method, path, token, payload=None, query=None, timeout=90):
     headers = {"User-Agent": USER_AGENT, "Accept": "application/json", "Authorization": "token " + token}
     if payload is not None:
         # Gitee's v5 examples use application/x-www-form-urlencoded bodies for release writes.
-        data = urllib.parse.urlencode(payload).encode("utf-8")
+        form = dict(payload)
+        form.setdefault("access_token", token)
+        data = urllib.parse.urlencode(form).encode("utf-8")
         headers["Content-Type"] = "application/x-www-form-urlencoded"
     request = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
