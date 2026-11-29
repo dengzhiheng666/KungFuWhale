@@ -26,6 +26,8 @@ htmlcov/
 .checkpoints/
 .sessions/
 .memory.json
+.chat-history.json
+.chat-history.json.tmp
 .app.pid
 
 # ---- Test / debug artifacts ----

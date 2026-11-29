@@ -65,8 +65,8 @@ service continues to listen on `127.0.0.1` only.
 Output:
 
 ```text
-dist\KungFuWhale-Setup-0.4.1.exe
-dist\KungFuWhale-Setup-0.4.1.exe.sha256
+dist\KungFuWhale-Setup-0.4.2.exe
+dist\KungFuWhale-Setup-0.4.2.exe.sha256
 ```
 
 The script stages the payload, compiles the tray launcher, compresses the payload into the setup
@@ -116,7 +116,7 @@ the build machine.
   </tr>
 </table>
 
-Double-click `KungFuWhale-Setup-0.4.1.exe` and accept the Windows UAC prompt. Setup requests
+Double-click `KungFuWhale-Setup-0.4.2.exe` and accept the Windows UAC prompt. Setup requests
 administrator rights so it can write to Program Files or any drive (for example `D:\KungFuWhale`).
 
 1. Welcome and Apache-2.0 license.
@@ -163,9 +163,9 @@ instead of reinstalling:
 The same commands work from a terminal:
 
 ```powershell
-KungFuWhale-Setup-0.4.1.exe /uninstall            # interactive uninstall
-KungFuWhale-Setup-0.4.1.exe /uninstall /silent    # silent, removes user data
-KungFuWhale-Setup-0.4.1.exe /uninstall /silent /keepdata
+KungFuWhale-Setup-0.4.2.exe /uninstall            # interactive uninstall
+KungFuWhale-Setup-0.4.2.exe /uninstall /silent    # silent, removes user data
+KungFuWhale-Setup-0.4.2.exe /uninstall /silent /keepdata
 ```
 
 The Add/Remove Programs entry runs `<install>\uninstall.exe` (the same binary, copied during
@@ -177,7 +177,7 @@ uninstall confirmation keeps the API key, sessions and checkpoints by default:
 ## Silent installation and deployment
 
 ```powershell
-KungFuWhale-Setup-0.4.1.exe /silent /dir="D:\KungFuWhale" `
+KungFuWhale-Setup-0.4.2.exe /silent /dir="D:\KungFuWhale" `
     /python="C:\Users\me\AppData\Local\Programs\Python\Python312\python.exe" `
     /mirror=tsinghua /desktop=1 /startmenu=1 /log="C:\Temp\kfw-install.log"
 ```
@@ -202,9 +202,9 @@ KungFuWhale-Setup-0.4.1.exe /silent /dir="D:\KungFuWhale" `
 Uninstall with either the downloaded setup or the installed uninstaller:
 
 ```powershell
-KungFuWhale-Setup-0.4.1.exe /uninstall            # interactive
-KungFuWhale-Setup-0.4.1.exe /uninstall /silent    # silent, removes user data
-KungFuWhale-Setup-0.4.1.exe /uninstall /silent /keepdata  # keeps .env, sessions, checkpoints
+KungFuWhale-Setup-0.4.2.exe /uninstall            # interactive
+KungFuWhale-Setup-0.4.2.exe /uninstall /silent    # silent, removes user data
+KungFuWhale-Setup-0.4.2.exe /uninstall /silent /keepdata  # keeps .env, sessions, checkpoints
 
 uninstall.exe /uninstall            # equivalent, from <install>
 uninstall.exe /uninstall /silent
@@ -257,15 +257,15 @@ that every URL is on `gitee.com` and that the manifest version matches the relea
 
 ```json
 {
-  "version": "0.4.1",
-  "tag": "v0.4.1",
+  "version": "0.4.2",
+  "tag": "v0.4.2",
   "channel": "stable",
   "published_at": "2026-11-29T20:00:00+00:00",
-  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.1",
+  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.2",
   "notes": "Release notes markdown…",
   "installer": {
-    "filename": "KungFuWhale-Setup-0.4.1.exe",
-    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.4.1.exe",
+    "filename": "KungFuWhale-Setup-0.4.2.exe",
+    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.4.2.exe",
     "sha256": "…64 hex characters…",
     "size": 901234
   },
@@ -288,7 +288,7 @@ If it is absent, the UI marks the build as unsigned and warns that Smart App Con
 3. Commit the release changes, create the annotated tag, and push `master` + `develop` + the tag.
 4. Set `GITEE_TOKEN` (a Gitee token with repo/release permissions) and publish:
    ```powershell
-   python tools/publish_release.py --version 0.4.1
+   python tools/publish_release.py --version 0.4.2
    ```
    The script creates/updates the Gitee release, uploads the installer and checksum, builds
    `latest.json` with the returned attachment URL, and uploads it. Use `--dry-run` to validate paths
@@ -416,9 +416,9 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 - 安装条件：目标电脑需要 **Python 3.12+**；安装程序会创建独立虚拟环境，不改动系统 Python。
 - 默认安装到 `C:\Program Files\KungFuWhale`，安装时请求管理员权限；可在位置页选择任意磁盘的父文件夹（例如 `D:\` 会自动创建 `D:\KungFuWhale`）。
 - 安装程序会为当前 Windows 账户授予安装目录写入权限（用于 `.env`、会话、检查点与日志）。
-- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.4.1.exe /uninstall`。
-- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.4.1.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
-- 静默卸载：`KungFuWhale-Setup-0.4.1.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
+- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.4.2.exe /uninstall`。
+- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.4.2.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
+- 静默卸载：`KungFuWhale-Setup-0.4.2.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
 - **正式发布必须签名**：未签名的安装包会被 Windows 11 Smart App Control 拦截。使用
   `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。
 - 自检：`installer\test_install.ps1 -SkipDeps -PrepareVenv`（需要在普通用户权限下运行）。

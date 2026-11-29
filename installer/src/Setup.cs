@@ -1099,7 +1099,8 @@ namespace KungFuWhale.Setup
             return name.Equals(AppInfo.DataEnv, StringComparison.OrdinalIgnoreCase)
                 || name.Equals(AppInfo.DataSessions, StringComparison.OrdinalIgnoreCase)
                 || name.Equals(AppInfo.DataCheckpoints, StringComparison.OrdinalIgnoreCase)
-                || name.Equals(AppInfo.DataMemory, StringComparison.OrdinalIgnoreCase);
+                || name.Equals(AppInfo.DataMemory, StringComparison.OrdinalIgnoreCase)
+                || name.Equals(AppInfo.DataHistory, StringComparison.OrdinalIgnoreCase);
         }
 
         private void ScheduleCleanup()
