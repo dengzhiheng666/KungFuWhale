@@ -4747,6 +4747,7 @@
     "step.promptTruncated": { en: "(truncated — showing first and last messages)" },
     "nav.title": { en: "Questions" },
     "sessions.empty": { en: "No history yet" },
+    "sessions.restoredBackup": { en: "Chat history restored from the local backup" },
     "sessions.msgs": { en: "msgs" },
     "sessions.delete": { en: "Delete session" },
     "sessions.manage": { en: "Manage sessions" },
@@ -5364,6 +5365,7 @@
     "step.promptTruncated": "（已截断 — 仅显示开头和末尾消息）",
     "nav.title": "问题导航",
     "sessions.empty": "暂无历史记录",
+    "sessions.restoredBackup": "已从本机备份恢复聊天记录",
     "sessions.msgs": "条消息",
     "sessions.delete": "删除会话",
     "sessions.manage": "管理会话",
@@ -5786,7 +5788,10 @@
   let currentSessionId = null;
   const STORE_KEY = "llm-chat-messages-v1";
   const SESSIONS_KEY = "llm-chat-sessions-v1";
+  const HISTORY_API = "/api/chat-history";
   const SETTINGS_KEY = "llm-chat-settings-v2";
+  let historyReady = false;
+  let historyBackupTimer = null;
   const LEGACY_SETTINGS_KEY = "llm-chat-settings-v1";
 
   // ---------- Parameter linkage ----------
@@ -8871,6 +8876,32 @@
     }
     return s;
   }
+  async function fetchServerHistory() {
+    try {
+      const response = await fetch(HISTORY_API, { cache: "no-store" });
+      if (!response.ok) return null;
+      const data = await response.json();
+      return data && data.ok ? data.history : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function scheduleHistoryBackup(payload) {
+    if (!historyReady) return;
+    if (historyBackupTimer) clearTimeout(historyBackupTimer);
+    historyBackupTimer = setTimeout(() => {
+      historyBackupTimer = null;
+      try {
+        fetch(HISTORY_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }).catch(() => {});
+      } catch (e) {}
+    }, 600);
+  }
+
   function persistSessions() {
     // Only persist non-empty sessions; empty sessions stay in memory only
     const nonEmpty = sessions.filter((s) => Array.isArray(s.messages) && s.messages.length > 0);
@@ -8887,7 +8918,9 @@
         ...s,
         messages: s.messages.map((m) => ({ ...m, content: persistableContent(m.content) })),
       }));
-      localStorage.setItem(SESSIONS_KEY, JSON.stringify({ current: current, list: storable }));
+      const payload = { current: current, list: storable };
+      localStorage.setItem(SESSIONS_KEY, JSON.stringify(payload));
+      scheduleHistoryBackup(payload);
     } catch (e) {}
   }
   function loadSessions() {
@@ -9424,7 +9457,7 @@
         }
       } catch (e) {}
       try {
-        const response = await fetch("/api/version?after_update=" + Date.now(), { cache: "no-store" });
+        const response = await fetch("/api/version", { cache: "no-store", headers: { "Cache-Control": "no-cache" } });
         const data = await response.json();
         if (data && data.ok && (!targetVersion || data.version === targetVersion)) {
           if (updateProgressText) updateProgressText.textContent = t("update.restarting");
@@ -10165,13 +10198,28 @@
     renderSessionList();
     syncSendButton();
   }
-  function restoreHistory() {
+  async function restoreHistory() {
+    let restoredFromServer = false;
     loadSessions();
+    if (!sessions.length) {
+      // A different browser origin/profile has no localStorage. Recover the server-side mirror.
+      const remote = await fetchServerHistory();
+      if (remote && Array.isArray(remote.list) && remote.list.length) {
+        try {
+          localStorage.setItem(SESSIONS_KEY, JSON.stringify({ current: remote.current, list: remote.list }));
+        } catch (e) {}
+        loadSessions();
+        restoredFromServer = sessions.length > 0;
+      }
+    }
+    historyReady = true;
+    if (sessions.length) persistSessions();
     const s = currentSession();
     messages = s ? s.messages.slice() : [];
     renderMessages();
     refreshUsageForMessages();
     renderSessionList();
+    if (restoredFromServer) showToast(t("sessions.restoredBackup"));
   }
 
   // ---------- Session history management dialog ----------

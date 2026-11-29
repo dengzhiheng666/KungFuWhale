@@ -45,7 +45,7 @@ def _detect_app_version():
         with open(Path(__file__).resolve().parent / "pyproject.toml", "rb") as fh:
             return str(tomllib.load(fh)["project"]["version"])
     except Exception:
-        return "0.4.1"
+        return "0.4.2"
 
 
 APP_VERSION = _detect_app_version()

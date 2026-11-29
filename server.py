@@ -81,6 +81,13 @@ from tools import db_tools, interactive_tools
 # A base64 JSON upload carries ~4/3 of the file size; allow DeepSeek's 100 MiB document limit.
 UPLOAD_BODY_MAX_BYTES = 140 * 1024 * 1024
 
+# Browser chat sessions are mirrored here so an upgrade or a different browser origin/profile
+# cannot erase the user's history. The file lives in the install folder (ACL-protected) and is
+# preserved by upgrades and by the uninstaller's keep-data mode.
+CHAT_HISTORY_FILE = BASE_DIR / ".chat-history.json"
+CHAT_HISTORY_MAX_BYTES = 8 * 1024 * 1024
+_CHAT_HISTORY_LOCK = threading.Lock()
+
 # Image types the editor and the chat screenshot strip can display.
 _IMAGE_MIME = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
@@ -465,12 +472,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/ping":
             # Lightweight liveness probe for the desktop/tray launcher (no API or model call).
             self._send_json(200, {"ok": True, "app": "kungfu-whale", "pid": os.getpid()})
-        elif self.path == "/api/version":
+        elif self.path.split("?", 1)[0] == "/api/version":
             self.handle_version_get()
         elif self.path.startswith("/api/update/check"):
             self.handle_update_check_get()
         elif self.path.startswith("/api/update/status"):
             self.handle_update_status_get()
+        elif self.path == "/api/chat-history":
+            self.handle_chat_history_get()
         elif self.path in ("/", "/index.html"):
             if not INDEX_FILE.exists():
                 self.send_error(404, "index.html not found")
@@ -590,6 +599,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_update_download_post()
         elif self.path == "/api/update/install":
             self.handle_update_install_post()
+        elif self.path == "/api/chat-history":
+            self.handle_chat_history_post()
         elif self.path == "/api/shutdown":
             self.handle_shutdown()
         elif self.path == "/chat":
@@ -1074,6 +1085,54 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200 if result.get("ok") else 409, result)
         # The installer stops the tray/server before replacing files; do not shut down here on a
         # successful launch, so a failed installer leaves the current app running for a retry.
+
+    def handle_chat_history_get(self):
+        """GET /api/chat-history - return the server-side backup of browser chat sessions."""
+        try:
+            if not CHAT_HISTORY_FILE.is_file():
+                self._send_json(200, {"ok": True, "history": None})
+                return
+            with _CHAT_HISTORY_LOCK:
+                data = json.loads(CHAT_HISTORY_FILE.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or not isinstance(data.get("list"), list):
+                self._send_json(200, {"ok": False, "history": None, "error": "invalid history backup"})
+                return
+            self._send_json(200, {"ok": True, "history": data})
+        except Exception as exc:
+            self._send_json(200, {"ok": False, "history": None, "error": str(exc)})
+
+    def handle_chat_history_post(self):
+        """POST /api/chat-history - atomically mirror the current browser session list."""
+        if not self._same_origin():
+            self._send_json(403, {"ok": False, "error": "forbidden"})
+            return
+        payload, error = self._read_json_body(max_bytes=CHAT_HISTORY_MAX_BYTES)
+        if error:
+            self._send_json(400, {"ok": False, "error": error})
+            return
+        if not isinstance(payload, dict) or not isinstance(payload.get("list"), list):
+            self._send_json(400, {"ok": False, "error": "history.list must be an array"})
+            return
+        current = payload.get("current")
+        if current is not None and not isinstance(current, str):
+            current = None
+        data = {
+            "current": current,
+            "list": payload["list"],
+            "saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        try:
+            encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            if len(encoded.encode("utf-8")) > CHAT_HISTORY_MAX_BYTES:
+                self._send_json(413, {"ok": False, "error": "history backup too large"})
+                return
+            with _CHAT_HISTORY_LOCK:
+                temp = CHAT_HISTORY_FILE.with_suffix(".json.tmp")
+                temp.write_text(encoded, encoding="utf-8")
+                os.replace(temp, CHAT_HISTORY_FILE)
+            self._send_json(200, {"ok": True, "saved_at": data["saved_at"]})
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": str(exc)})
 
     # --- Server settings (file read limit / Agent max attempts) ---
     def handle_settings_get(self):

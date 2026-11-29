@@ -4,6 +4,21 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.2] - 2026-11-29
+
+### Fixed
+
+- **In-app restart after upgrade** — the version poll now handles `/api/version` correctly
+  (the query-string request previously returned 404, leaving the update dialog stuck until timeout).
+- **Chat history loss** — browser sessions are mirrored to `.chat-history.json` in the install
+  folder and restored automatically when a browser origin/profile has no local history. The file
+  is preserved by upgrades and by keep-data uninstalls.
+
+### Changed
+
+- The update reconnect poll uses a no-store `/api/version` request and recovers the server-side
+  history backup after the new process starts.
+
 ## [0.4.1] - 2026-11-29
 
 ### Added
