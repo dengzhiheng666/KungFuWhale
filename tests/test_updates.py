@@ -64,7 +64,7 @@ def test_release_info_with_manifest(monkeypatch):
     monkeypatch.setattr(updates, "is_installed", lambda: True)
     info = updates._release_info(release)
     assert info["ok"] is True
-    assert info["current"] == "0.4.0"
+    assert info["current"] == "0.4.1"
     assert info["latest"] == "0.5.0"
     assert info["available"] is True
     assert info["can_install"] is True
@@ -76,7 +76,7 @@ def test_release_info_with_manifest(monkeypatch):
 
 def test_release_info_up_to_date(monkeypatch):
     monkeypatch.setattr(updates, "is_installed", lambda: True)
-    info = updates._release_info(_release("v0.4.0"))
+    info = updates._release_info(_release("v0.4.1"))
     assert info["ok"] is True
     assert info["available"] is False
     assert info["can_install"] is False

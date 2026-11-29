@@ -13,7 +13,7 @@ A local, DeepSeek-powered AI coding assistant with Auto routing, real visual ver
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-22.x_LTS-339933?logo=node.js&logoColor=white" alt="Node.js 22.x LTS"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
   <a href="https://gitee.com/zhihengdeng/kungfu-whale"><img src="https://img.shields.io/badge/Gitee-kungfu--whale-C71D23?logo=gitee&logoColor=white" alt="Gitee"></a>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/Release-v0.4.0-0F766E" alt="Release v0.4.0"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.1"><img src="https://img.shields.io/badge/Release-v0.4.1-0F766E" alt="Release v0.4.1"></a>
 </p>
 
 <p>
