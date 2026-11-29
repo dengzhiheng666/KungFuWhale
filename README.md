@@ -304,6 +304,14 @@ python -m pytest
 
 ---
 
+## 代码签名政策 / Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). 角色、构建来源与发布审批请见
+[CODE_SIGNING.md](CODE_SIGNING.md)；隐私政策见 [PRIVACY.md](PRIVACY.md)。
+
+---
+
 ## 🤝 参与贡献
 
 1. Fork 仓库并创建分支：`Feat_xxx` / `Fix_xxx` / `Docs_xxx`。

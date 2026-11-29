@@ -304,6 +304,14 @@ python -m pytest
 
 ---
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). Roles, build provenance and release approvals are
+documented in [CODE_SIGNING.md](CODE_SIGNING.md). Privacy: [PRIVACY.md](PRIVACY.md).
+
+---
+
 ## 🤝 Contributing
 
 1. Fork the repository and create a branch: `Feat_xxx` / `Fix_xxx` / `Docs_xxx`.

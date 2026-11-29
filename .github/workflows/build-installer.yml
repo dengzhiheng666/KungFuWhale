@@ -1,0 +1,38 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build unsigned installer
+        shell: pwsh
+        run: |
+          .\installer\build.ps1 -OutputDir dist
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kungfu-whale-installer
+          path: |
+            dist/KungFuWhale-Setup-*.exe
+            dist/KungFuWhale-Setup-*.exe.sha256
+            dist/KungFuWhale-Setup-*.exe.build.json
+          if-no-files-found: error
+          retention-days: 14

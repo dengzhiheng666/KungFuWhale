@@ -243,10 +243,14 @@ if ($IconOnly) {
 
 $versionInfo = @"
 using System.Reflection;
+[assembly: AssemblyTitle("Kung Fu Whale")]
+[assembly: AssemblyProduct("Kung Fu Whale")]
+[assembly: AssemblyDescription("Kung Fu Whale - local DeepSeek AI coding assistant")]
+[assembly: AssemblyCompany("Kung Fu Whale contributors")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Kung Fu Whale contributors")]
 [assembly: AssemblyVersion("$numericVersion")]
 [assembly: AssemblyFileVersion("$numericVersion")]
 [assembly: AssemblyInformationalVersion("$Version")]
-[assembly: AssemblyCompany("Kung Fu Whale contributors")]
 namespace KungFuWhale { internal static class BuildInfo { public const string Version = "$Version"; } }
 "@
 $versionInfoPath = Join-Path $buildDir 'VersionInfo.cs'
