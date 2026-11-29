@@ -4,7 +4,8 @@
     Build the Kung Fu Whale Windows installer (KungFuWhale-Setup-<version>.exe).
 
 .DESCRIPTION
-    Produces a self-contained, per-user setup executable that:
+    Produces a self-contained Windows setup executable that:
+      * requests administrator rights and installs to a chosen folder (Program Files or any drive),
       * requires Python 3.12+ on the target machine (chosen/detected at install time),
       * creates an isolated venv and installs requirements.txt from PyPI or a China mirror,
       * installs the tray launcher, shortcuts, Add/Remove Programs entry and uninstaller.
@@ -48,6 +49,7 @@ $root = Split-Path -Parent $installerDir
 $buildDir = Join-Path $installerDir 'build'
 $distDir = if ($OutputDir) { [System.IO.Path]::GetFullPath($OutputDir) } else { Join-Path $root 'dist' }
 $manifest = Join-Path $installerDir 'assets\app.manifest'
+$setupManifest = Join-Path $installerDir 'assets\setup.manifest'
 $iconPath = Join-Path $installerDir 'assets\app.ico'
 
 function Write-Step {
@@ -141,7 +143,7 @@ function Invoke-IconRender {
             $html = @"
 <!doctype html>
 <html><head><meta charset="utf-8"><style>
-html,body{margin:0;width:512px;height:512px;overflow:hidden;background:#0B7A75;}
+html,body{margin:0;width:512px;height:512px;overflow:hidden;background:#111315;}
 .tile{width:512px;height:512px;display:flex;align-items:center;justify-content:center;}
 img{width:440px;height:307px;filter:brightness(0) invert(1);opacity:.98;}
 </style></head>
@@ -209,6 +211,7 @@ Write-Step 'Preparing build'
 if (-not $Version) { $Version = Get-ProjectVersion }
 $numericVersion = Get-NumericVersion $Version
 if (-not (Test-Path $manifest)) { throw "Missing manifest: $manifest" }
+if (-not (Test-Path $setupManifest)) { throw "Missing setup manifest: $setupManifest" }
 
 $script:signConfigured = [bool]($PfxPath -or $CertificateThumbprint)
 $script:AllowUntrustedSignature = [bool]$AllowUntrustedSignature
@@ -299,7 +302,7 @@ $setupPath = Join-Path $distDir $setupName
 $licensePath = Join-Path $root 'LICENSE'
 $setupArgs = @(
     '/nologo', '/target:winexe', '/codepage:65001', '/optimize+',
-    "/win32icon:$iconPath", "/win32manifest:$manifest",
+    "/win32icon:$iconPath", "/win32manifest:$setupManifest",
     '/r:System.dll', '/r:System.Core.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
     '/r:System.IO.Compression.dll',
     "/resource:$payloadZip,payload.zip",
@@ -344,6 +347,6 @@ Write-Host "  SHA-256   : $hash"
 Write-Host "  Checksum  : $setupPath.sha256"
 Write-Host "  Metadata  : $buildInfoPath"
 Write-Host ""
-Write-Host "Next: run the installer, or smoke-test it headlessly with" -ForegroundColor DarkGray
+Write-Host "Next: run the installer (UAC prompt), or smoke-test from an elevated PowerShell:" -ForegroundColor DarkGray
 Write-Host "  powershell -ExecutionPolicy Bypass -File installer\test_install.ps1 -SkipDeps" -ForegroundColor DarkGray
 exit 0

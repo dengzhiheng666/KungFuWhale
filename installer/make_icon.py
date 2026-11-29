@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Build the Kung Fu Whale .ico from a rendered logo screenshot.
 
-The setup script normally renders whale-logo.svg in a headless browser on a teal tile and passes
+The setup script normally renders whale-logo.svg in a headless browser on a black tile and passes
 that PNG here. When browser rendering is unavailable, --fallback draws a simple branded tile so a
 build can still complete offline.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 SIZES = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (96, 96), (128, 128), (256, 256)]
-ACCENT = (11, 122, 117, 255)
+ACCENT = (17, 19, 21, 255)
 
 
 def rounded_square(size, radius_ratio=0.2):
@@ -47,7 +47,7 @@ def fallback_icon(size=512):
 
 def prepare(source):
     image = Image.open(source).convert("RGBA")
-    # The screenshot is a square teal tile. Round its corners for a modern Windows app icon.
+    # The screenshot is a square black tile. Round its corners for a modern Windows app icon.
     mask = Image.new("L", image.size, 0)
     draw = ImageDraw.Draw(mask)
     radius = int(image.size[0] * 0.2)

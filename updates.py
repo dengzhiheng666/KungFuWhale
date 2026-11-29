@@ -474,6 +474,24 @@ def _verify_signature(path, expected_thumbprint):
     return False, result or (completed.stderr or "").strip() or "unknown signature error"
 
 
+def _shell_execute_runas(path, arguments, work_dir):
+    """Start a requireAdministrator installer and let Windows show the UAC prompt."""
+    import ctypes
+    from ctypes import wintypes
+
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    shell32.ShellExecuteW.argtypes = [
+        wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR,
+        wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_int,
+    ]
+    shell32.ShellExecuteW.restype = ctypes.c_void_p
+    result = shell32.ShellExecuteW(None, "runas", str(path), arguments, str(work_dir), 1)
+    code = int(result or 0)
+    if code > 32:
+        return True, code
+    return False, code
+
+
 def install():
     """Start the downloaded installer and let it restart the tray app silently."""
     state = status()
@@ -500,36 +518,24 @@ def install():
         _set_state(phase="error", error="The downloaded installer changed on disk. Download it again.")
         return {"ok": False, "error": "The downloaded installer changed on disk. Download it again.", "state": status()}
 
-    creation_flags = 0
-    creation_flags |= getattr(subprocess, "DETACHED_PROCESS", 0)
-    creation_flags |= getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    install_dir = str(Path(BASE_DIR).resolve())
+    # The setup manifest is requireAdministrator; CreateProcess/Popen would fail with
+    # ERROR_ELEVATION_REQUIRED, so invoke it through ShellExecute with the runas verb.
+    arguments = subprocess.list2cmdline(["/silent", "/dir=" + install_dir, "/launch", "/noopen"])
     try:
-        install_dir = str(Path(BASE_DIR).resolve())
-        process = subprocess.Popen(
-            [str(target), "/silent", "/dir=" + install_dir, "/launch", "/noopen"],
-            cwd=str(DOWNLOAD_DIR),
-            close_fds=True,
-            creationflags=creation_flags,
-        )
+        ok, code = _shell_execute_runas(target, arguments, DOWNLOAD_DIR)
     except Exception as exc:
         _set_state(phase="error", error="Could not start the installer: %s" % (str(exc) or exc.__class__.__name__))
         return {"ok": False, "error": _STATE["error"], "state": status()}
+    if not ok:
+        if code == 1223:
+            message = "Administrator approval was cancelled."
+        else:
+            message = "Could not start the administrator installer (Windows error %s)." % code
+        _set_state(phase="error", error=message)
+        return {"ok": False, "error": message, "state": status()}
 
     _set_state(phase="installing", progress=100)
-
-    def _watch():
-        try:
-            code = process.wait()
-        except Exception:
-            return
-        # If the installer failed before stopping this server, surface a retryable error instead
-        # of leaving the UI waiting forever. On success the installer stops this process itself.
-        if code != 0:
-            current = status()
-            if current.get("phase") == "installing":
-                _set_state(phase="error", error="Installer exited with code %s. Download again or run the setup manually." % code)
-
-    threading.Thread(target=_watch, daemon=True, name="KungFuWhaleInstallWatch").start()
     return {"ok": True, "restarting": True, "state": status()}
 
 

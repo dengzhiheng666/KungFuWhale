@@ -113,10 +113,11 @@ The loop uses current-UI captures: a PDF deliverable, Auto phase planning, a run
 Download `KungFuWhale-Setup-x.y.z.exe` from Releases and run it. Setup:
 
 - detects an existing **Python 3.12+** and creates an isolated environment inside the install folder (your system Python is untouched);
-- installs to `%LOCALAPPDATA%\Programs\Kung Fu Whale` — **no administrator rights** required;
+- requests **administrator rights (UAC)**; installs to `C:\Program Files\KungFuWhale` by default, or choose a parent folder on any drive (for example `D:\`) and setup creates `D:\KungFuWhale`;
+- grants your Windows account write access to the install folder for `.env`, sessions, checkpoints and logs;
 - creates desktop/Start Menu shortcuts, a tray launcher, an uninstaller and an Add/Remove Programs entry;
 - running the same setup again offers **Upgrade / repair** or **Uninstall**;
-- checks Gitee Releases at startup and every 6 hours; a status-bar badge downloads, verifies and installs updates, then reconnects the current page;
+- checks Gitee Releases at startup and every 6 hours; a status-bar badge downloads, verifies and installs updates (Windows shows the UAC administrator prompt), then reconnects the current page;
 - optionally saves a DeepSeek API key to the local `.env`, or you can add it later in the app.
 
 Start it from the shortcut; the app runs in the notification area. Right-click the whale icon to open, restart or quit.
