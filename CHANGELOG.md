@@ -4,6 +4,21 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.3] - 2026-11-29
+
+### Fixed
+
+- **Recovered history merge** — server and browser histories are merged by session ID, preferring
+  the newer `updatedAt`. This restores a full conversation over a local 2-message stub instead of
+  ignoring the backup when any local history exists.
+- **Null message rendering** — assistant/tool messages with `null` content no longer break the
+  chat renderer.
+
+### Changed
+
+- The history backup now includes a readable recovered transcript from the installation's
+  `.sessions` run state when available.
+
 ## [0.4.2] - 2026-11-29
 
 ### Fixed

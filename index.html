@@ -8223,6 +8223,8 @@
 
   // Simple markdown rendering (stream-safe: code blocks / inline code / bold / links / headings / lists / line breaks / math formulas)
   function renderMarkdown(text) {
+    if (text == null) text = "";
+    else if (typeof text !== "string") text = messageText(text);
     // 1) Extract code blocks (with language label) into placeholders
     const codeBlocks = [];
     let html = text.replace(/```(\w+)?\s*\n?([\s\S]*?)```/g, (m, lang, code) => {
@@ -10201,15 +10203,32 @@
   async function restoreHistory() {
     let restoredFromServer = false;
     loadSessions();
-    if (!sessions.length) {
-      // A different browser origin/profile has no localStorage. Recover the server-side mirror.
-      const remote = await fetchServerHistory();
-      if (remote && Array.isArray(remote.list) && remote.list.length) {
+    const localSessions = sessions.slice();
+    const remote = await fetchServerHistory();
+    if (remote && Array.isArray(remote.list) && remote.list.length) {
+      const byId = new Map();
+      for (const item of localSessions) {
+        if (item && item.id) byId.set(item.id, item);
+      }
+      for (const item of remote.list) {
+        if (!item || !item.id || !Array.isArray(item.messages) || !item.messages.length) continue;
+        const existing = byId.get(item.id);
+        if (!existing || (Number(item.updatedAt) || 0) > (Number(existing.updatedAt) || 0)) {
+          byId.set(item.id, item);
+          restoredFromServer = true;
+        }
+      }
+      const merged = Array.from(byId.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      if (restoredFromServer) {
+        let current = currentSessionId;
+        if (!merged.some((item) => item.id === current)) {
+          current = remote.current && merged.some((item) => item.id === remote.current)
+            ? remote.current : (merged.length ? merged[0].id : null);
+        }
         try {
-          localStorage.setItem(SESSIONS_KEY, JSON.stringify({ current: remote.current, list: remote.list }));
+          localStorage.setItem(SESSIONS_KEY, JSON.stringify({ current: current, list: merged }));
         } catch (e) {}
         loadSessions();
-        restoredFromServer = sessions.length > 0;
       }
     }
     historyReady = true;
