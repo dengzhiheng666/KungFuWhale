@@ -3,12 +3,14 @@
 import base64
 import codecs
 import concurrent.futures
+import hmac
 import json
 import mimetypes
 import os
 import signal
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -28,6 +30,7 @@ import files_api
 import notebook
 import notebook_langs
 import tts_api
+import updates
 from agent import _cancel_run
 from checkpoints import _create_checkpoint, _delete_checkpoint, _list_checkpoints, _restore_checkpoint
 from session import load_session as _load_session
@@ -459,7 +462,16 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- Static page / API ---
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        if self.path == "/api/ping":
+            # Lightweight liveness probe for the desktop/tray launcher (no API or model call).
+            self._send_json(200, {"ok": True, "app": "kungfu-whale", "pid": os.getpid()})
+        elif self.path == "/api/version":
+            self.handle_version_get()
+        elif self.path.startswith("/api/update/check"):
+            self.handle_update_check_get()
+        elif self.path.startswith("/api/update/status"):
+            self.handle_update_status_get()
+        elif self.path in ("/", "/index.html"):
             if not INDEX_FILE.exists():
                 self.send_error(404, "index.html not found")
                 return
@@ -574,7 +586,13 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- POST dispatch ---
     def do_POST(self):
-        if self.path == "/chat":
+        if self.path == "/api/update/download":
+            self.handle_update_download_post()
+        elif self.path == "/api/update/install":
+            self.handle_update_install_post()
+        elif self.path == "/api/shutdown":
+            self.handle_shutdown()
+        elif self.path == "/chat":
             self._handle_chat()
         elif self.path == "/api/folder/select":
             self.handle_folder_select()
@@ -644,6 +662,24 @@ class Handler(BaseHTTPRequestHandler):
             return
         file_id = urllib.parse.unquote(self.path.rsplit("/", 1)[-1])
         self.handle_deepseek_files_delete(file_id)
+
+    def handle_shutdown(self):
+        """POST /api/shutdown — stop the local service on behalf of the tray launcher.
+
+        The launcher generates a random token, passes it to the server via the
+        KFW_SHUTDOWN_TOKEN environment variable, and echoes it in the X-KFW-Token header.
+        Without a configured token (the app was started manually) the endpoint refuses, so a
+        local web page cannot stop the app by POSTing to localhost.
+        """
+        token = os.environ.get("KFW_SHUTDOWN_TOKEN", "")
+        supplied = self.headers.get("X-KFW-Token", "")
+        if not token or not supplied or not hmac.compare_digest(supplied, token):
+            self._send_json(403, {"ok": False, "error": "forbidden"})
+            return
+        self._send_json(200, {"ok": True})
+        # Respond first, then shut down on another thread: request_shutdown() blocks until the
+        # serve_forever loop exits, which cannot happen while this request is still being handled.
+        threading.Timer(0.15, request_shutdown).start()
 
     def _read_json_body(self, max_bytes=None):
         """Read and parse the JSON request body; returns (None, error message) on error."""
@@ -990,6 +1026,54 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, {
             "ok": True, "columns": columns, "rows": rows, "truncated": bool(truncated),
         })
+
+    # --- Version and in-app updates ---
+    def _same_origin(self):
+        """Reject cross-origin update POSTs; local curl/tools without Origin are allowed."""
+        origin = (self.headers.get("Origin") or "").strip()
+        if not origin:
+            return True
+        try:
+            parsed = urllib.parse.urlparse(origin)
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            return (parsed.scheme in ("http", "https")
+                    and parsed.hostname in ("127.0.0.1", "localhost")
+                    and port == self.server.server_port)
+        except Exception:
+            return False
+
+    def handle_version_get(self):
+        self._send_json(200, {
+            "ok": True,
+            "version": config.APP_VERSION,
+            "installed": updates.is_installed(),
+            "platform": sys.platform,
+        })
+
+    def handle_update_check_get(self):
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        force = (qs.get("force") or ["0"])[0].strip().lower() in ("1", "true", "yes", "on")
+        self._send_json(200, updates.check(force=force))
+
+    def handle_update_status_get(self):
+        self._send_json(200, {"ok": True, "state": updates.status()})
+
+    def handle_update_download_post(self):
+        if not self._same_origin():
+            self._send_json(403, {"ok": False, "error": "forbidden"})
+            return
+        result = updates.start_download()
+        self._send_json(200 if result.get("ok") else 409, result)
+
+    def handle_update_install_post(self):
+        if not self._same_origin():
+            self._send_json(403, {"ok": False, "error": "forbidden"})
+            return
+        result = updates.install()
+        self._send_json(200 if result.get("ok") else 409, result)
+        # The installer stops the tray/server before replacing files; do not shut down here on a
+        # successful launch, so a failed installer leaves the current app running for a retry.
 
     # --- Server settings (file read limit / Agent max attempts) ---
     def handle_settings_get(self):
@@ -2343,11 +2427,13 @@ def run_server(port=None):
     for name, cfg in config.BACKENDS.items():
         print(f"Model[{name}]: {cfg['base_url']}  model: {cfg['model']}")
     print(f"Piece size for large-file editing: {get_edit_chunk_chars()} characters per tool call")
-    # Auto-open the page in the default browser after startup
-    try:
-        webbrowser.open(url)
-    except Exception as e:
-        print(f"Failed to auto-open browser (you can manually visit {url}): {e}")
+    # Auto-open the page in the default browser after startup. The tray launcher passes
+    # --no-browser because it opens the browser itself once the service is ready.
+    if os.environ.get("KFW_NO_BROWSER", "").strip().lower() not in ("1", "true", "yes", "on"):
+        try:
+            webbrowser.open(url)
+        except Exception as e:
+            print(f"Failed to auto-open browser (you can manually visit {url}): {e}")
     try:
         server.serve_forever()
     finally:

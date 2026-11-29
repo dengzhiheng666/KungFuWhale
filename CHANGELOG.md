@@ -4,6 +4,40 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-11-29
+
+### Added
+
+- **Windows installer** — per-user setup for Python 3.12+ machines with a bilingual wizard,
+  isolated venv, dependency installation, desktop/Start Menu shortcuts, tray launcher, Add/Remove
+  Programs entry and a same-binary uninstaller.
+- **In-app updates** — Gitee Release checks at startup and every 6 hours, a status-bar update badge,
+  release-notes dialog, download progress, SHA-256 + Authenticode verification, silent install and
+  automatic page reconnect.
+- **Upgrade / repair and uninstall maintenance screen** when the setup executable is run again on an
+  installed machine; uninstall keeps user data by default.
+- **Release tooling** — signed installer builds with metadata, `latest.json` manifest generation,
+  Gitee release/asset publishing and checksum assets.
+- **Installer validation** — end-to-end smoke test, Unicode shortcut support for redirected desktops,
+  uninstall-target safety checks and engine-level venv/cleanup probes.
+
+### Changed
+
+- Version reporting is now sourced from `pyproject.toml` and exposed through `/api/version`.
+- The web app adds Settings → About with update checks and links to Gitee release notes.
+- Silent installer mode supports `/launch /noopen` for in-app updates that reconnect the current tab.
+
+### Security
+
+- Update installers are downloaded only over HTTPS from `gitee.com`, checked against the manifest
+  SHA-256, and verified against the release certificate thumbprint before execution.
+- Update POST endpoints enforce same-origin requests; shutdown remains token-protected.
+
+### Notes
+
+- Windows 11 Smart App Control blocks unsigned installers. Production releases must be signed with a
+  trusted code-signing certificate; unsigned local builds are for development/testing only.
+
 ## [0.3.0] - 2026-11-24
 
 ### Added

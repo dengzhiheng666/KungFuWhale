@@ -1,0 +1,399 @@
+# Kung Fu Whale · Windows installer
+
+A per-user Windows installer and tray launcher for **武鲸 · Kung Fu Whale**. It turns this source
+checkout into a normal Windows app: one `Setup.exe`, a Start Menu/desktop shortcut, a tray icon, an
+Add/Remove Programs entry and a working uninstaller.
+
+The installer is intentionally **slim**: the target machine must have **Python 3.12 or newer**
+installed. Setup creates an isolated virtual environment for the app, so the system Python is never
+modified. This keeps the download at ~1 MB instead of bundling a 200 MB Python runtime.
+
+## What gets installed
+
+| Item | Location |
+| --- | --- |
+| Application files | `%LOCALAPPDATA%\Programs\Kung Fu Whale` (default, configurable) |
+| Isolated Python environment | `<install>\runtime` |
+| Tray launcher | `<install>\KungFuWhale.exe` |
+| Uninstaller | `<install>\uninstall.exe` |
+| Shortcuts | Desktop and Start Menu |
+| Add/Remove Programs entry | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KungFuWhale` |
+| API key (optional) | `<install>\.env` |
+| Sessions / checkpoints | `<install>\.sessions`, `<install>\.checkpoints`, `<install>\.memory.json` |
+| Launcher and server logs | `<install>\logs` (last 10 app logs) |
+
+No administrator rights are required, nothing is written to `Program Files`, and the local service
+continues to listen on `127.0.0.1` only.
+
+## Requirements
+
+**End-user machine**
+
+- Windows 10 or Windows 11 (x64 or ARM64).
+- Python 3.12 or newer, installed for the current user (the official python.org installer with the
+  default options is ideal). The wizard detects `py.exe`, the registry, `PATH` and common install
+  folders, or lets the user browse for `python.exe`.
+- Internet access for the one-time `pip install` (PyPI, or the Tsinghua/Aliyun mirror selectable in
+  the wizard). If Node.js is missing, only the JavaScript/TypeScript notebook cells are affected.
+
+**Build machine**
+
+- Windows, PowerShell 5.1+, and the .NET Framework 4.x C# compiler
+  (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, present on every supported Windows).
+- Python + Pillow only when regenerating the icon (`-RebuildIcon`) or when
+  `installer\assets\app.ico` is missing.
+- `signtool.exe` (Windows SDK) only when signing a release.
+
+## Build
+
+```powershell
+# Default build (uses pyproject.toml version, reusable icon, unsigned)
+.\installer\build.ps1
+
+# Optional variants
+.\installer\build.ps1 -Version 0.3.1 -RebuildIcon
+.\installer\build.ps1 -OutputDir D:\release
+```
+
+Output:
+
+```text
+dist\KungFuWhale-Setup-0.4.0.exe
+dist\KungFuWhale-Setup-0.4.0.exe.sha256
+```
+
+The script stages the payload, compiles the tray launcher, compresses the payload into the setup
+executable as an embedded resource, embeds the icon and `LICENSE`, and writes a SHA-256 checksum.
+No network access is needed for an unsigned build.
+
+### Code signing (required for Smart App Control)
+
+**Windows Smart App Control blocks unsigned installers and launchers.** Smart App Control is enabled
+by default on many new Windows 11 installations and cannot be bypassed with "Run anyway"; Microsoft
+SmartScreen also warns on unsigned downloads. A release build must be signed:
+
+```powershell
+# Certificate in a PFX file
+.\installer\build.ps1 -PfxPath .\kungfu-whale.pfx -PfxPassword '<password>'
+
+# Or a certificate already installed in the user's certificate store
+.\installer\build.ps1 -CertificateThumbprint 0123456789ABCDEF0123456789ABCDEF01234567
+
+# Offline build machine without a timestamp server (not recommended for releases)
+.\installer\build.ps1 -PfxPath .\kungfu-whale.pfx -PfxPassword '<password>' -NoTimestamp
+```
+
+`signtool` needs a reachable timestamp server for release builds; use `-NoTimestamp` only when
+building offline. For a local self-signed smoke test (signature not trusted by other machines), add
+`-AllowUntrustedSignature` so the build does not fail its own verification step.
+
+The script signs **both** `KungFuWhale.exe` (before it is packed into the payload) and the setup
+executable (before the checksum is computed), then verifies the signature with
+`Get-AuthenticodeSignature`. Use an EV code-signing certificate for immediate SmartScreen/App
+Control reputation; an OV certificate accumulates reputation over time. Without a certificate, the
+installer works on machines where Smart App Control is off, but will be blocked where it is on.
+
+> The repository's default build is unsigned. Do not distribute it as a production release.
+
+`-AllowUntrustedSignature` exists only so a local self-signed test build does not fail its own
+verification step. It does **not** make the package trusted: Smart App Control rejects self-signed
+packages on machines where it is enforcing, so use a CA-issued certificate for anything that leaves
+the build machine.
+
+## Installing
+
+<table>
+  <tr>
+    <td align="center"><img src="../docs/assets/installer-welcome-en.png" width="420" alt="English setup welcome page" /><br/><sub>English</sub></td>
+    <td align="center"><img src="../docs/assets/installer-welcome-zh.png" width="420" alt="简体中文安装向导" /><br/><sub>简体中文</sub></td>
+  </tr>
+</table>
+
+Double-click `KungFuWhale-Setup-0.4.0.exe` and follow the wizard:
+
+1. Welcome and Apache-2.0 license.
+2. Python detection (browse, re-detect, or download Python).
+3. Installation folder and free-space check.
+4. Shortcuts, optional DeepSeek API key (saved to `.env` as plain text), and pip mirror.
+5. Progress with an expandable detail log and retry on failure.
+6. Finish page with an optional launch.
+
+The wizard follows the Windows UI language: Simplified Chinese for `zh-*`, English otherwise. The
+UI is DPI-aware and uses a bundled whale icon.
+
+After installation the app runs in the notification area. Right-click the whale icon for:
+
+- **Open Kung Fu Whale** (opens `http://127.0.0.1:8888`)
+- **Start service / Restart**
+- **Open installation folder**
+- **View log**
+- **Quit** (graceful, token-authenticated server shutdown)
+
+The launcher is single-instance: starting it again just opens the running app.
+
+<img src="../docs/assets/installer-options-zh.png" width="700" alt="安装选项页面" />
+
+### Uninstalling with the same setup executable
+
+Run the downloaded setup again. If Kung Fu Whale is installed, setup shows a maintenance screen
+instead of reinstalling:
+
+<img src="../docs/assets/installer-maintenance-zh.png" width="520" alt="同一安装程序的维护界面：升级/修复或卸载" />
+
+- **Upgrade / repair** continues into the normal wizard and keeps `.env`, sessions, checkpoints and
+  your settings.
+- **Uninstall Kung Fu Whale** opens the uninstall confirmation, where you can keep your API key and
+  chat history or remove everything.
+
+The same commands work from a terminal:
+
+```powershell
+KungFuWhale-Setup-0.4.0.exe /uninstall            # interactive uninstall
+KungFuWhale-Setup-0.4.0.exe /uninstall /silent    # silent, removes user data
+KungFuWhale-Setup-0.4.0.exe /uninstall /silent /keepdata
+```
+
+The Add/Remove Programs entry runs `<install>\uninstall.exe` (the same binary, copied during
+installation) directly in uninstall mode, so all three routes use the same uninstaller. The
+uninstall confirmation keeps the API key, sessions and checkpoints by default:
+
+<img src="../docs/assets/installer-uninstall-zh.png" width="560" alt="卸载确认页面" />
+
+## Silent installation and deployment
+
+```powershell
+KungFuWhale-Setup-0.4.0.exe /silent /dir="D:\Apps\Kung Fu Whale" `
+    /python="C:\Users\me\AppData\Local\Programs\Python\Python312\python.exe" `
+    /mirror=tsinghua /desktop=1 /startmenu=1 /log="C:\Temp\kfw-install.log"
+```
+
+| Option | Meaning |
+| --- | --- |
+| `/silent` | No UI; exits `0` on success, `1` on failure. |
+| `/dir=<folder>` | Installation folder (default `%LOCALAPPDATA%\Programs\Kung Fu Whale`). |
+| `/python=<exe>` | Explicit Python 3.12+ interpreter; otherwise auto-detection. |
+| `/key=<api key>` | Writes `DEEPSEEK_API_KEY` to `.env`. Keep in mind it appears in process command lines. |
+| `/mirror=pypi\|tsinghua\|aliyun` | pip index to use. |
+| `/desktop=0\|1`, `/startmenu=0\|1` | Shortcut creation (default `1`). |
+| `/launch` | Start the tray app after a silent install (default: no). |
+| `/noopen` | With `/launch`, start the tray app without opening a browser (used by in-app updates). |
+| `/skipdeps` | Skip venv/pip (offline testing only; the app will not run). |
+| `/uninstall` | Open the uninstall flow (the same setup binary). Combine with `/silent`. |
+| `/keepdata` | During uninstall, keep `.env`, sessions and checkpoints. |
+| `/log=<file>` | Setup log path (default `%TEMP%\KungFuWhale-Setup-<timestamp>.log`). |
+| `/lang=zh\|en` | Override UI language. |
+| `/help` | Show the option summary. |
+
+Uninstall with either the downloaded setup or the installed uninstaller:
+
+```powershell
+KungFuWhale-Setup-0.4.0.exe /uninstall            # interactive
+KungFuWhale-Setup-0.4.0.exe /uninstall /silent    # silent, removes user data
+KungFuWhale-Setup-0.4.0.exe /uninstall /silent /keepdata  # keeps .env, sessions, checkpoints
+
+uninstall.exe /uninstall            # equivalent, from <install>
+uninstall.exe /uninstall /silent
+```
+
+The interactive uninstaller defaults to **keeping** the API key, sessions and checkpoints and shows
+the folder where they remain. `/silent` without `/keepdata` removes everything.
+
+## Upgrading
+
+Run the setup again and choose **Upgrade / repair** (or use `/silent` for an unattended upgrade).
+Setup stops the tray app and server, replaces the application files, reuses the Python environment,
+refreshes dependencies and shortcuts, and keeps `.env`, sessions, checkpoints and memory. The Python
+interpreter is not re-detected unless the existing `runtime` is missing or broken.
+
+## In-app updates
+
+Installed builds check the public Gitee release feed at startup and every 6 hours. The check is
+server-side and cached, so the UI never talks to Gitee directly. When a newer version exists:
+
+- a badge appears in the bottom status bar (and Settings → About shows the state);
+- clicking it opens a release-notes dialog with size, publication date, signature state and notes;
+- **Download & install** downloads the installer, verifies its SHA-256, verifies the Authenticode
+  signature when the manifest carries a signer thumbprint, starts
+  `KungFuWhale-Setup-<version>.exe /silent /launch /noopen`, and polls `/api/version`;
+- once the new server answers with the target version, the current tab reloads. The installer
+  restarts the tray app with `--no-open`, so no duplicate browser tab is opened.
+
+The source-checkout mode cannot auto-install (there is no registered installation); it shows the
+release page instead. Download/install POSTs are same-origin checked.
+
+<img src="../docs/assets/update-dialog-zh.png" width="600" alt="应用内更新对话框" />
+
+### Update endpoints
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/version` | Current version, installed state and platform. |
+| `GET /api/update/check[?force=1]` | Latest Gitee release + manifest; cached for 6 hours. |
+| `POST /api/update/download` | Start a verified background download. |
+| `GET /api/update/status` | Download progress and phase (`downloading`, `ready`, `installing`, `error`). |
+| `POST /api/update/install` | Start the silent installer and release the local port. |
+
+### Release manifest (`latest.json`)
+
+Upload the installer, its `.sha256` and `latest.json` as Gitee release attachments. The app validates
+that every URL is on `gitee.com` and that the manifest version matches the release tag.
+
+```json
+{
+  "version": "0.4.0",
+  "tag": "v0.4.0",
+  "channel": "stable",
+  "published_at": "2026-11-29T20:00:00+00:00",
+  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.0",
+  "notes": "Release notes markdown…",
+  "installer": {
+    "filename": "KungFuWhale-Setup-0.4.0.exe",
+    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.4.0.exe",
+    "sha256": "…64 hex characters…",
+    "size": 901234
+  },
+  "signer_thumbprint": "…40 hex characters…"
+}
+```
+
+`signer_thumbprint` is mandatory for a production release; the updater checks
+`Get-AuthenticodeSignature` status **and** the publisher thumbprint before running the installer.
+If it is absent, the UI marks the build as unsigned and warns that Smart App Control may block it.
+
+## Publishing a release
+
+1. Bump `version` in `pyproject.toml`, update `CHANGELOG.md` and `docs/releases/v<version>.md`.
+2. Build a signed installer (production requires a trusted CA-issued certificate):
+   ```powershell
+   .\installer\build.ps1 -PfxPath .\kungfu-whale.pfx -PfxPassword '<password>'
+   ```
+   This writes the installer, `.sha256` and `.build.json` (SHA-256, size, signer thumbprint).
+3. Commit the release changes, create the annotated tag, and push `master` + `develop` + the tag.
+4. Set `GITEE_TOKEN` (a Gitee token with repo/release permissions) and publish:
+   ```powershell
+   python tools/publish_release.py --version 0.4.0
+   ```
+   The script creates/updates the Gitee release, uploads the installer and checksum, builds
+   `latest.json` with the returned attachment URL, and uploads it. Use `--dry-run` to validate paths
+   without calling Gitee. `--allow-unsigned` is only for local testing.
+5. Verify `GET /api/update/check?force=1` on an installed build, then test the full in-app update on
+   a signed release before announcing it.
+
+## Security model
+
+- Setup is per-user and requests no elevation (`asInvoker`).
+- `pip` installs into the private `runtime` folder; no user or system site-packages are modified.
+- The app listens on `127.0.0.1` only. `/api/shutdown` is refused unless the caller presents the
+  random `X-KFW-Token` that the tray launcher generated for that server process (sent through the
+  `KFW_SHUTDOWN_TOKEN` environment variable). `/api/ping` is a read-only liveness probe.
+- The DeepSeek API key is optional and stored in plain text in `<install>\.env`. The wizard warns
+  about this; users can also leave it blank and enter the key in the app.
+- The agent's file access remains limited to the working folder the user selects in the app.
+
+## Source layout
+
+```text
+installer/
+├── build.ps1              # one-command build (payload, launcher, signing, checksum)
+├── make_icon.py           # renders whale-logo.svg / fallback into a multi-size .ico
+├── test_install.ps1       # end-to-end smoke test
+├── src/
+│   ├── Shared.cs          # branding, bilingual strings, HTTP/process/shortcut helpers
+│   ├── Launcher.cs        # tray launcher (starts server, opens browser, shutdown token)
+│   ├── Setup.cs           # options, Python discovery, install/uninstall engines
+│   └── Wizard.cs          # bilingual setup and uninstall UI
+└── assets/
+    ├── app.manifest       # per-monitor DPI awareness, asInvoker
+    ├── app.ico            # built icon (committed for reproducible builds)
+    └── app-256.png
+```
+
+The setup executable embeds `payload.zip` (application source + `KungFuWhale.exe` + docs), the
+icon (ICO and PNG for the banner), and `LICENSE`. The tray launcher and setup are compiled with the
+.NET Framework C# 5 compiler from the same shared strings and branding.
+
+### Shutdown handshake
+
+1. The launcher generates a 192-bit token and writes it to `<install>\logs\shutdown.token`.
+2. It starts `runtime\Scripts\python.exe -u app.py --no-browser` with
+   `KFW_SHUTDOWN_TOKEN=<token>` and redirects stdout/stderr into `logs\app-*.log`.
+3. It polls `GET /api/ping` until the service is ready, then opens the browser.
+4. **Quit** sends `POST /api/shutdown` with `X-KFW-Token`, waits for exit, and forcefully terminates
+   the process tree only if the graceful stop times out.
+
+`--no-browser` exists so the launcher, not the server, decides when to open a browser.
+
+## Validation
+
+Run the smoke test against the latest build:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\installer\test_install.ps1 -SkipDeps -PrepareVenv
+```
+
+It installs silently into `%TEMP%`, checks the payload and Add/Remove Programs values, verifies the
+desktop/Start Menu shortcuts, prepares a temporary venv, starts the tray app, checks `/api/ping` and
+token-protected shutdown, quits the tray, uninstalls silently, and verifies that the folder,
+registry entry and shortcuts are gone. Use `-KeepInstall` to inspect the result.
+
+The DSH/agent workspace sandbox runs commands at low integrity and denies HKCU and desktop writes
+for executables inside the workspace. The test script therefore stages the setup executable in
+`%TEMP%` and must be run with normal user access for these checks.
+
+Engine-level checks against the compiled assembly additionally verified isolated venv creation with
+Python 3.12.10, the keep-data uninstall path, and both deferred cleanup paths (full removal and
+keep-data). The maintenance screen (same setup → Upgrade / Uninstall), registry-based install
+detection, and the uninstall target guard were also verified with an assembly-level probe. The
+wizard was reviewed page-by-page in English and Chinese by loading the compiled UI assembly.
+
+**Known validation limits on this build machine (2026-11-29)**
+
+- The one-time `pip install` was not exercised end to end on this machine. Isolated venv creation
+  was validated separately with Python 3.12.10, and the installer's dependency failure path was
+  reviewed.
+- The installer smoke test passed on the build immediately before Smart App Control switched from
+  evaluation to enforcement. The current unsigned build cannot be executed on this machine because
+  SAC blocks it. Signed self-test builds were also blocked once SAC enforced, confirming that only
+  a CA-issued trusted certificate is a reliable release path here.
+- The update backend has 9 unit tests (manifest parsing, URL safety, hash verification, download
+  state); `/api/version` and `/api/update/*` were exercised against a running server, and the
+  status badge, Settings → About and update dialog were rendered in headless Edge with no console
+  errors.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| “No compatible Python found” | Install Python 3.12+ from python.org with the default options, then click **Detect again**. The Microsoft Store alias may not expose pip to a venv; use the python.org build. |
+| Dependency install fails | Check the network/proxy, choose the Tsinghua or Aliyun mirror, or retry. The wizard keeps a detailed log; **Open log** shows pip output. |
+| “Application Control policy blocked this file” | Smart App Control blocked an unsigned build. Sign the setup and launcher (see **Code signing**), or disable Smart App Control (not recommended, and one-way). |
+| SmartScreen warning | Expected for unsigned/low-reputation publishers; signing with an EV certificate removes it. |
+| Port 8888 already in use | The app reuses 8888 by design and closes a stale instance. Set `LLM_CHAT_PORT` in `.env` before launching if another service needs that port. |
+| Uninstall left a folder | The interactive uninstaller keeps `.env`, `.sessions`, `.checkpoints` and `.memory.json` by default; rerun with `/keepdata` cleared or delete the folder manually. |
+| Shortcut missing on a redirected desktop | Setup uses the Unicode `IShellLinkW` API; if a policy still blocks it, the Start Menu shortcut is created independently. |
+
+## Release checklist
+
+1. Bump `version` in `pyproject.toml`.
+2. Update `CHANGELOG.md` and the README release badge.
+3. Run the Python test suite (`python -m pytest`).
+4. Build with a code-signing certificate: `.\installer\build.ps1 -PfxPath ... -PfxPassword ...`.
+5. Run `installer\test_install.ps1` (with `/skipdeps` for offline, plus a full online test if possible).
+6. Run the setup again on the test machine and verify the maintenance screen offers **Upgrade / repair**
+   and **Uninstall**.
+7. Verify the signature (`Get-AuthenticodeSignature`) and publish the `.exe` + `.sha256`.
+8. Test on a clean Windows 11 machine with Smart App Control enabled.
+
+---
+
+## 中文速览
+
+- 构建：`powershell -ExecutionPolicy Bypass -File installer\build.ps1`，产物在 `dist\`。
+- 安装条件：目标电脑需要 **Python 3.12+**；安装程序会创建独立虚拟环境，不改动系统 Python。
+- 默认安装到 `%LOCALAPPDATA%\Programs\Kung Fu Whale`，无需管理员权限；同时创建桌面/开始菜单快捷方式、托盘启动器和卸载项。
+- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.4.0.exe /uninstall`。
+- 静默安装：`KungFuWhale-Setup-0.4.0.exe /silent /dir="D:\Apps\Kung Fu Whale" /mirror=tsinghua`。
+- 静默卸载：`KungFuWhale-Setup-0.4.0.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
+- **正式发布必须签名**：未签名的安装包会被 Windows 11 Smart App Control 拦截。使用
+  `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。
+- 自检：`installer\test_install.ps1 -SkipDeps -PrepareVenv`（需要在普通用户权限下运行）。

@@ -407,6 +407,23 @@
   .status-balance { padding: 3px 10px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--border); }
   .status-balance:hover { border-color: var(--text-0); }
   .status-balance .ico { width: 12px; height: 12px; color: var(--emerald); }
+  .status-update { flex: none; display: flex; align-items: center; }
+  .status-update[hidden] { display: none; }
+  .btn[hidden] { display: none; }
+  .update-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--emerald) 45%, transparent);
+    background: color-mix(in srgb, var(--emerald) 10%, transparent);
+    color: var(--emerald); font: inherit; font-size: 11px; font-weight: 600;
+    white-space: nowrap;
+  }
+  .update-pill:hover { background: color-mix(in srgb, var(--emerald) 18%, transparent); border-color: var(--emerald); }
+  .update-pill .ico { width: 12px; height: 12px; }
+  .update-pill b { color: var(--emerald); font-weight: 700; }
+  @container (max-width: 470px) {
+    .update-pill .update-label { display: none; }
+  }
 
   /* Token usage observer (hover/click popover) */
   .token-observer { position: relative; cursor: pointer; }
@@ -1286,6 +1303,44 @@
   .settings-section { display: none; }
   .settings-section.active { display: block; }
   .settings-section-title { font-size: 13px; font-weight: 600; color: var(--text-0); margin: 2px 0 12px; }
+  .about-brand {
+    display: flex; align-items: center; gap: 14px; padding: 14px;
+    background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 16px;
+  }
+  .about-logo { width: 48px; height: 48px; flex: none; }
+  .about-name { font-size: 14px; font-weight: 650; color: var(--text-0); }
+  .about-name b { margin-left: 6px; font-size: 12px; font-weight: 600; color: var(--emerald); }
+  .about-sub { margin-top: 3px; font-size: 11.5px; line-height: 1.5; color: var(--text-2); }
+  .about-links { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; }
+  .about-links a { color: var(--sky); text-decoration: none; }
+  .about-links a:hover { text-decoration: underline; }
+  .update-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .update-unsigned { color: var(--amber); }
+  .update-modal { max-width: 560px; }
+  .update-version { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; font-size: 12px; color: var(--text-2); }
+  .update-version b { color: var(--emerald); font-size: 14px; }
+  .update-arrow { color: var(--text-2); }
+  .update-notes {
+    max-height: 240px; overflow-y: auto; padding: 10px 12px;
+    font-size: 12.5px; line-height: 1.65; color: var(--text-1);
+    background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .update-notes:empty::before { content: "—"; color: var(--text-2); }
+  .update-meta { margin-top: 10px; font-size: 11px; color: var(--text-2); }
+  .update-warning {
+    margin-top: 12px; padding: 8px 10px; border-radius: 8px; font-size: 11.5px; line-height: 1.5;
+    color: var(--amber); border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+    background: color-mix(in srgb, var(--amber) 7%, transparent);
+  }
+  .update-progress-wrap { margin-top: 14px; }
+  .update-progress { height: 8px; overflow: hidden; border-radius: 999px; background: var(--bg-3); }
+  .update-progress .fill { height: 100%; width: 0; border-radius: inherit; background: var(--emerald); transition: width .2s ease; }
+  .update-progress-text { margin-top: 6px; font-size: 11.5px; color: var(--text-2); }
+  .update-error {
+    margin-top: 12px; padding: 8px 10px; border-radius: 8px; font-size: 11.5px; line-height: 1.5;
+    color: var(--red); border: 1px solid color-mix(in srgb, var(--red) 35%, transparent);
+    background: color-mix(in srgb, var(--red) 7%, transparent);
+  }
   .settings-input, .settings-select {
     width: 100%; box-sizing: border-box; background: var(--bg-2); color: var(--text-0);
     border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px 10px; font-size: 13px; outline: none;
@@ -3164,6 +3219,7 @@
     <symbol id="icon-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
     <symbol id="icon-attach" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
     <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></symbol>
     <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></symbol>
     <symbol id="icon-app" viewBox="0 0 200 200"><rect x="8" y="8" width="184" height="184" rx="44" fill="#000000" stroke="#ffffff" stroke-width="3"/><rect x="16" y="80" width="18" height="44" rx="9" fill="#ffffff" stroke="#000000" stroke-width="3"/><rect x="166" y="80" width="18" height="44" rx="9" fill="#ffffff" stroke="#000000" stroke-width="3"/><rect x="30" y="54" width="140" height="110" rx="30" fill="#ffffff" stroke="#000000" stroke-width="3"/><ellipse cx="72" cy="104" rx="12" ry="15" fill="#000000" stroke="none"/><ellipse cx="128" cy="104" rx="12" ry="15" fill="#000000" stroke="none"/><path d="M80 132 Q100 146 120 132" fill="none" stroke="#000000" stroke-width="6" stroke-linecap="round"/></symbol>
     <symbol id="icon-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r="0.5"/></symbol>
@@ -3187,6 +3243,7 @@
           <button class="settings-nav-item" data-section="voice" data-i18n="settings.nav.voice">Voice</button>
           <button class="settings-nav-item" data-section="account" data-i18n="settings.nav.account">Account</button>
           <button class="settings-nav-item" data-section="files" data-i18n="settings.nav.files">Files</button>
+          <button class="settings-nav-item" data-section="about" data-i18n="settings.nav.about">About</button>
         </div>
         <div class="settings-content" id="settingsContent">
 
@@ -3369,10 +3426,67 @@
             <div class="hint" data-i18n="files.limitHint">Limits: 10,000 files and 25 GiB per account. Deleting a file frees quota but breaks references in past messages.</div>
           </div>
 
+          <div class="settings-section" data-section="about">
+            <div class="settings-section-title" data-i18n="settings.nav.about">About</div>
+            <div class="about-brand">
+              <img class="about-logo" src="/whale-logo.svg" alt="">
+              <div class="about-copy">
+                <div class="about-name">Kung Fu Whale <b id="aboutVersion">v—</b></div>
+                <div class="about-sub" data-i18n="about.sub">Local, DeepSeek-powered AI coding assistant.</div>
+              </div>
+            </div>
+            <div class="field">
+              <div class="field-head">
+                <label data-i18n="update.title">Software updates</label>
+                <span class="key-badge" id="updateBadge" data-i18n="update.notChecked">Not checked</span>
+              </div>
+              <div class="hint" id="updateHint" data-i18n="update.autoHint">Updates are checked on startup and every 6 hours.</div>
+              <div class="update-actions">
+                <button type="button" class="btn" id="updateCheckBtn" data-i18n="update.check">Check for updates</button>
+                <button type="button" class="btn primary" id="updateActionBtn" hidden data-i18n="update.downloadInstall">Download &amp; install</button>
+              </div>
+              <div class="hint update-unsigned" id="updateUnsignedHint" hidden data-i18n="update.unsignedHint">This release is not code-signed; Smart App Control may block automatic installation.</div>
+            </div>
+            <div class="field">
+              <label data-i18n="about.links">Links</label>
+              <div class="about-links">
+                <a href="https://gitee.com/zhihengdeng/kungfu-whale" target="_blank" rel="noopener" data-i18n="about.gitee">Gitee repository</a>
+                <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases" target="_blank" rel="noopener" data-i18n="about.releases">Release notes</a>
+                <a href="https://gitee.com/zhihengdeng/kungfu-whale/blob/master/installer/README.md" target="_blank" rel="noopener" data-i18n="about.docs">Installer guide</a>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
       <div class="settings-foot">
         <button class="btn" id="resetDefaults" data-i18n="settings.reset">Reset defaults</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="updateModal" aria-hidden="true">
+    <div class="modal update-modal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+      <div class="modal-head">
+        <h3 id="updateModalTitle" data-i18n="update.availableTitle">Update available</h3>
+        <button class="icon-btn" id="updateClose" title="Close" data-i18n-title="common.close"><svg class="ico"><use href="#icon-close"></use></svg></button>
+      </div>
+      <div class="update-version">
+        <span id="updateCurrentVersion">v—</span>
+        <span class="update-arrow">→</span>
+        <b id="updateLatestVersion">v—</b>
+      </div>
+      <div class="update-notes" id="updateNotes"></div>
+      <div class="update-meta" id="updateMeta"></div>
+      <div class="update-warning" id="updateWarning" hidden></div>
+      <div class="update-progress-wrap" id="updateProgressWrap" hidden>
+        <div class="update-progress"><div class="fill" id="updateProgressFill"></div></div>
+        <div class="update-progress-text" id="updateProgressText"></div>
+      </div>
+      <div class="update-error" id="updateError" hidden></div>
+      <div class="update-actions">
+        <button type="button" class="btn" id="updateLater" data-i18n="update.later">Later</button>
+        <button type="button" class="btn primary" id="updateInstallBtn" data-i18n="update.downloadInstall">Download &amp; install</button>
       </div>
     </div>
   </div>
@@ -3816,6 +3930,13 @@
           <span data-i18n="usage.totalTokens">tokens</span>
         </span>
       </div>
+      <div class="status-update" id="updateStatusWrap" hidden>
+        <button class="update-pill" id="updatePill" type="button" title="Update available" data-i18n-title="update.availableTitle">
+          <svg class="ico"><use href="#icon-download"></use></svg>
+          <span class="update-label" data-i18n="update.badge">Update</span>
+          <b id="updatePillVersion"></b>
+        </button>
+      </div>
     </div>
   </main>
 
@@ -4223,6 +4344,43 @@
     "confirm.delete": { en: "Delete" },
     "confirm.restart": { en: "Restart" },
     "settings.nav.files": { en: "Files" },
+    "settings.nav.about": { en: "About" },
+    "about.sub": { en: "Local, DeepSeek-powered AI coding assistant." },
+    "about.links": { en: "Links" },
+    "about.gitee": { en: "Gitee repository" },
+    "about.releases": { en: "Release notes" },
+    "about.docs": { en: "Installer guide" },
+    "update.title": { en: "Software updates" },
+    "update.available": { en: "Update available" },
+    "update.badge": { en: "Update" },
+    "update.availableTitle": { en: "Update available" },
+    "update.notChecked": { en: "Not checked" },
+    "update.upToDate": { en: "Up to date" },
+    "update.checking": { en: "Checking…" },
+    "update.check": { en: "Check for updates" },
+    "update.checkFailed": { en: "Could not check for updates" },
+    "update.checkFailedShort": { en: "Check failed" },
+    "update.autoHint": { en: "Updates are checked on startup and every 6 hours." },
+    "update.lastChecked": { en: "Last checked: {time}" },
+    "update.downloadInstall": { en: "Download & install" },
+    "update.installVersion": { en: "Download & install {version}" },
+    "update.openRelease": { en: "Open release page" },
+    "update.later": { en: "Later" },
+    "update.downloading": { en: "Downloading update…" },
+    "update.downloadProgress": { en: "Downloading… {percent}%" },
+    "update.installing": { en: "Installing update… The app will restart automatically." },
+    "update.restarting": { en: "Restarting… this page will reconnect automatically." },
+    "update.unsignedHint": { en: "This release is not code-signed. Smart App Control may block automatic installation." },
+    "update.notInstalled": { en: "Automatic install is available in the installed Windows app only. Open the release page to download." },
+    "update.noInstaller": { en: "This release does not include an installer yet." },
+    "update.noNotes": { en: "No release notes provided." },
+    "update.error": { en: "Update failed: {error}" },
+    "update.timeout": { en: "The update is taking longer than expected. Check the log and restart Kung Fu Whale manually." },
+    "update.ready": { en: "Update downloaded. Preparing installation…" },
+    "update.signatureVerified": { en: "Code signature verified" },
+    "update.unsigned": { en: "Unsigned build" },
+    "update.published": { en: "Released {date}" },
+    "update.manualHint": { en: "You can also download the installer from the Gitee release page." },
     "files.title": { en: "Uploaded files" },
     "files.usage": { en: "{count} files · {size} of {limit}" },
     "files.refresh": { en: "Refresh" },
@@ -4799,6 +4957,43 @@
     "confirm.delete": "删除",
     "confirm.restart": "重启",
     "settings.nav.files": "文件",
+    "settings.nav.about": "关于",
+    "about.sub": "本地自托管、DeepSeek 驱动的 AI 编程助手。",
+    "about.links": "链接",
+    "about.gitee": "Gitee 仓库",
+    "about.releases": "更新日志",
+    "about.docs": "安装说明",
+    "update.title": "软件更新",
+    "update.available": "有可用更新",
+    "update.badge": "更新",
+    "update.availableTitle": "发现新版本",
+    "update.notChecked": "尚未检查",
+    "update.upToDate": "已是最新版本",
+    "update.checking": "正在检查…",
+    "update.check": "检查更新",
+    "update.checkFailed": "无法检查更新",
+    "update.checkFailedShort": "检查失败",
+    "update.autoHint": "启动时检查更新，并每 6 小时自动检查一次。",
+    "update.lastChecked": "上次检查：{time}",
+    "update.downloadInstall": "下载并安装",
+    "update.installVersion": "下载并安装 {version}",
+    "update.openRelease": "打开发布页面",
+    "update.later": "稍后",
+    "update.downloading": "正在下载更新…",
+    "update.downloadProgress": "正在下载… {percent}%",
+    "update.installing": "正在安装更新…应用将自动重启。",
+    "update.restarting": "正在重启…页面会自动重新连接。",
+    "update.unsignedHint": "此版本未进行代码签名，Smart App Control 可能阻止自动安装。",
+    "update.notInstalled": "仅已安装的 Windows 应用支持自动安装；请前往发布页下载。",
+    "update.noInstaller": "该版本尚未提供安装包。",
+    "update.noNotes": "该版本没有更新说明。",
+    "update.error": "更新失败：{error}",
+    "update.timeout": "更新耗时超出预期，请查看日志并手动重启武鲸。",
+    "update.ready": "更新已下载，正在准备安装…",
+    "update.signatureVerified": "代码签名已验证",
+    "update.unsigned": "未签名版本",
+    "update.published": "发布于 {date}",
+    "update.manualHint": "也可以前往 Gitee 发布页手动下载安装包。",
     "files.title": "已上传文件",
     "files.usage": "{count} 个文件 · {size} / {limit}",
     "files.refresh": "刷新",
@@ -5348,6 +5543,7 @@
     if (lastExplorerEntries) { setExplorerPath(lastExplorerPath); renderExplorer(lastExplorerEntries); }
     renderCheckpoints(checkpoints);
     renderApiStatus(apiStatusData, false);
+    renderUpdateUI();
   }
 
   // ---------- Default parameters and limits for each DeepSeek model ----------
@@ -5559,6 +5755,7 @@
     document.querySelectorAll(".settings-nav-item").forEach((b) => b.classList.toggle("active", b.dataset.section === id));
     document.querySelectorAll(".settings-section").forEach((s) => s.classList.toggle("active", s.dataset.section === id));
     if (id === "files") loadFilesManager(false);
+    if (id === "about") renderUpdateUI();
   }
   document.querySelectorAll(".settings-nav-item").forEach((btn) => {
     btn.addEventListener("click", () => showSettingsSection(btn.dataset.section));
@@ -8522,6 +8719,340 @@
       setTimeout(() => el.remove(), 250);
     }, ms || 4000);
   }
+
+  // ---------- In-app updates (Gitee releases) ----------
+  const UPDATE_INTERVAL = 6 * 60 * 60 * 1000;
+  const updateModal = $("updateModal");
+  const updateStatusWrap = $("updateStatusWrap");
+  const updatePill = $("updatePill");
+  const updatePillVersion = $("updatePillVersion");
+  const aboutVersion = $("aboutVersion");
+  const updateBadge = $("updateBadge");
+  const updateHint = $("updateHint");
+  const updateCheckBtn = $("updateCheckBtn");
+  const updateActionBtn = $("updateActionBtn");
+  const updateUnsignedHint = $("updateUnsignedHint");
+  const updateClose = $("updateClose");
+  const updateLater = $("updateLater");
+  const updateInstallBtn = $("updateInstallBtn");
+  const updateCurrentVersion = $("updateCurrentVersion");
+  const updateLatestVersion = $("updateLatestVersion");
+  const updateNotes = $("updateNotes");
+  const updateMeta = $("updateMeta");
+  const updateWarning = $("updateWarning");
+  const updateProgressWrap = $("updateProgressWrap");
+  const updateProgressFill = $("updateProgressFill");
+  const updateProgressText = $("updateProgressText");
+  const updateError = $("updateError");
+  const UPDATE_RELEASE_PAGE = "https://gitee.com/zhihengdeng/kungfu-whale/releases";
+  let appVersion = "";
+  let updateInfo = null;
+  let updateCheckError = "";
+  let updateChecking = false;
+  let updateBusy = false;
+  let updatePollTimer = null;
+  let updatePollFailures = 0;
+  let updateNotifiedVersion = "";
+
+  function formatBytes(n) {
+    const value = Number(n) || 0;
+    if (value >= 1024 * 1024) return (value / (1024 * 1024)).toFixed(1).replace(/\.0$/, "") + " MB";
+    if (value >= 1024) return Math.round(value / 1024) + " KB";
+    return value ? value + " B" : "";
+  }
+
+  function formatUpdateDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return "";
+    try {
+      return date.toLocaleDateString(lang === "zh" ? "zh-CN" : "en-US", { year: "numeric", month: "short", day: "numeric" });
+    } catch (e) {
+      return date.toISOString().slice(0, 10);
+    }
+  }
+
+  function updateReleaseUrl() {
+    return (updateInfo && updateInfo.release_url) || UPDATE_RELEASE_PAGE;
+  }
+
+  function setUpdateProgress(percent, text) {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    if (updateProgressFill) updateProgressFill.style.width = pct + "%";
+    if (updateProgressText) updateProgressText.textContent = text || "";
+  }
+
+  function renderUpdateUI() {
+    const current = appVersion || (updateInfo && updateInfo.current) || "";
+    if (aboutVersion) aboutVersion.textContent = current ? "v" + current : "v—";
+    if (updateBadge) {
+      let label = t("update.notChecked");
+      if (updateChecking) label = t("update.checking");
+      else if (updateCheckError) label = t("update.checkFailedShort");
+      else if (updateInfo) label = updateInfo.available ? t("update.available") : t("update.upToDate");
+      updateBadge.textContent = label;
+    }
+    if (updateHint) {
+      let hint = t("update.autoHint");
+      if (updateInfo && updateInfo.checked_at) {
+        const when = formatUpdateDate(updateInfo.checked_at);
+        if (when) hint = t("update.lastChecked").replace("{time}", when) + " · " + t("update.autoHint");
+      } else if (updateCheckError) {
+        hint = updateCheckError;
+      }
+      updateHint.textContent = hint;
+    }
+    const available = !!(updateInfo && updateInfo.available);
+    if (updateStatusWrap && updatePillVersion) {
+      updateStatusWrap.hidden = !available || updateBusy;
+      if (available) updatePillVersion.textContent = "v" + updateInfo.latest;
+    }
+    if (updateActionBtn) {
+      const show = available && !updateBusy;
+      updateActionBtn.hidden = !show;
+      if (show) {
+        const canInstall = !!updateInfo.can_install;
+        updateActionBtn.disabled = updateBusy;
+        updateActionBtn.textContent = canInstall
+          ? t("update.installVersion").replace("{version}", "v" + updateInfo.latest)
+          : t("update.openRelease");
+      }
+    }
+    if (updateUnsignedHint) updateUnsignedHint.hidden = !(available && updateInfo.can_install && !updateInfo.signed);
+    if (updateCheckBtn) updateCheckBtn.disabled = updateChecking || updateBusy;
+    if (updateModal && updateModal.classList.contains("open")) renderUpdateModal();
+  }
+
+  function renderUpdateModal() {
+    if (!updateInfo) return;
+    const info = updateInfo;
+    if (updateCurrentVersion) updateCurrentVersion.textContent = "v" + (info.current || appVersion || "—");
+    if (updateLatestVersion) updateLatestVersion.textContent = "v" + (info.latest || "—");
+    if (updateNotes) updateNotes.innerHTML = renderMarkdown(info.notes || t("update.noNotes"));
+    const meta = [];
+    const size = info.installer && formatBytes(info.installer.size);
+    if (size) meta.push(size);
+    const published = formatUpdateDate(info.published_at);
+    if (published) meta.push(t("update.published").replace("{date}", published));
+    meta.push(info.signed ? t("update.signatureVerified") : t("update.unsigned"));
+    if (updateMeta) updateMeta.textContent = meta.join(" · ");
+    let warning = "";
+    if (!info.installed) warning = t("update.notInstalled");
+    else if (!info.can_install) warning = info.reason || t("update.noInstaller");
+    else if (!info.signed) warning = t("update.unsignedHint");
+    if (updateWarning) {
+      updateWarning.hidden = !warning;
+      updateWarning.textContent = warning;
+    }
+    if (updateInstallBtn) {
+      updateInstallBtn.disabled = updateBusy;
+      updateInstallBtn.textContent = info.can_install
+        ? t("update.installVersion").replace("{version}", "v" + info.latest)
+        : t("update.openRelease");
+    }
+    if (updateLater) updateLater.disabled = updateBusy;
+    if (updateClose) updateClose.disabled = updateBusy;
+  }
+
+  function openUpdateModal() {
+    if (!updateInfo || !updateInfo.available || !updateModal) return;
+    if (updateError) { updateError.hidden = true; updateError.textContent = ""; }
+    if (updateProgressWrap && !updateBusy) updateProgressWrap.hidden = true;
+    renderUpdateModal();
+    updateModal.classList.add("open");
+    updateModal.setAttribute("aria-hidden", "false");
+  }
+
+  function closeUpdateModal() {
+    if (updateBusy || !updateModal) return;
+    updateModal.classList.remove("open");
+    updateModal.setAttribute("aria-hidden", "true");
+  }
+
+  function openReleasePage() {
+    try { window.open(updateReleaseUrl(), "_blank", "noopener"); } catch (e) {}
+  }
+
+  async function fetchAppVersion() {
+    try {
+      const response = await fetch("/api/version", { cache: "no-store" });
+      const data = await response.json();
+      if (data && data.ok) {
+        appVersion = data.version || appVersion;
+        renderUpdateUI();
+      }
+    } catch (e) {}
+  }
+
+  async function checkForUpdates(force) {
+    if (updateChecking || updateBusy) return;
+    updateChecking = true;
+    renderUpdateUI();
+    try {
+      const response = await fetch("/api/update/check" + (force ? "?force=1" : ""), { cache: "no-store" });
+      const data = await response.json();
+      if (data && data.ok) {
+        updateInfo = data;
+        updateCheckError = "";
+        appVersion = data.current || appVersion;
+        if (!force && data.available && updateNotifiedVersion !== data.latest) {
+          updateNotifiedVersion = data.latest;
+          showToast(t("update.available") + " v" + data.latest);
+        }
+        if (force) {
+          if (data.available) openUpdateModal();
+          else showToast(t("update.upToDate"));
+        }
+      } else {
+        updateCheckError = (data && (data.error || data.reason)) || t("update.checkFailed");
+        if (force) showToast(t("update.checkFailed") + (data && data.error ? ": " + data.error : ""), "error", 6000);
+      }
+    } catch (e) {
+      updateCheckError = t("update.checkFailed");
+      if (force) showToast(t("update.checkFailed"), "error", 6000);
+    } finally {
+      updateChecking = false;
+      renderUpdateUI();
+    }
+  }
+
+  function failUpdate(message) {
+    if (updatePollTimer) { clearInterval(updatePollTimer); updatePollTimer = null; }
+    updateBusy = false;
+    if (updateError) {
+      updateError.hidden = false;
+      updateError.textContent = t("update.error").replace("{error}", message || "unknown error");
+    }
+    if (updateProgressWrap) updateProgressWrap.hidden = false;
+    if (updateInstallBtn) updateInstallBtn.disabled = false;
+    if (updateLater) updateLater.disabled = false;
+    if (updateClose) updateClose.disabled = false;
+    renderUpdateUI();
+  }
+
+  function waitForRestart() {
+    const started = Date.now();
+    const targetVersion = updateInfo && updateInfo.latest;
+    const tick = async () => {
+      if (Date.now() - started > 5 * 60 * 1000) {
+        failUpdate(t("update.timeout"));
+        return;
+      }
+      try {
+        const statusResponse = await fetch("/api/update/status", { cache: "no-store" });
+        const statusData = await statusResponse.json();
+        const state = (statusData && statusData.state) || {};
+        if (state.phase === "error") {
+          failUpdate(state.error || t("update.checkFailed"));
+          return;
+        }
+      } catch (e) {}
+      try {
+        const response = await fetch("/api/version?after_update=" + Date.now(), { cache: "no-store" });
+        const data = await response.json();
+        if (data && data.ok && (!targetVersion || data.version === targetVersion)) {
+          if (updateProgressText) updateProgressText.textContent = t("update.restarting");
+          setTimeout(() => location.reload(), 700);
+          return;
+        }
+      } catch (e) {}
+      setTimeout(tick, 1200);
+    };
+    setTimeout(tick, 2200);
+  }
+
+  async function installDownloadedUpdate() {
+    setUpdateProgress(100, t("update.ready"));
+    try {
+      const response = await fetch("/api/update/install", { method: "POST", cache: "no-store" });
+      const data = await response.json();
+      if (!data || !data.ok) {
+        failUpdate((data && data.error) || "install failed");
+        return;
+      }
+      setUpdateProgress(100, t("update.restarting"));
+      waitForRestart();
+    } catch (e) {
+      failUpdate(e.message || "install failed");
+    }
+  }
+
+  async function pollUpdateStatus() {
+    try {
+      const response = await fetch("/api/update/status", { cache: "no-store" });
+      const data = await response.json();
+      const state = (data && data.state) || {};
+      updatePollFailures = 0;
+      if (state.phase === "downloading") {
+        const pct = Math.max(0, Math.min(99, Number(state.progress) || 0));
+        setUpdateProgress(pct, t("update.downloadProgress").replace("{percent}", pct));
+      } else if (state.phase === "ready") {
+        if (updatePollTimer) { clearInterval(updatePollTimer); updatePollTimer = null; }
+        setUpdateProgress(100, t("update.ready"));
+        installDownloadedUpdate();
+      } else if (state.phase === "installing") {
+        if (updatePollTimer) { clearInterval(updatePollTimer); updatePollTimer = null; }
+        setUpdateProgress(100, t("update.restarting"));
+        waitForRestart();
+      } else if (state.phase === "error") {
+        failUpdate(state.error || t("update.checkFailed"));
+      }
+    } catch (e) {
+      updatePollFailures += 1;
+      if (updatePollFailures >= 20) failUpdate(t("update.checkFailed"));
+    }
+  }
+
+  async function startUpdate() {
+    if (updateBusy) return;
+    if (!updateInfo || !updateInfo.available) return;
+    if (!updateInfo.can_install) { openReleasePage(); return; }
+    updateBusy = true;
+    updatePollFailures = 0;
+    if (updateError) { updateError.hidden = true; updateError.textContent = ""; }
+    if (updateProgressWrap) updateProgressWrap.hidden = false;
+    setUpdateProgress(0, t("update.downloading"));
+    if (updateInstallBtn) updateInstallBtn.disabled = true;
+    if (updateLater) updateLater.disabled = true;
+    if (updateClose) updateClose.disabled = true;
+    renderUpdateUI();
+    try {
+      const response = await fetch("/api/update/download", { method: "POST", cache: "no-store" });
+      const data = await response.json();
+      if (!data || !data.ok) {
+        failUpdate((data && data.error) || "download failed");
+        return;
+      }
+      if (updatePollTimer) clearInterval(updatePollTimer);
+      updatePollTimer = setInterval(pollUpdateStatus, 500);
+      pollUpdateStatus();
+    } catch (e) {
+      failUpdate(e.message || "download failed");
+    }
+  }
+
+  if (updatePill) updatePill.addEventListener("click", openUpdateModal);
+  if (updateClose) updateClose.addEventListener("click", closeUpdateModal);
+  if (updateLater) updateLater.addEventListener("click", closeUpdateModal);
+  if (updateInstallBtn) {
+    updateInstallBtn.addEventListener("click", () => {
+      if (updateInfo && updateInfo.can_install) startUpdate();
+      else openReleasePage();
+    });
+  }
+  if (updateActionBtn) {
+    updateActionBtn.addEventListener("click", () => {
+      if (updateInfo && updateInfo.can_install) openUpdateModal();
+      else openReleasePage();
+    });
+  }
+  if (updateCheckBtn) updateCheckBtn.addEventListener("click", () => checkForUpdates(true));
+  if (updateModal) {
+    updateModal.addEventListener("click", (event) => { if (event.target === updateModal) closeUpdateModal(); });
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && updateModal && updateModal.classList.contains("open")) closeUpdateModal();
+  });
 
   // ---------- Voice input: browser recording -> DeepSeek ASR -> prompt polishing ----------
   const voiceBtn = $("voiceBtn");
@@ -16706,6 +17237,9 @@
   restoreHistory();
   loadRememberedFolder(); // restore the last selected working folder first
   applyLang();
+  fetchAppVersion();
+  setTimeout(() => checkForUpdates(false), 2000);
+  setInterval(() => checkForUpdates(false), UPDATE_INTERVAL);
 
   // Show the first-run user guide for new users (until they tick "Don't show again"),
   // then run the onboarding flow (key check -> folder check -> welcome). When the guide was

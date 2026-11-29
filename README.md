@@ -13,7 +13,7 @@
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-22.x_LTS-339933?logo=node.js&logoColor=white" alt="Node.js 22.x LTS"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
   <a href="https://gitee.com/zhihengdeng/kungfu-whale"><img src="https://img.shields.io/badge/Gitee-kungfu--whale-C71D23?logo=gitee&logoColor=white" alt="Gitee"></a>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/Release-v0.3.0-0F766E" alt="Release v0.3.0"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/Release-v0.4.0-0F766E" alt="Release v0.4.0"></a>
 </p>
 
 <p>
@@ -107,6 +107,25 @@
 > **建议 Node.js 22.x LTS**。如果只使用 Python 单元，不安装 Node.js 也不影响应用启动和 Agent 功能。
 
 ### 安装与启动
+
+#### 方式一：Windows 安装程序（推荐）
+
+从 Releases 下载 `KungFuWhale-Setup-x.y.z.exe` 并双击运行。安装程序会：
+
+- 自动检测本机 **Python 3.12+**，并在安装目录中创建独立运行环境（不修改系统 Python）；
+- 安装到 `%LOCALAPPDATA%\Programs\Kung Fu Whale`，**无需管理员权限**；
+- 创建桌面/开始菜单快捷方式、托盘启动器和卸载程序，并注册到 Windows“应用和功能”；
+- 已安装时再次运行同一个安装程序，可选择“升级 / 修复”或“卸载”；
+- 应用内更新：启动时及每 6 小时检查 Gitee Releases，状态栏徽标可一键下载、校验、安装并自动重连当前页面；
+- 可选在向导中填写 DeepSeek API Key（保存到本机 `.env`），或稍后在应用内填写。
+
+安装完成后从快捷方式启动，应用会在通知区域（托盘）运行；右键鲸鱼图标可打开、重启或退出。
+
+> 安装过程需要联网完成一次 Python 依赖安装，可在向导中选择 PyPI、清华或阿里云镜像。
+>
+> 仓库默认构建的安装包未签名；开启 Windows 11 **Smart App Control** 的设备会拦截未签名安装包。正式分发前请使用代码签名证书签名，详见 [installer/README.md](installer/README.md)。
+
+#### 方式二：从源码运行
 
 ```bash
 git clone https://gitee.com/zhihengdeng/kungfu-whale.git

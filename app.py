@@ -245,6 +245,10 @@ def main(argv=None):
 
     session.prune_sessions(7)  # Prune Agent session files older than 7 days on startup.
     argv = list(sys.argv[1:] if argv is None else argv)
+    # The tray launcher starts the server with --no-browser and opens the page itself once the
+    # service is ready; manual runs keep the original auto-open behavior.
+    if "--no-browser" in argv:
+        os.environ["KFW_NO_BROWSER"] = "1"
     port = _resolve_start_port(argv)
 
     # Requirement: serve on port 8888 (configurable via --port / LLM_CHAT_PORT). If the port is

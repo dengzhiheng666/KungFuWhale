@@ -13,7 +13,7 @@ A local, DeepSeek-powered AI coding assistant with Auto routing, real visual ver
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-22.x_LTS-339933?logo=node.js&logoColor=white" alt="Node.js 22.x LTS"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
   <a href="https://gitee.com/zhihengdeng/kungfu-whale"><img src="https://img.shields.io/badge/Gitee-kungfu--whale-C71D23?logo=gitee&logoColor=white" alt="Gitee"></a>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/Release-v0.3.0-0F766E" alt="Release v0.3.0"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/Release-v0.4.0-0F766E" alt="Release v0.4.0"></a>
 </p>
 
 <p>
@@ -107,6 +107,25 @@ The loop uses current-UI captures: a PDF deliverable, Auto phase planning, a run
 > **Node.js 22.x LTS is recommended.** If you only use Python cells, Node.js is optional and does not affect startup or agent features.
 
 ### Install &amp; run
+
+#### Option 1: Windows installer (recommended)
+
+Download `KungFuWhale-Setup-x.y.z.exe` from Releases and run it. Setup:
+
+- detects an existing **Python 3.12+** and creates an isolated environment inside the install folder (your system Python is untouched);
+- installs to `%LOCALAPPDATA%\Programs\Kung Fu Whale` — **no administrator rights** required;
+- creates desktop/Start Menu shortcuts, a tray launcher, an uninstaller and an Add/Remove Programs entry;
+- running the same setup again offers **Upgrade / repair** or **Uninstall**;
+- checks Gitee Releases at startup and every 6 hours; a status-bar badge downloads, verifies and installs updates, then reconnects the current page;
+- optionally saves a DeepSeek API key to the local `.env`, or you can add it later in the app.
+
+Start it from the shortcut; the app runs in the notification area. Right-click the whale icon to open, restart or quit.
+
+> The installer needs internet access once for Python dependencies; PyPI, Tsinghua and Aliyun mirrors are selectable in the wizard.
+>
+> Repository builds are unsigned, and Windows 11 **Smart App Control** blocks unsigned installers. Sign release builds with a code-signing certificate; see [installer/README.md](installer/README.md).
+
+#### Option 2: Run from source
 
 ```bash
 git clone https://gitee.com/zhihengdeng/kungfu-whale.git

@@ -36,6 +36,20 @@ else:
     _env_file = Path(__file__).resolve().parent / ".env"
 _load_dotenv(_env_file)
 
+# ------------------------- Application version -------------------------
+# Read the single source of truth (pyproject.toml) so the web UI, update checker and installer
+# releases never drift. The fallback keeps the app usable if pyproject.toml is not shipped.
+def _detect_app_version():
+    try:
+        import tomllib
+        with open(Path(__file__).resolve().parent / "pyproject.toml", "rb") as fh:
+            return str(tomllib.load(fh)["project"]["version"])
+    except Exception:
+        return "0.4.0"
+
+
+APP_VERSION = _detect_app_version()
+
 # ------------------------- DeepSeek (OpenAI-compatible API) -------------------------
 # Default maximum output tokens for a single reply (the model cap is applied per request).
 DEFAULT_MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS_DEFAULT", "393216"))
