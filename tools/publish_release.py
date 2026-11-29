@@ -119,6 +119,14 @@ def _find_asset(assets, name):
 
 
 def _refresh_assets(release_id, token):
+    # Gitee's release object often omits attached files; the attach_files endpoint is authoritative.
+    try:
+        assets = _api("GET", "/releases/%s/attach_files" % release_id, token)
+        if isinstance(assets, list):
+            release = _api("GET", "/releases/%s" % release_id, token)
+            return assets, release
+    except Exception:
+        pass
     release = _api("GET", "/releases/%s" % release_id, token)
     return release.get("assets") or [], release
 
@@ -250,7 +258,12 @@ def main():
         release_id = release.get("id")
         print("Using existing release id %s" % release_id)
         try:
-            _api("PATCH", "/releases/%s" % release_id, token, payload={"name": release_name, "body": notes})
+            _api("PATCH", "/releases/%s" % release_id, token, payload={
+                "tag_name": tag,
+                "name": release_name,
+                "body": notes,
+                "prerelease": False,
+            })
         except Exception as exc:
             print("  warning: could not update release notes: %s" % exc)
     else:
@@ -266,11 +279,12 @@ def main():
     if not release_id:
         raise SystemExit("Gitee did not return a release id.")
 
-    assets = release.get("assets") or []
+    assets, _ = _refresh_assets(release_id, token)
     for name in (installer.name, sha_file.name, "latest.json"):
-        existing = _find_asset(assets, name)
-        if existing and existing.get("id"):
-            _delete_asset(release_id, existing["id"], token)
+        existing_assets = [a for a in assets if str(a.get("name") or "").lower() == name.lower()]
+        for existing in existing_assets:
+            if existing.get("id"):
+                _delete_asset(release_id, existing["id"], token)
 
     uploaded = _upload(release_id, str(installer), installer.name, token)
     installer_url = _asset_url(uploaded)
