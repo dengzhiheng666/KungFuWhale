@@ -4,6 +4,17 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.6] - 2026-11-29
+
+### Added
+
+- **Inline follow-up suggestions** — after each completed answer, up to four contextual
+  follow-up questions appear directly below the conversation as clickable chips.
+- Clicking a chip sends that question immediately; the suggestion card can be dismissed without
+  opening any modal or separate window.
+- Suggestions adapt to the latest result (images, errors, tests, code/files) and the UI language,
+  and are hidden while a response is streaming.
+
 ## [0.4.5] - 2026-11-29
 
 ### Added

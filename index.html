@@ -616,6 +616,50 @@
   .msg.user { flex-direction: row-reverse; justify-content: flex-start; }
   .msg.assistant { justify-content: flex-start; }
 
+  /* ---------- Inline suggested follow-ups (below the conversation, never a modal) ---------- */
+  .followups {
+    margin: 2px 0 20px;
+    padding: 12px 14px 13px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+    animation: fadeIn .25s ease;
+  }
+  .followups-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .followups-head .ico { width: 15px; height: 15px; flex: none; color: var(--emerald); }
+  .followups-title {
+    font-size: 11px; font-weight: 600; letter-spacing: .35px;
+    text-transform: uppercase; color: var(--text-2);
+  }
+  .followups-dismiss {
+    margin-left: auto; width: 24px; height: 24px; flex: none;
+    display: grid; place-items: center; border: none; border-radius: 7px;
+    background: transparent; color: var(--text-2); cursor: pointer;
+    font-size: 15px; line-height: 1;
+  }
+  .followups-dismiss:hover { background: var(--bg-3); color: var(--text-0); }
+  .followups-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+  .followup-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    max-width: 100%; padding: 8px 12px;
+    border: 1px solid var(--border-strong); border-radius: 999px;
+    background: var(--bg-1); color: var(--text-1);
+    font: inherit; font-size: 12.5px; line-height: 1.35;
+    text-align: left; cursor: pointer;
+    transition: border-color .15s ease, color .15s ease, background .15s ease;
+  }
+  .followup-btn:hover {
+    border-color: var(--emerald); color: var(--text-0);
+    background: color-mix(in srgb, var(--emerald) 8%, var(--bg-1));
+  }
+  .followup-btn:focus-visible { outline: 2px solid color-mix(in srgb, var(--emerald) 65%, transparent); outline-offset: 2px; }
+  .followup-arrow { color: var(--text-2); font-size: 12px; flex: none; }
+  .followup-btn:hover .followup-arrow { color: var(--emerald); }
+  @media (max-width: 640px) {
+    .followups { padding: 10px 11px 11px; }
+    .followup-btn { width: 100%; border-radius: 10px; }
+  }
+
   .bubble {
     max-width: 78%; padding: 13px 16px; border-radius: 16px;
     font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
@@ -4740,6 +4784,9 @@
     "chat.step": { en: "Step" },
     "chat.stepsBox": { en: "Work steps" },
     "chat.steps": { en: "steps" },
+    "followup.title": { en: "Suggested follow-ups" },
+    "followup.dismiss": { en: "Dismiss suggestions" },
+    "followup.ask": { en: "Send this follow-up" },
     "step.prompt": { en: "Prompt" },
     "changes.filesChanged": { en: "files changed" },
     "changes.lines": { en: "lines" },
@@ -5358,6 +5405,9 @@
     "chat.step": "步骤",
     "chat.stepsBox": "工作步骤",
     "chat.steps": "步骤",
+    "followup.title": "推荐追问",
+    "followup.dismiss": "隐藏推荐",
+    "followup.ask": "直接发送这个问题",
     "step.prompt": "提示词",
     "changes.filesChanged": "个文件被修改",
     "changes.lines": "行",
@@ -9927,8 +9977,140 @@
         appendEditButton(bubble, i, m);
       }
     }
+    renderFollowupSuggestions();
     if (stick) chatEl.scrollTop = chatEl.scrollHeight;
     renderQuestionNav();
+  }
+
+  // ---------- Inline suggested follow-up questions ----------
+  let followupDismissedKey = "";
+  function followupKey() {
+    const last = messages[messages.length - 1];
+    return currentSessionId + ":" + messages.length + ":" + (last ? messageText(last.content).length : 0);
+  }
+  function followupCandidates() {
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "assistant") return [];
+    const assistantText = messageText(last.content).trim();
+    if (!assistantText) return [];
+    let lastUser = "";
+    for (let i = messages.length - 2; i >= 0; i--) {
+      if (messages[i].role === "user") { lastUser = messageText(messages[i].content); break; }
+    }
+    const combined = (assistantText + " " + lastUser).toLowerCase();
+    const zh = lang === "zh";
+    const out = [];
+    const add = (s) => { if (s && out.indexOf(s) === -1) out.push(s); };
+    const isImage = /(image|photo|watermark|footer|crop|picture|thumbnail|图片|照片|水印|裁剪|红条|红色|图)/i.test(combined);
+    const isError = /(error|failed|failure|exception|traceback|错误|失败|异常|报错)/i.test(assistantText);
+    const isTest = /(test|pytest|verify|verification|测试|验证)/i.test(combined);
+    const isCode = /(code|file|project|install|build|script|function|api|代码|文件|项目|安装|构建|脚本|函数|接口)/i.test(combined);
+
+    if (isImage) {
+      add(zh ? "展示最终图片" : "Show the final image");
+      if (/(crop|footer|裁剪|红条|红色|底部)/i.test(combined)) {
+        add(zh ? "把裁剪范围再收紧一点" : "Make the crop slightly tighter");
+      }
+      add(zh ? "详细说明你做了哪些修改" : "Explain exactly what you changed");
+      add(zh ? "还需要检查哪些细节？" : "What details should I check next?");
+    } else if (isError) {
+      add(zh ? "修复剩余的错误" : "Fix the remaining error");
+      add(zh ? "展示完整错误日志" : "Show the full error output");
+      add(zh ? "换一种方案试试" : "Try a different approach");
+      add(zh ? "这个错误是怎么引起的？" : "What caused this failure?");
+    } else if (isTest) {
+      add(zh ? "再运行一次测试" : "Run the tests again");
+      add(zh ? "展示测试结果" : "Show the test results");
+      add(zh ? "解释关键改动" : "Explain the key changes");
+      add(zh ? "下一步建议做什么？" : "What should I do next?");
+    } else if (isCode) {
+      add(zh ? "展示修改了哪些文件" : "Show me the changed files");
+      add(zh ? "解释关键改动" : "Explain the key changes");
+      add(zh ? "检查一下是否还有问题" : "Check whether anything else is wrong");
+      add(zh ? "下一步建议做什么？" : "What should I review next?");
+    } else {
+      add(zh ? "详细解释一下刚才的结果" : "Explain the result in more detail");
+      add(zh ? "下一步建议做什么？" : "What should I do next?");
+      add(zh ? "展示相关文件" : "Show me the relevant files");
+      add(zh ? "还可以怎么改进？" : "How can this be improved?");
+    }
+    return out.slice(0, 4);
+  }
+  function hideFollowupSuggestions() {
+    const old = document.getElementById("followupSuggestions");
+    if (old) old.remove();
+  }
+  function renderFollowupSuggestions() {
+    hideFollowupSuggestions();
+    if (!messages.length || streams[currentSessionId]) return;
+    if (followupDismissedKey === followupKey()) return;
+    const items = followupCandidates();
+    if (!items.length) return;
+
+    const wrap = document.createElement("div");
+    wrap.className = "followups";
+    wrap.id = "followupSuggestions";
+    wrap.setAttribute("role", "group");
+    wrap.setAttribute("aria-label", t("followup.title"));
+
+    const head = document.createElement("div");
+    head.className = "followups-head";
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("class", "ico");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#icon-sparkle");
+    icon.appendChild(use);
+    const title = document.createElement("span");
+    title.className = "followups-title";
+    title.textContent = t("followup.title");
+    const dismiss = document.createElement("button");
+    dismiss.type = "button";
+    dismiss.className = "followups-dismiss";
+    dismiss.textContent = "×";
+    dismiss.title = t("followup.dismiss");
+    dismiss.setAttribute("aria-label", t("followup.dismiss"));
+    dismiss.addEventListener("click", () => {
+      followupDismissedKey = followupKey();
+      hideFollowupSuggestions();
+    });
+    head.appendChild(icon);
+    head.appendChild(title);
+    head.appendChild(dismiss);
+    wrap.appendChild(head);
+
+    const list = document.createElement("div");
+    list.className = "followups-list";
+    for (const question of items) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "followup-btn";
+      btn.dataset.question = question;
+      btn.title = t("followup.ask");
+      const label = document.createElement("span");
+      label.textContent = question;
+      const arrow = document.createElement("span");
+      arrow.className = "followup-arrow";
+      arrow.textContent = "↗";
+      btn.appendChild(label);
+      btn.appendChild(arrow);
+      btn.addEventListener("click", () => askFollowup(question));
+      list.appendChild(btn);
+    }
+    wrap.appendChild(list);
+    chatEl.appendChild(wrap);
+  }
+  function askFollowup(question) {
+    if (streams[currentSessionId]) return;
+    if (needsFolder() && !currentAgentFolder()) {
+      alert(t("explorer.agentNeedFolder"));
+      return;
+    }
+    input.value = question;
+    updateCharCount();
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 160) + "px";
+    input.focus();
+    send();
   }
 
   // ---------- Question navigator (jump between questions in the current conversation) ----------
@@ -11169,6 +11351,7 @@
   async function startAssistantStream() {
     const s = ensureSession();
     const sid = currentSessionId;
+    hideFollowupSuggestions();
     if (isAgentMode() || isPlanMode()) {
       const folder = currentAgentFolder();
       if (folder) s.folder = folder;
@@ -11816,6 +11999,7 @@
         postRender(st.contentEl);
         renderPlanQuestions(st);
       }
+      if (!(st.plan && st.planQuestions && st.planQuestions.length)) renderFollowupSuggestions();
       refreshUsageForMessages();
       syncSendButton();
     }
