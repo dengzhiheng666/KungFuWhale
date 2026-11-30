@@ -8863,11 +8863,54 @@
       m && (m.role === "user" || m.role === "assistant") &&
       (typeof m.content === "string" || Array.isArray(m.content)));
   }
+  // Compact, persistent context for follow-up questions. The server injects this as background
+  // so a reopened chat keeps its prior work even when the working folder or permission mode changes.
+  function buildSessionContext(session) {
+    if (!session || !Array.isArray(session.messages)) return "";
+    const summary = [];
+    if (session.folder) summary.push("Original working folder: " + session.folder);
+    if (session.mode) summary.push("Original mode: " + session.mode);
+    summary.push("Earlier conversation:");
+    for (const m of session.messages) {
+      if (!m || (m.role !== "user" && m.role !== "assistant")) continue;
+      const text = messageText(m.content).trim();
+      if (text) summary.push((m.role === "user" ? "User: " : "Assistant: ") + truncate(text, 4000));
+      if (Array.isArray(m.phases)) {
+        for (const phase of m.phases) {
+          summary.push("- Plan [" + (phase.status || "pending") + "] " + (phase.title || "") +
+            (phase.detail ? ": " + phase.detail : ""));
+        }
+      }
+    }
+
+    // Tool details come after the conversation/plan so truncation can never drop the final answer.
+    const details = [];
+    for (const m of session.messages) {
+      for (const step of (m && m.steps) || []) {
+        if (step.label) details.push("Step: " + step.label);
+        if (step.reason) details.push("Reason: " + truncate(step.reason, 1000));
+        for (const item of step.items || []) {
+          if (item.kind === "tool") {
+            details.push("- " + (item.name || "tool") + "(" + truncate(item.text || "", 350) + ")" +
+              (item.result ? " -> " + truncate(item.result, 500) : ""));
+          } else if (item.kind === "info" && item.text) {
+            details.push("  " + truncate(item.text, 500));
+          }
+        }
+      }
+    }
+
+    let out = summary.join("\n");
+    if (details.length) out += "\n\nDetailed work record:\n" + details.join("\n");
+    if (out.length > 120000) out = out.slice(0, 120000) + "\n[context truncated]";
+    return out;
+  }
+
   function currentSession() {
     return sessions.find((s) => s.id === currentSessionId) || null;
   }
   function newSession() {
-    return { id: genId(), runId: genId(), title: "", createdAt: Date.now(), updatedAt: Date.now(), messages: [], usageTokens: 0, usagePrompt: 0, usageMs: 0, generationMs: 0, usageCost: 0 };
+    return { id: genId(), runId: genId(), title: "", createdAt: Date.now(), updatedAt: Date.now(), messages: [], folder: "", mode: "", context: "", usageTokens: 0, usagePrompt: 0, usageMs: 0, generationMs: 0, usageCost: 0 };
   }
   function ensureSession() {
     let s = currentSession();
@@ -8937,6 +8980,9 @@
       if (typeof s.generationMs !== "number") s.generationMs = 0;
       if (typeof s.usageCost !== "number") s.usageCost = 0;
       if (!s.runId) s.runId = genId();
+      if (typeof s.folder !== "string") s.folder = "";
+      if (typeof s.mode !== "string") s.mode = "";
+      if (!s.context) s.context = buildSessionContext(s);
     });
     // Migrate legacy single-session data
     if (!sessions.length) {
@@ -10060,6 +10106,7 @@
     s.messages = messages.slice();
     s.updatedAt = Date.now();
     s.runId = genId(); // Edited branch: start a fresh agent run so stale later context is not resumed
+    s.context = buildSessionContext(Object.assign({}, s, { messages: messages.slice() }));
     persistSessions();
     renderSessionList();
     renderMessages();
@@ -11122,6 +11169,15 @@
   async function startAssistantStream() {
     const s = ensureSession();
     const sid = currentSessionId;
+    if (isAgentMode() || isPlanMode()) {
+      const folder = currentAgentFolder();
+      if (folder) s.folder = folder;
+    }
+    s.mode = modeSelect.value;
+    if (!s.context && messages.length > 1) {
+      s.context = buildSessionContext(Object.assign({}, s, { messages: messages.slice(0, -1) }));
+    }
+    const contextText = String(s.context || "").trim();
     // Strip any display-only fields (steps/phases) before sending the history to the backend.
     const requestMessages = messages.slice().map((m) => ({ role: m.role, content: m.content }));
     const assistantMsg = { role: "assistant", content: "" };
@@ -11490,6 +11546,7 @@
           agent: isAgentMode() || isPlanMode(),
           folder: currentAgentFolder(),
           run_id: needsFolder() ? s.runId : undefined,
+          context: contextText || undefined,
         }),
         signal: st.controller.signal,
       });
@@ -11739,6 +11796,7 @@
     if (st.mediaArtifacts && st.mediaArtifacts.length) st.assistantMsg.mediaArtifacts = st.mediaArtifacts.slice();
     if (st.testTitle) st.assistantMsg.testTitle = st.testTitle;
     if (st.changes && st.changes.length) st.assistantMsg.changes = st.changes.slice();
+    s.context = buildSessionContext(s);
     delete streams[st.sessionId];
     persistSessions();
     renderSessionList();
