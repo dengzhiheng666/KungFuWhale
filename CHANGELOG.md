@@ -4,6 +4,19 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.4] - 2026-11-29
+
+### Changed
+
+- Added Windows `ProductName` / `ProductVersion` metadata to the launcher and setup binaries.
+- Added the privacy policy, code-signing policy, and GitHub Actions installer build documentation.
+- No data migration is required; `.chat-history.json` and existing sessions are preserved.
+
+### Note
+
+- This build is **unsigned**. Windows Smart App Control / SmartScreen may block it; a signed build
+  requires a trusted code-signing certificate.
+
 ## [0.4.3] - 2026-11-29
 
 ### Fixed
