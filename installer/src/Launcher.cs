@@ -13,10 +13,6 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Kung Fu Whale")]
-[assembly: AssemblyDescription("Kung Fu Whale tray launcher")]
-[assembly: AssemblyProduct("Kung Fu Whale")]
-
 namespace KungFuWhale.Launcher
 {
     internal static class Program

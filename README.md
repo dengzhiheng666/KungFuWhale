@@ -13,7 +13,7 @@
   <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-22.x_LTS-339933?logo=node.js&logoColor=white" alt="Node.js 22.x LTS"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
   <a href="https://gitee.com/zhihengdeng/kungfu-whale"><img src="https://img.shields.io/badge/Gitee-kungfu--whale-C71D23?logo=gitee&logoColor=white" alt="Gitee"></a>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.3"><img src="https://img.shields.io/badge/Release-v0.4.3-0F766E" alt="Release v0.4.3"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.4"><img src="https://img.shields.io/badge/Release-v0.4.4-0F766E" alt="Release v0.4.4"></a>
 </p>
 
 <p>
@@ -301,6 +301,14 @@ python -m pytest
 - **端口冲突**：运行 `python app.py --port 8080`。
 - **视觉测试失败**：确认安装 Chrome 或 Edge；应用会使用本机浏览器截图。
 - **媒体合成失败**：先确认依赖已安装（`pip install -r requirements.txt`）；`imageio-ffmpeg` 会提供 FFmpeg 二进制，无需系统安装。
+
+---
+
+## 代码签名政策 / Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). 角色、构建来源与发布审批请见
+[CODE_SIGNING.md](CODE_SIGNING.md)；隐私政策见 [PRIVACY.md](PRIVACY.md)。
 
 ---
 

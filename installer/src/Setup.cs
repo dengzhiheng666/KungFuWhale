@@ -13,10 +13,6 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Kung Fu Whale Setup")]
-[assembly: AssemblyDescription("Kung Fu Whale installer and uninstaller")]
-[assembly: AssemblyProduct("Kung Fu Whale")]
-
 namespace KungFuWhale.Setup
 {
     internal sealed class SetupOptions
