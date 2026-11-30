@@ -77,6 +77,30 @@ from python_env import _py_version, _terminate_process, _venv_activate, _venv_na
 from tools import db_tools, interactive_tools
 
 
+CONTEXT_HEADER = (
+    "\n\n## Previous conversation context (retained for follow-up)\n"
+    "The text below records earlier work in this chat. Treat it as background, "
+    "do not repeat it verbatim, and use it when answering the latest user message.\n\n"
+)
+
+
+def _inject_conversation_context(messages, context_text):
+    """Append a per-session context digest to the system prompt.
+
+    The frontend persists this digest with every history session so a follow-up does not depend on
+    the original working folder, permission mode, or a still-present `.sessions` run file.
+    """
+    text = str(context_text or "").strip()
+    if not text or not isinstance(messages, list):
+        return messages
+    text = text[:120000]
+    if messages and messages[0].get("role") == "system":
+        messages[0]["content"] = content_text(messages[0].get("content")) + CONTEXT_HEADER + text
+    else:
+        messages.insert(0, {"role": "system", "content": CONTEXT_HEADER.lstrip() + text})
+    return messages
+
+
 # ------------------------- DeepSeek Files API / OCR helpers -------------------------
 # A base64 JSON upload carries ~4/3 of the file size; allow DeepSeek's 100 MiB document limit.
 UPLOAD_BODY_MAX_BYTES = 140 * 1024 * 1024
@@ -2255,6 +2279,11 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 system_prompt = config.ASSISTANT_SYSTEM_PROMPT_ZH if zh else config.ASSISTANT_SYSTEM_PROMPT
             messages = [{"role": "system", "content": system_prompt}] + messages
+
+        # Retained context from earlier turns in this browser-history session. It is deliberately
+        # separate from the display messages: the UI may show a compact transcript while the model
+        # still receives the task plan, tool calls/results and final outcome.
+        _inject_conversation_context(messages, payload.get("context"))
 
         # DeepSeek thinking mode + thinking level (reasoning effort). All abilities are on by default.
         thinking = bool(payload.get("enable_thinking", True))

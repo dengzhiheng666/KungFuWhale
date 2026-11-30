@@ -4,6 +4,20 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.5] - 2026-11-29
+
+### Added
+
+- **Persistent follow-up context** — every history session stores a compact context digest
+  containing the conversation, phase plan, tool calls/results and final outcome. The server
+  injects it into follow-up requests, so reopening a chat works even when the working folder or
+  permission mode has changed or the temporary `.sessions` run state is gone.
+- Context is rebuilt after every completed assistant response and when older sessions are loaded.
+
+### Note
+
+- This build is **unsigned**. Windows Smart App Control / SmartScreen may block the installer.
+
 ## [0.4.4] - 2026-11-29
 
 ### Changed
