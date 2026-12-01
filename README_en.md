@@ -5,29 +5,28 @@
 <h1>Kung Fu Whale</h1>
 
 <p><b>It writes the code. Then it checks its work.</b><br/>
-A local, DeepSeek-powered AI coding assistant with Auto routing, real visual verification, voice &amp; media and live cost tracking.</p>
+An open-source, self-hosted AI coding assistant powered by DeepSeek: it screenshots and reviews its own output, and Auto routing balances quality and cost.</p>
 
 <p>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.6"><img src="https://img.shields.io/badge/Release-v0.4.6-0F766E" alt="Release v0.4.6"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
-  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12.x-3776AB?logo=python&logoColor=white" alt="Python 3.12.x"></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-22.x_LTS-339933?logo=node.js&logoColor=white" alt="Node.js 22.x LTS"></a>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
   <a href="https://gitee.com/zhihengdeng/kungfu-whale"><img src="https://img.shields.io/badge/Gitee-kungfu--whale-C71D23?logo=gitee&logoColor=white" alt="Gitee"></a>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.6"><img src="https://img.shields.io/badge/Release-v0.4.6-0F766E" alt="Release v0.4.6"></a>
 </p>
 
 <p>
   <a href="#-demo">Demo</a>&nbsp;·&nbsp;
+  <a href="#-quick-start">Quick start</a>&nbsp;·&nbsp;
   <a href="#-capabilities">Capabilities</a>&nbsp;·&nbsp;
   <a href="#-screens">Screens</a>&nbsp;·&nbsp;
-  <a href="#-quick-start">Quick start</a>&nbsp;·&nbsp;
   <a href="#-models--permissions">Models &amp; permissions</a>&nbsp;·&nbsp;
   <a href="#-architecture">Architecture</a>&nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a>&nbsp;·&nbsp;
   <a href="README.md">中文</a>
 </p>
 
-<sub>🆕 <b>v0.4.6</b>: inline follow-up suggestions · full context kept for history chats · one-click in-app updates — <a href="CHANGELOG.md">see the changelog</a></sub>
+<sub>🆕 <b>v0.4.6</b>: follow-up suggestions after each answer · full context kept for history chats · Windows installer with in-app updates — <a href="CHANGELOG.md">changelog</a></sub>
 
 </div>
 
@@ -35,14 +34,14 @@ A local, DeepSeek-powered AI coding assistant with Auto routing, real visual ver
 
 ## ✨ Why Kung Fu Whale
 
-> Most AI coding tools stop at “the code is generated.” Kung Fu Whale **launches the app, takes a screenshot and looks at it** before calling the task done — then fixes what it sees and verifies again.
+> Most AI coding tools stop at “the code is generated.” Kung Fu Whale **launches the app, takes a screenshot and looks at it**, then fixes what it sees and verifies again.
 
-- **Visual verification, not “should work”**: UI tasks end with `visual_test` — a real browser screenshot reviewed by a vision model and kept in the conversation.
-- **Auto: the right model for each job**: Pro explores read-only and plans phases; each phase runs on Pro or Flash, with images and documents going to Flash's native vision.
-- **Voice and media are first-class**: dictation, ASR transcription, TTS read-aloud, and narration + storyboard → MP4, all inside the conversation and your local workspace.
-- **Your folder is the boundary**: file access stays inside the working folder you choose; Plan / Ask / Agent modes keep important steps under your control.
-- **Transparent books**: time and cost under every answer; balance, speed and tokens update live, then settle to exact values when each call completes.
-- **Local, lightweight, yours**: one API key, `python app.py`. The backend needs only the standard library, `openai` and bundled FFmpeg; the frontend is a single HTML file with no build step.
+- 👀 **Visual verification**: UI tasks end with `visual_test` — a real browser screenshot reviewed by a vision model and kept in the chat.
+- 🧭 **Auto routing**: Pro explores read-only and plans phases; each phase runs on Pro or Flash, with images and documents going to Flash's native vision.
+- 🎙️ **Voice and media**: dictation, transcription, read-aloud, and narration + storyboard → MP4, all inside the conversation.
+- 🛡️ **You stay in control**: file access stays inside the folder you choose; Plan / Ask / Agent modes, with a checkpoint before every edit.
+- 📊 **Transparent costs**: time and cost under every answer; balance, speed and token usage update live.
+- 🪶 **Small enough to hack on**: the backend needs only the standard library, `openai` and bundled FFmpeg; the frontend is one HTML file with no build step; Windows gets a one-click installer.
 
 ---
 
@@ -51,8 +50,66 @@ A local, DeepSeek-powered AI coding assistant with Auto routing, real visual ver
 <div align="center">
   <img src="docs/assets/hero-en.gif" alt="Kung Fu Whale screen recording: build a web game from one prompt, verify it visually, then get follow-up suggestions" width="900" />
   <br/>
-  <sub>Real screen recording (waits sped up): one prompt → Auto plan → a small web game → <code>visual_test</code> screenshot check → follow-up suggestions.</sub>
+  <sub>Real screen recording (waits sped up): one prompt → Auto plan → a small web game → <code>visual_test</code> screenshot check → follow-up suggestions. About 4 minutes and ¥0.2 end to end.</sub>
 </div>
+
+---
+
+## 🚀 Quick start
+
+First, create a DeepSeek API key at <https://platform.deepseek.com/api_keys>.
+
+### Option 1: Windows installer (recommended)
+
+Download `KungFuWhale-Setup-x.y.z.exe` from [Releases](https://gitee.com/zhihengdeng/kungfu-whale/releases) and run it (approve the UAC prompt):
+
+- detects **Python 3.12+** and creates an isolated environment in the install folder — system Python is untouched;
+- installs to `C:\Program Files\KungFuWhale` by default, or any drive you choose (`D:\` → `D:\KungFuWhale`);
+- adds desktop/Start Menu shortcuts, a tray launcher and an Apps &amp; features entry;
+- optionally saves your API key to the local `.env`, or you can enter it in the app later;
+- running the same setup again offers **Upgrade / repair** or **Uninstall** (your API key and sessions are kept by default).
+
+The app runs in the notification area; right-click the whale to open, restart or quit. When a new version ships, a status-bar badge downloads, verifies and installs it in one click:
+
+<p align="center"><img src="docs/assets/update-dialog-en.png" width="480" alt="In-app update dialog example"><br/><sub>Example update state (v0.4.5 → v0.4.6); no update was installed for this capture.</sub></p>
+
+> Current release builds are **unsigned**, so Windows 11 **Smart App Control** blocks them — use Option 2 instead. See [installer/README.md](installer/README.md) for building, signing and silent deployment.
+
+### Option 2: Run from source (Windows / macOS / Linux)
+
+You need **Python 3.12** and a current **Chrome / Edge**.
+
+**Windows (PowerShell)**
+
+```powershell
+git clone https://gitee.com/zhihengdeng/kungfu-whale.git
+cd kungfu-whale
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python app.py
+```
+
+**macOS / Linux**
+
+```bash
+git clone https://gitee.com/zhihengdeng/kungfu-whale.git
+cd kungfu-whale
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
+
+Your browser opens **http://127.0.0.1:8888**:
+
+1. **Connect DeepSeek** — paste your API key and test the connection (keys entered in the app stay in memory only).
+2. **Pick a working folder** — the agent reads and writes only inside it.
+3. **Start chatting** — choose a model and permission mode, then type or speak your request; a five-step tour guides your first run.
+
+> 💡 Copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` to load it at startup. If the port is busy, run `python app.py --port 8080`.
+>
+> FFmpeg ships with `imageio-ffmpeg`, so there is nothing extra to install. **Node.js 22.x LTS** is only needed for JavaScript / TypeScript notebook cells.
 
 ---
 
@@ -60,15 +117,15 @@ A local, DeepSeek-powered AI coding assistant with Auto routing, real visual ver
 
 | Area | What you get |
 | --- | --- |
-| **Chat &amp; agent** | Streaming answers with reasoning, multi-session history, edit a question and regenerate. History chats keep a full context digest, so follow-ups work after changing folder or mode; up to four follow-up suggestions appear inline after each answer — click to send. |
+| **Chat &amp; agent** | Streaming answers with reasoning, multi-session history, edit a question and regenerate. History chats keep their full context, so follow-ups work after changing folder or mode; up to four follow-up suggestions appear after each answer — click to send. |
 | **Engineering loop** | Read/write/edit/delete files, grep, glob, lint, pytest, smoke tests, background commands and a terminal; automatic checkpoints before edits with one-click restore. |
 | **Visual verification** | `visual_test` launches the app, captures screenshots and has a vision model review them; the test window is shown live, closes automatically, and screenshots stay in the chat. |
-| **Voice input &amp; ASR** | Record from the composer (~2 min per take); language detection, correction and polishing into a prompt, with one-click restore of the raw transcript; audio attachments are transcribed automatically. |
-| **TTS &amp; media** | Read any answer aloud (Stella / Tide) with cost confirmation for long text and per-answer caching. Agents use `speech_to_text` for workspace audio/video (auto-split, up to 30 min, timestamped), `text_to_speech` for narration and `compose_media` for MP4s previewed in chat. |
+| **Voice input &amp; ASR** | Record from the composer (~2 min per take); language detection, correction and polishing into a prompt that is **never sent automatically**, with one-click restore of the raw transcript; audio attachments are transcribed automatically. |
+| **TTS &amp; media** | Read any answer aloud (Stella / Tide) with cost confirmation for long text and per-answer caching. Agents use `speech_to_text` for audio/video (auto-split, up to 30 min, timestamped), `text_to_speech` for narration and `compose_media` for MP4s. |
 | **Files &amp; context** | Files API manager (upload, retrieve, delete, dedupe, expiry); drag-and-drop attachments and `#` workspace references; file paths in answers open code, Office, PDF, image and media viewers. |
-| **Notebooks** | VS Code-style `.ipynb`: persistent kernel, streaming output, interrupt/restart, outline and one-click AI fix for failed cells; Python, HTML, Markdown, SQL, Node.js, Bash, PowerShell, Bun/Deno TypeScript, R, Julia, C/C++, Go, Rust, Java and more. |
+| **Notebooks** | VS Code-style `.ipynb`: persistent kernel, streaming output, interrupt/restart and one-click AI fix for failed cells; Python, HTML, Markdown, SQL, Node.js, Bash, PowerShell, TypeScript, R, Julia, C/C++, Go, Rust, Java and more. |
 | **Data &amp; preview** | Highlighting for 60+ languages; CSV/TSV grids; SVG, PDF, Excel and Word preview; SQLite schema, data and relationship diagrams; file diffs. |
-| **Install &amp; update** | Windows installer + tray launcher; the same setup upgrades, repairs or uninstalls; checks Gitee Releases at startup and every 6 hours, then downloads, verifies SHA-256 and signature, installs and reconnects in one click. |
+| **Install &amp; update** | Windows installer + tray launcher; checks Gitee Releases at startup and every 6 hours, then downloads, verifies SHA-256 and signature, installs and reconnects in one click. |
 | **Interface** | Chinese/English UI, light/dark themes, a five-step guided tour, quick model switching, and a status bar with live API state, balance and cost. |
 
 ---
@@ -78,7 +135,7 @@ A local, DeepSeek-powered AI coding assistant with Auto routing, real visual ver
 <table>
   <tr>
     <td width="50%" align="center"><img src="docs/assets/feature-auto-en.jpg" alt="Auto planning and phase execution"><br/><sub><b>Auto routing</b> — Pro plans phases; Flash / Pro execute them</sub></td>
-    <td width="50%" align="center"><img src="docs/assets/feature-pdf.jpg" alt="PDF and Office preview"><br/><sub><b>Deliverable preview</b> — PDF, Office, images and media open in the editor</sub></td>
+    <td width="50%" align="center"><img src="docs/assets/feature-followup-en.jpg" alt="Follow-up suggestions after an answer"><br/><sub><b>Follow-up suggestions</b> — next questions based on the latest result; click to send</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/assets/feature-voice-en.jpg" alt="Voice input and prompt polishing"><br/><sub><b>Voice input</b> — record, transcribe and polish a prompt; review before sending</sub></td>
@@ -89,68 +146,12 @@ A local, DeepSeek-powered AI coding assistant with Auto routing, real visual ver
     <td align="center"><img src="docs/assets/feature-asr-en.jpg" alt="Agent transcribing an audio file"><br/><sub><b>Agent transcription</b> — <code>speech_to_text</code> extracts audio content with timestamps</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/assets/feature-followup-en.jpg" alt="Follow-up suggestions after an answer"><br/><sub><b>Follow-up suggestions</b> — next questions based on the latest result; click to send</sub></td>
+    <td align="center"><img src="docs/assets/feature-pdf.jpg" alt="PDF and Office preview"><br/><sub><b>Deliverable preview</b> — PDF, Office, images and media open in the editor</sub></td>
     <td align="center"><img src="docs/assets/tour-en.png" alt="Guided tour with spotlight and progress"><br/><sub><b>Guided tour</b> — five spotlight steps; opt out or replay from Help</sub></td>
   </tr>
 </table>
 
-Voice input shows an illustrative polished-prompt state; the other new captures come from real runs or local artifact previews. The language-neutral PDF image is shared between both READMEs.
-
----
-
-## 🚀 Quick start
-
-### Requirements
-
-| Component | Requirement | Notes |
-| --- | --- | --- |
-| **Python** | **3.12.x** (recommended) | Main runtime; the installer requires 3.12+. |
-| **DeepSeek** | API key | Create one at <https://platform.deepseek.com/api_keys>. |
-| **Browser** | Latest Chrome / Edge | Needed for folder access, the editor and `visual_test`. |
-| **Node.js** | 22.x LTS (optional) | Only for JavaScript / TypeScript notebook cells. |
-| **FFmpeg** | Nothing to install | Provided by `imageio-ffmpeg` with the dependencies. |
-| **OS** | Windows 10/11 (primary); macOS / Linux | The core app runs on other systems too. |
-
-### Option 1: Windows installer (recommended)
-
-Download `KungFuWhale-Setup-x.y.z.exe` from [Releases](https://gitee.com/zhihengdeng/kungfu-whale/releases) and run it (approve the UAC prompt):
-
-- detects **Python 3.12+** and creates an isolated environment in the install folder — system Python is untouched;
-- installs to `C:\Program Files\KungFuWhale` by default, or any drive you choose (`D:\` → `D:\KungFuWhale`);
-- adds desktop/Start Menu shortcuts, a tray launcher and an Apps &amp; features entry;
-- running the same setup again offers **Upgrade / repair** or **Uninstall** (your API key and sessions are kept by default);
-- optionally saves your DeepSeek API key to the local `.env`, or you can enter it in the app later.
-
-The app runs in the notification area; right-click the whale to open, restart or quit. When a new version ships, a status-bar badge downloads, verifies and installs it in one click:
-
-<p align="center"><img src="docs/assets/update-dialog-en.png" width="480" alt="In-app update dialog example"><br/><sub>Example update state (v0.4.5 → v0.4.6); no update was installed for this capture.</sub></p>
-
-> Current release builds are **unsigned**, so Windows 11 **Smart App Control** blocks them. See [installer/README.md](installer/README.md) for building, signing and silent deployment.
-
-### Option 2: Run from source
-
-```bash
-git clone https://gitee.com/zhihengdeng/kungfu-whale.git
-cd kungfu-whale
-
-# Windows PowerShell
-py -3.12 -m venv .venv
-.venv\Scripts\Activate.ps1
-# macOS / Linux
-# python3.12 -m venv .venv && source .venv/bin/activate
-
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-python app.py
-```
-
-Your browser opens **http://127.0.0.1:8888**:
-
-1. **Connect DeepSeek** — paste your API key and test the connection (keys entered in the app stay in memory only).
-2. **Pick a working folder** — the agent reads and writes only inside it.
-3. **Start chatting** — choose a model and permission mode, then type or speak your request.
-
-> Optional: copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` to load it at startup. If the port is busy, run `python app.py --port 8080`.
+<sub>The voice input capture shows an illustrative state; the others come from real runs or local artifact previews.</sub>
 
 ---
 
@@ -249,12 +250,12 @@ No telemetry, no analytics. Full details in [PRIVACY.md](PRIVACY.md).
 | Problem | Fix |
 | --- | --- |
 | Wrong Python version | `py -3.12 -m venv .venv` (Windows) or `python3.12 -m venv .venv`, activate it, then install dependencies. |
-| JS / TS notebook cells unavailable | Install **Node.js 22.x LTS** and make sure `node --version` works. |
-| Microphone won't record | Allow microphone access and open the app via `http://127.0.0.1` or HTTPS. |
+| Windows blocks the installer | Smart App Control blocks unsigned builds — run from source instead; see [installer/README.md](installer/README.md#troubleshooting). |
 | Port conflict | `python app.py --port 8080`, or set `LLM_CHAT_PORT` in `.env`. |
+| Microphone won't record | Allow microphone access and open the app via `http://127.0.0.1` or HTTPS. |
 | Visual test fails | Make sure Chrome or Edge is installed. |
 | Media composition fails | Re-run `pip install -r requirements.txt` (`imageio-ffmpeg` provides FFmpeg). |
-| Windows blocks the installer | Smart App Control blocks unsigned builds — see [installer/README.md](installer/README.md#troubleshooting). |
+| JS / TS notebook cells unavailable | Install **Node.js 22.x LTS** and make sure `node --version` works. |
 
 ---
 

@@ -12,6 +12,8 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 - Replace the slideshow GIFs with real, captioned game-building recordings in both languages.
 - Refresh the hero banners and screenshot gallery, including dark-theme voice input,
   follow-up suggestions and illustrative update dialogs.
+- Move Quick start right after the demo, split source setup into Windows and macOS/Linux
+  commands, and add a Chinese/English cover image (`docs/assets/cover-zh.jpg`).
 
 ## [0.4.6] - 2026-11-29
 
