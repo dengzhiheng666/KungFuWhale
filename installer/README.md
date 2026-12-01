@@ -75,6 +75,9 @@ No network access is needed for an unsigned build.
 
 ### Code signing (required for Smart App Control)
 
+Release roles, provenance and the SignPath approval flow are described in
+[CODE_SIGNING.md](../CODE_SIGNING.md); this section covers local signing with `build.ps1`.
+
 **Windows Smart App Control blocks unsigned installers and launchers.** Smart App Control is enabled
 by default on many new Windows 11 installations and cannot be bypassed with "Run anyway"; Microsoft
 SmartScreen also warns on unsigned downloads. A release build must be signed:
@@ -163,9 +166,11 @@ instead of reinstalling:
 The same commands work from a terminal:
 
 ```powershell
-KungFuWhale-Setup-0.4.6.exe /uninstall            # interactive uninstall
-KungFuWhale-Setup-0.4.6.exe /uninstall /silent    # silent, removes user data
-KungFuWhale-Setup-0.4.6.exe /uninstall /silent /keepdata
+KungFuWhale-Setup-0.4.6.exe /uninstall                     # interactive
+KungFuWhale-Setup-0.4.6.exe /uninstall /silent             # silent, removes user data
+KungFuWhale-Setup-0.4.6.exe /uninstall /silent /keepdata   # keeps .env, sessions, checkpoints
+
+uninstall.exe /uninstall                                   # equivalent, from <install>
 ```
 
 The Add/Remove Programs entry runs `<install>\uninstall.exe` (the same binary, copied during
@@ -198,17 +203,6 @@ KungFuWhale-Setup-0.4.6.exe /silent /dir="D:\KungFuWhale" `
 | `/log=<file>` | Setup log path (default `%TEMP%\KungFuWhale-Setup-<timestamp>.log`). |
 | `/lang=zh\|en` | Override UI language. |
 | `/help` | Show the option summary. |
-
-Uninstall with either the downloaded setup or the installed uninstaller:
-
-```powershell
-KungFuWhale-Setup-0.4.6.exe /uninstall            # interactive
-KungFuWhale-Setup-0.4.6.exe /uninstall /silent    # silent, removes user data
-KungFuWhale-Setup-0.4.6.exe /uninstall /silent /keepdata  # keeps .env, sessions, checkpoints
-
-uninstall.exe /uninstall            # equivalent, from <install>
-uninstall.exe /uninstall /silent
-```
 
 The interactive uninstaller defaults to **keeping** the API key, sessions and checkpoints and shows
 the folder where they remain. `/silent` without `/keepdata` removes everything.
@@ -279,22 +273,27 @@ If it is absent, the UI marks the build as unsigned and warns that Smart App Con
 
 ## Publishing a release
 
-1. Bump `version` in `pyproject.toml`, update `CHANGELOG.md` and `docs/releases/v<version>.md`.
-2. Build a signed installer (production requires a trusted CA-issued certificate):
+1. Bump `version` in `pyproject.toml`; update `CHANGELOG.md`, `docs/releases/v<version>.md` and the
+   README release badges.
+2. Run the Python test suite: `python -m pytest`.
+3. Build a signed installer (production requires a trusted CA-issued certificate):
    ```powershell
    .\installer\build.ps1 -PfxPath .\kungfu-whale.pfx -PfxPassword '<password>'
    ```
-   This writes the installer, `.sha256` and `.build.json` (SHA-256, size, signer thumbprint).
-3. Commit the release changes, create the annotated tag, and push `master` + `develop` + the tag.
-4. Set `GITEE_TOKEN` (a Gitee token with repo/release permissions) and publish:
+   This writes the installer, `.sha256` and `.build.json` (SHA-256, size, signer thumbprint), and
+   verifies the signature with `Get-AuthenticodeSignature`.
+4. Run `installer\test_install.ps1` (see [Validation](#validation)); run the setup a second time and
+   confirm the maintenance screen offers **Upgrade / repair** and **Uninstall**.
+5. Commit the release changes, create the annotated tag, and push `master` + `develop` + the tag.
+6. Set `GITEE_TOKEN` (a Gitee token with repo/release permissions) and publish:
    ```powershell
    python tools/publish_release.py --version 0.4.6
    ```
    The script creates/updates the Gitee release, uploads the installer and checksum, builds
    `latest.json` with the returned attachment URL, and uploads it. Use `--dry-run` to validate paths
    without calling Gitee. `--allow-unsigned` is only for local testing.
-5. Verify `GET /api/update/check?force=1` on an installed build, then test the full in-app update on
-   a signed release before announcing it.
+7. Verify `GET /api/update/check?force=1` on an installed build, test the full in-app update, and
+   install once on a clean Windows 11 machine with Smart App Control enabled before announcing.
 
 ## Security model
 
@@ -357,9 +356,11 @@ desktop/Start Menu shortcuts, prepares a temporary venv, starts the tray app, ch
 token-protected shutdown, quits the tray, uninstalls silently, and verifies that the folder,
 registry entry and shortcuts are gone. Use `-KeepInstall` to inspect the result.
 
-The DSH/agent workspace sandbox runs commands at low integrity and denies HKCU and desktop writes
-for executables inside the workspace. The test script therefore stages the setup executable in
-`%TEMP%` and must be run with normal user access for these checks.
+The script stages the setup executable in `%TEMP%`, because sandboxed agent workspaces run commands
+at low integrity and deny HKCU/desktop writes for executables inside the workspace.
+
+<details>
+<summary><b>Validation history and known limits (2026-11-29)</b></summary>
 
 Engine-level checks against the compiled assembly additionally verified isolated venv creation with
 Python 3.12.10, the keep-data uninstall path, and both deferred cleanup paths (full removal and
@@ -384,6 +385,8 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
   exercised against a running server, and the status badge, Settings → About and update dialog were
   rendered in headless Edge with no console errors.
 
+</details>
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -393,20 +396,8 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 | “Application Control policy blocked this file” | Smart App Control blocked an unsigned build. Sign the setup and launcher (see **Code signing**), or disable Smart App Control (not recommended, and one-way). |
 | SmartScreen warning | Expected for unsigned/low-reputation publishers; signing with an EV certificate removes it. |
 | Port 8888 already in use | The app reuses 8888 by design and closes a stale instance. Set `LLM_CHAT_PORT` in `.env` before launching if another service needs that port. |
-| Uninstall left a folder | The interactive uninstaller keeps `.env`, `.sessions`, `.checkpoints` and `.memory.json` by default; rerun with `/keepdata` cleared or delete the folder manually. |
+| Uninstall left a folder | The interactive uninstaller keeps `.env`, `.sessions`, `.checkpoints` and `.memory.json` by default. Uncheck “Keep my API key, sessions and checkpoints” in the confirmation, run `/uninstall /silent` (without `/keepdata`), or delete the folder manually. |
 | Shortcut missing on a redirected desktop | Setup uses the Unicode `IShellLinkW` API; if a policy still blocks it, the Start Menu shortcut is created independently. |
-
-## Release checklist
-
-1. Bump `version` in `pyproject.toml`.
-2. Update `CHANGELOG.md` and the README release badge.
-3. Run the Python test suite (`python -m pytest`).
-4. Build with a code-signing certificate: `.\installer\build.ps1 -PfxPath ... -PfxPassword ...`.
-5. Run `installer\test_install.ps1` (with `/skipdeps` for offline, plus a full online test if possible).
-6. Run the setup again on the test machine and verify the maintenance screen offers **Upgrade / repair**
-   and **Uninstall**.
-7. Verify the signature (`Get-AuthenticodeSignature`) and publish the `.exe` + `.sha256`.
-8. Test on a clean Windows 11 machine with Smart App Control enabled.
 
 ---
 
@@ -421,4 +412,5 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 - 静默卸载：`KungFuWhale-Setup-0.4.6.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
 - **正式发布必须签名**：未签名的安装包会被 Windows 11 Smart App Control 拦截。使用
   `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。
-- 自检：`installer\test_install.ps1 -SkipDeps -PrepareVenv`（需要在普通用户权限下运行）。
+- 自检：在**管理员 PowerShell** 中运行 `installer\test_install.ps1 -SkipDeps -PrepareVenv`。
+- 发布流程见上文 [Publishing a release](#publishing-a-release)；签名政策见 [CODE_SIGNING.md](../CODE_SIGNING.md)。

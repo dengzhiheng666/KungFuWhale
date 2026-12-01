@@ -19,6 +19,8 @@ signed separately.
 - Public build mirror: <https://github.com/dengzhiheng666/KungFuWhale>
 - Builds are produced from tagged source by the GitHub Actions workflow in
   `.github/workflows/build-installer.yml`; signing requests are submitted from that workflow.
+- Local build and signing options are documented in
+  [installer/README.md](installer/README.md#code-signing-required-for-smart-app-control).
 - The project is licensed under Apache-2.0. It does not contain proprietary components or malware.
 
 ## Team roles

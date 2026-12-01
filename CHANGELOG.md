@@ -4,6 +4,15 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Documentation
+
+- Tighten the Chinese and English READMEs, installer guide, policies and release notes.
+- Replace the slideshow GIFs with real, captioned game-building recordings in both languages.
+- Refresh the hero banners and screenshot gallery, including dark-theme voice input,
+  follow-up suggestions and illustrative update dialogs.
+
 ## [0.4.6] - 2026-11-29
 
 ### Added
@@ -175,5 +184,13 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 - Notebook run/fix flow, image viewer, `#` workspace references and HTML code-block preview.
 - Live per-second time, cost, token and balance tracking with per-answer accounting.
 
+[Unreleased]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.6...HEAD
+[0.4.6]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.5...v0.4.6
+[0.4.5]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.4...v0.4.5
+[0.4.4]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.3...v0.4.4
+[0.4.3]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.2...v0.4.3
+[0.4.2]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.1...v0.4.2
+[0.4.1]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.0...v0.4.1
+[0.4.0]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.3.0...v0.4.0
 [0.3.0]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.2.0...v0.3.0
 [0.2.0]: https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.2.0
