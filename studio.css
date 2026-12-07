@@ -117,15 +117,24 @@
 .rail-brand {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
   margin-bottom: 8px;
+  padding: 0; border: 0; background: transparent; color: inherit; font: inherit;
+  border-radius: 12px; cursor: pointer;
+  transition: transform .14s ease;
 }
+.rail-brand:hover .rail-brand-tile { border-color: var(--border-strong); background: var(--bg-3); }
+.rail-brand:hover .rail-wordmark { color: var(--text-0); }
+.rail-brand:active { transform: scale(.96); }
+.rail-brand:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 3px; }
 .rail-brand-tile {
   width: 38px; height: 38px; display: grid; place-items: center;
   border-radius: 11px; background: var(--bg-2); border: 1px solid var(--border);
+  transition: background .14s ease, border-color .14s ease;
 }
 .rail-logo { width: 27px; height: 27px; object-fit: contain; filter: grayscale(1) contrast(1.2); }
 .rail-wordmark {
   font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .4px;
   color: var(--text-2); text-transform: uppercase; user-select: none;
+  transition: color .14s ease;
 }
 .rail-group { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; }
 .rail-spacer { flex: 1; }

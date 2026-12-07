@@ -37,7 +37,7 @@ import studio_demo
 import tts_api
 import updates
 from agent import _cancel_run
-from checkpoints import _create_checkpoint, _delete_checkpoint, _list_checkpoints, _restore_checkpoint
+from checkpoints import _create_checkpoint, _delete_checkpoints, _list_checkpoints, _restore_checkpoint
 from session import load_session as _load_session
 from tools import asr_tools
 from tools.db_tools import _db_query, _db_schema_tables
@@ -2424,22 +2424,32 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True})
 
     def handle_checkpoint_delete(self):
-        """POST /api/checkpoint/delete — delete a checkpoint snapshot."""
+        """POST /api/checkpoint/delete — delete one checkpoint (`id`) or a selection (`ids`)."""
         payload, err = self._read_json_body()
         if err:
             self.send_error(400, err)
             return
         folder = (payload.get("path") or "").strip()
-        cid = (payload.get("id") or "").strip()
-        if not folder or not cid:
+        raw_ids = payload.get("ids")
+        if raw_ids is None:
+            raw_ids = [payload.get("id")]
+        if not isinstance(raw_ids, list):
+            self._send_json(400, {"ok": False, "error": "ids must be a list"})
+            return
+        if len(raw_ids) > 500:
+            self._send_json(400, {"ok": False, "error": "Too many checkpoints selected (max 500)"})
+            return
+        ids = [str(cid or "").strip() for cid in raw_ids]
+        ids = [cid for cid in ids if cid]
+        if not folder or not ids:
             self._send_json(400, {"ok": False, "error": "Missing path or id"})
             return
         try:
-            _delete_checkpoint(folder, cid)
+            result = _delete_checkpoints(folder, ids)
         except Exception as e:
             self._send_json(500, {"ok": False, "error": str(e)})
             return
-        self._send_json(200, {"ok": True})
+        self._send_json(200, {"ok": True, "deleted": result["deleted"], "missing": result["missing"]})
 
     # --- Python interpreter discovery ---
     def handle_python_envs(self):

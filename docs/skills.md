@@ -20,18 +20,24 @@ precedence over global skills with the same name, and any of your skills shadows
 skill with the same name. Claude-compatible folders are read as
 well, so existing `.claude/skills` packs work without moving them.
 
-Seven built-in skills are enabled by default, in this order. They are written generically, so
+Eleven built-in skills are enabled by default, in this order. They are written generically, so
 they help in any web or app project:
 
 | Skill | Use it for |
 | --- | --- |
 | `skill-creator` | Creating or improving a skill: requirements, triggers, name/description, folder layout, template, saving and validation. Example request: "create a skill for our release notes". |
 | `web-feature-delivery` | Shipping a full-stack feature end to end: explore → clarify → plan → backend API → frontend → i18n → tests → docs → verify → report. |
-| `ui-ux-polish` | A UI quality checklist: design-system reuse, empty/loading/error states, safe destructive actions, keyboard/a11y, complete i18n, search/filters/bulk actions. |
-| `web-ui-testing` | Verifying UI without touching user data: an isolated sandbox inside the working folder (`.kungfu/sandbox`, redirected home folder, other port, demo data), the required `visual_test` screenshot review, optional Playwright flows through `run_command`, console/a11y checks and cleanup. |
+| `ui-ux-polish` | A UI quality checklist: design-system reuse, empty/loading/error states, safe destructive actions, keyboard/a11y, complete i18n, search/filters/bulk actions, plus consistent cards, tables and tokens for analytics and dashboard screens. |
+| `web-ui-testing` | Verifying UI without touching user data: an isolated sandbox inside the working folder (`.kungfu/sandbox`, redirected home folder, other port, demo data), the required `visual_test` screenshot review, optional Playwright flows through `run_command`, matrix verification of visual components (jsdom smoke test, system-browser screenshots, contact sheets), console/a11y checks and cleanup. |
 | `code-review` | Reviewing a diff, branch, commit or files for correctness, security, compatibility and tests. Findings are grouped as **Must fix / Should fix / Suggestions** with `file:line`. |
 | `safe-file-operations` | Writing file, folder and zip features that can't lose data: containment, atomic/staged writes, recoverable deletes, mtime conflicts, keeping line endings, size limits, zip-slip protection. |
 | `app-troubleshooting` | Diagnosing "I don't see it / it doesn't work" layer by layer: running process vs code, API, browser cache, state files, name vs folder, environment. |
+| `data-visualization-design` | Choosing and designing charts: chart type by question, honest axes, accessible colours, labels and number formats, tooltips, legends, zoom, themes and consistent empty/loading/error states. |
+| `svg-chart-engine` | Building a dependency-free SVG chart renderer: one draw entry point, concrete colours for exports, crosshair/zoom/legend overlays, SVG/PNG export and a Node + browser test plan. |
+| `frontend-module-extraction` | Splitting or replacing code in a very large frontend file and wiring a new static asset end to end (load order, server allowlist, installer, tests, i18n, docs). |
+| `llm-structured-output` | Reliable AI JSON features: one source of truth for allowed values, prompt/validator parity, normalisation, fail-closed guards, fallbacks and tests. |
+
+The four newest skills include a short Chinese summary in their description.
 
 Disable any of them in Settings → Skills, or copy one to the project or global scope (⋯ →
 **Copy to…**, or **Make editable copy** in the viewer) to customize it. Your copy then overrides

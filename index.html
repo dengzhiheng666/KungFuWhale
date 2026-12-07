@@ -2449,38 +2449,104 @@
     flex: none; min-height: 0; display: flex; flex-direction: column; gap: 6px;
     border-top: 1px solid var(--border); padding-top: 10px;
   }
-  .checkpoint-head { display: flex; align-items: center; justify-content: space-between; }
+  .checkpoint-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .checkpoint-title {
     font-size: 9.5px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase;
-    color: var(--text-2); display: flex; align-items: center; gap: 6px;
+    color: var(--text-2); display: flex; align-items: center; gap: 6px; min-width: 0;
   }
-  .checkpoint-head .icon-btn { width: 24px; height: 24px; font-size: 14px; border-radius: 7px; }
+  .checkpoint-count {
+    flex: none; min-width: 16px; height: 15px; padding: 0 5px;
+    display: inline-grid; place-items: center; border-radius: 999px;
+    background: var(--bg-3); color: var(--text-2);
+    font-size: 9px; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums;
+  }
+  .checkpoint-count[hidden] { display: none; }
+  .checkpoint-tools { display: flex; align-items: center; gap: 2px; flex: none; }
+  .checkpoint-tools .icon-btn { width: 24px; height: 24px; font-size: 14px; border-radius: 7px; }
+  .checkpoint-tools .icon-btn .ico { width: 14px; height: 14px; }
+  .checkpoint-tools .icon-btn[aria-pressed="true"] {
+    color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 40%, transparent);
+    background: color-mix(in srgb, var(--emerald) 10%, transparent);
+  }
+  .checkpoint-bulk {
+    display: flex; align-items: center; gap: 5px;
+    padding: 4px 6px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--bg-2);
+  }
+  .checkpoint-bulk[hidden] { display: none; }
+  .checkpoint-all {
+    display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    font-size: 10.5px; font-weight: 600; color: var(--text-2); cursor: pointer;
+  }
+  .checkpoint-all input, .checkpoint-pick input {
+    width: 13px; height: 13px; margin: 0; accent-color: var(--emerald); cursor: pointer;
+  }
+  .checkpoint-bulk-count {
+    margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 10px; color: var(--text-2);
+  }
+  .checkpoint-bulk-delete {
+    flex: none; border: 1px solid color-mix(in srgb, var(--red) 40%, transparent);
+    background: color-mix(in srgb, var(--red) 8%, transparent); color: var(--red);
+    border-radius: 6px; font-size: 10.5px; font-weight: 600; padding: 3px 7px; min-height: 22px;
+    cursor: pointer; transition: background .15s, border-color .15s;
+  }
+  .checkpoint-bulk-delete:not(:disabled):hover {
+    background: color-mix(in srgb, var(--red) 16%, transparent); border-color: var(--red);
+  }
+  .checkpoint-bulk-delete:disabled { opacity: .45; cursor: default; }
+  .checkpoint-bulk-cancel {
+    flex: none; width: 22px; height: 22px; display: grid; place-items: center;
+    border: none; border-radius: 6px; background: transparent; color: var(--text-2); cursor: pointer;
+  }
+  .checkpoint-bulk-cancel:hover { background: var(--bg-3); color: var(--text-0); }
+  .checkpoint-bulk-cancel .ico { width: 12px; height: 12px; }
   .checkpoint-list {
-    max-height: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
+    max-height: 200px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
     padding-right: 2px;
   }
   .checkpoint-list::-webkit-scrollbar { width: 6px; }
   .checkpoint-list::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 6px; }
   .checkpoint-empty { font-size: 11px; color: var(--text-2); text-align: center; padding: 10px 4px; line-height: 1.6; }
   .checkpoint-item {
-    border: 1px solid var(--border); border-radius: 9px; padding: 7px 9px;
-    background: var(--bg-2); display: flex; align-items: center; gap: 8px;
+    border: 1px solid var(--border); border-radius: 9px; padding: 6px 8px;
+    background: var(--bg-2); display: flex; align-items: center; gap: 7px;
+    transition: border-color .12s ease, background .12s ease;
   }
+  .checkpoint-item:hover { border-color: var(--border-strong); }
+  .checkpoint-pick { display: none; flex: none; align-items: center; justify-content: center; cursor: pointer; }
+  .checkpoint-panel.selecting .checkpoint-pick { display: inline-flex; }
+  .checkpoint-panel.selecting .checkpoint-item { cursor: pointer; }
+  .checkpoint-panel.selecting .checkpoint-actions { display: none; }
+  .checkpoint-item.selected {
+    border-color: color-mix(in srgb, var(--emerald) 50%, var(--border));
+    background: color-mix(in srgb, var(--emerald) 7%, var(--bg-2));
+  }
+  .checkpoint-item.selected .checkpoint-label { color: var(--text-0); }
   .checkpoint-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .checkpoint-label {
+    display: flex; align-items: center; gap: 5px; min-width: 0;
     font-size: 12px; color: var(--text-1);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .checkpoint-label-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .checkpoint-badge {
+    flex: none; height: 14px; padding: 0 5px; display: inline-flex; align-items: center;
+    border-radius: 999px; border: 1px solid color-mix(in srgb, var(--sky) 32%, transparent);
+    background: color-mix(in srgb, var(--sky) 12%, transparent); color: var(--sky);
+    font-size: 8.5px; font-weight: 700; letter-spacing: .3px; text-transform: uppercase;
   }
   .checkpoint-meta { font-size: 10px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .checkpoint-actions { display: flex; gap: 4px; flex: none; }
+  .checkpoint-actions { display: flex; gap: 3px; flex: none; }
   .checkpoint-actions button {
+    width: 24px; height: 24px; display: grid; place-items: center; padding: 0;
     border: 1px solid var(--border-strong); background: var(--bg-3); color: var(--text-1);
-    border-radius: 6px; font-size: 11px; padding: 3px 7px; min-height: 24px; cursor: pointer; transition: all .15s;
-    white-space: nowrap;
+    border-radius: 6px; cursor: pointer; transition: color .15s, border-color .15s, background .15s;
   }
+  .checkpoint-actions button .ico { width: 13px; height: 13px; }
   .checkpoint-actions button.restore { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 35%, transparent); }
   .checkpoint-actions button.restore:hover { background: color-mix(in srgb, var(--emerald) 12%, transparent); }
   .checkpoint-actions button.del:hover { border-color: var(--red); color: var(--red); }
+  .checkpoint-actions button:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 1px; }
 
   /* ---------- Code editor / terminal (central main editor, persistent) ---------- */
   .editor-overlay {
@@ -3613,6 +3679,7 @@
     <symbol id="icon-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8 21h8"/></symbol>
     <symbol id="icon-pause" viewBox="0 0 24 24"><rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="icon-select" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 12.2l2.6 2.6L16 9.4"/></symbol>
     <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
     <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="icon-key" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></symbol>
@@ -4271,7 +4338,7 @@
             <li data-i18n="guide.s4b">Attachments and # references: images / PDF / Word / PowerPoint / text; type # to reference workspace files and / to call a skill.</li>
             <li data-i18n="guide.s4c">Notebooks: view, edit and run .ipynb; zoom images; one-click AI fixes.</li>
             <li data-i18n="guide.s4d">Visual testing: automatic screenshots and review for web/desktop apps; screenshots stay in the chat.</li>
-            <li data-i18n="guide.s4e">Checkpoints with one-click restore.</li>
+            <li data-i18n="guide.s4e">Checkpoints with one-click restore and multi-select delete.</li>
             <li data-i18n="guide.s4f">Built-in terminal, Python runner, database/image viewer and HTML preview.</li>
             <li data-i18n="guide.s4g">Multi-session history, question navigator, English/中文 UI and themes.</li>
           </ul>
@@ -4405,10 +4472,10 @@
   <div class="toast-host" id="toastHost" role="status" aria-live="polite"></div>
 
   <nav class="activity-rail" id="activityRail" aria-label="Kung Fu Whale workspaces">
-    <div class="rail-brand" title="Kung Fu Whale" data-i18n-title="app.name">
+    <button type="button" class="rail-brand" id="railBrand" title="Help" aria-label="Help" aria-haspopup="dialog" data-i18n-title="help.title" data-i18n-label="help.title">
       <span class="rail-brand-tile"><img src="/whale-logo.svg" alt="" class="rail-logo"></span>
       <span class="rail-wordmark" data-i18n="rail.brand">KFW</span>
-    </div>
+    </button>
     <div class="rail-group">
       <button type="button" class="rail-item" id="railExplorer" data-activity="explorer" data-tip="Workspace" title="Workspace" aria-label="Workspace" data-i18n-tip="rail.explorer" data-i18n-title="rail.explorer" data-i18n-label="rail.explorer">
         <svg class="ico" aria-hidden="true"><use href="#icon-folder"></use></svg>
@@ -4430,9 +4497,6 @@
       </button>
       <button type="button" class="rail-item" id="railSettings" title="Settings" aria-label="Settings" data-i18n-title="settings.title" data-i18n-label="settings.title">
         <svg class="ico" aria-hidden="true"><use href="#icon-settings"></use></svg>
-      </button>
-      <button type="button" class="rail-item" id="railHelp" title="Help" aria-label="Help" data-i18n-title="help.title" data-i18n-label="help.title">
-        <svg class="ico" aria-hidden="true"><use href="#icon-help"></use></svg>
       </button>
     </div>
   </nav>
@@ -4630,8 +4694,25 @@
     </div>
     <div class="checkpoint-panel" id="checkpointPanel">
       <div class="checkpoint-head">
-        <span class="checkpoint-title" data-i18n="checkpoint.title">Checkpoints</span>
-        <button class="icon-btn" id="checkpointAddBtn" title="Create checkpoint" data-i18n-title="checkpoint.addTitle"><svg class="ico"><use href="#icon-plus"></use></svg></button>
+        <span class="checkpoint-title">
+          <span data-i18n="checkpoint.title">Checkpoints</span>
+          <span class="checkpoint-count" id="checkpointCount" hidden></span>
+        </span>
+        <div class="checkpoint-tools">
+          <button class="icon-btn" id="checkpointSelectBtn" type="button" title="Select checkpoints" aria-label="Select checkpoints" aria-pressed="false" disabled data-i18n-title="checkpoint.select" data-i18n-label="checkpoint.select">
+            <svg class="ico" aria-hidden="true"><use href="#icon-select"></use></svg>
+          </button>
+          <button class="icon-btn" id="checkpointAddBtn" type="button" title="Create checkpoint" data-i18n-title="checkpoint.addTitle"><svg class="ico"><use href="#icon-plus"></use></svg></button>
+        </div>
+      </div>
+      <div class="checkpoint-bulk" id="checkpointBulk" hidden>
+        <label class="checkpoint-all" title="Select all checkpoints" data-i18n-title="checkpoint.selectAll">
+          <input type="checkbox" id="checkpointSelectAll">
+          <span data-i18n="checkpoint.all">All</span>
+        </label>
+        <span class="checkpoint-bulk-count" id="checkpointBulkCount"></span>
+        <button class="checkpoint-bulk-delete" id="checkpointBulkDelete" type="button" title="Delete selected checkpoints" disabled data-i18n-title="checkpoint.bulkDelete" data-i18n="checkpoint.delete">Delete</button>
+        <button class="checkpoint-bulk-cancel" id="checkpointBulkCancel" type="button" title="Cancel" aria-label="Cancel" data-i18n-title="common.cancel" data-i18n-label="common.cancel"><svg class="ico" aria-hidden="true"><use href="#icon-close"></use></svg></button>
       </div>
       <div class="checkpoint-list" id="checkpointList">
         <div class="checkpoint-empty" data-i18n="checkpoint.empty">No checkpoints yet</div>
@@ -5100,7 +5181,7 @@
     "guide.s4b": { en: "Attachments and # references: images / PDF / Word / PowerPoint / text; type # to reference workspace files and / to call a skill." },
     "guide.s4c": { en: "Notebooks: view, edit and run .ipynb; zoom images; one-click AI fixes." },
     "guide.s4d": { en: "Visual testing: automatic screenshots and review for web/desktop apps; screenshots stay in the chat." },
-    "guide.s4e": { en: "Checkpoints with one-click restore." },
+    "guide.s4e": { en: "Checkpoints with one-click restore and multi-select delete." },
     "guide.s4f": { en: "Built-in terminal, Python runner, database/image viewer and HTML preview." },
     "guide.s4g": { en: "Multi-session history, question navigator, English/中文 UI and themes." },
     "guide.dontShow": { en: "Don't show again" },
@@ -5115,7 +5196,7 @@
     "tour.s4.title": { en: "One rail for every workspace" },
     "tour.s4.body": { en: "Workspace, Data Studio and the insurance demo live in this rail. Data Studio bundles SQL, pivots, charts, dashboards, AI reports and automations." },
     "tour.s5.title": { en: "Theme, language and settings" },
-    "tour.s5.body": { en: "Theme follows System, Light or Dark. Switch English/中文 in one click, and open Settings or Help beside it." },
+    "tour.s5.body": { en: "Theme follows System, Light or Dark. Switch English/中文 in one click, open Settings here, and click the whale logo at the top of the rail for Help." },
     "tour.s6.title": { en: "Sessions and checkpoints" },
     "tour.s6.body": { en: "Open History to switch or fork conversations. Create a checkpoint before risky edits and restore it with one click." },
     "tour.s7.title": { en: "A complete insurance demo" },
@@ -5394,8 +5475,22 @@
     "checkpoint.confirmRestore": { en: "Restoring this checkpoint will discard all later changes to the working folder. Continue?" },
     "checkpoint.confirmDelete": { en: "Delete this checkpoint? This cannot be undone." },
     "checkpoint.files": { en: " files" },
+    "checkpoint.fileOne": { en: " file" },
+    "checkpoint.defaultName": { en: "Checkpoint" },
     "checkpoint.auto": { en: "Auto" },
     "checkpoint.autoCreated": { en: "File changes detected — auto checkpoint created" },
+    "checkpoint.select": { en: "Select checkpoints" },
+    "checkpoint.all": { en: "All" },
+    "checkpoint.selectAll": { en: "Select all checkpoints" },
+    "checkpoint.selected": { en: "{n} selected" },
+    "checkpoint.noneSelected": { en: "None selected" },
+    "checkpoint.bulkDelete": { en: "Delete selected checkpoints" },
+    "checkpoint.deletedMany": { en: "Deleted {n} checkpoints" },
+    "checkpoint.deleteMissing": { en: "{n} checkpoints were already gone" },
+    "checkpoint.deleteMissingOne": { en: "1 checkpoint was already gone" },
+    "checkpoint.confirmDeleteMany": { en: "Delete these {n} checkpoints? This cannot be undone." },
+    "checkpoint.summary": { en: "{n} checkpoints · {size}" },
+    "checkpoint.summaryOne": { en: "1 checkpoint · {size}" },
     "cmd.title": { en: "Command approval" },
     "cmd.editPh": { en: "Edit the command before running…" },
     "cmd.deny": { en: "Deny" },
@@ -6159,8 +6254,22 @@
     "checkpoint.confirmRestore": "恢复此检查点将丢弃工作文件夹中之后的所有更改。是否继续？",
     "checkpoint.confirmDelete": "删除此检查点？此操作无法撤销。",
     "checkpoint.files": " 个文件",
+    "checkpoint.fileOne": " 个文件",
+    "checkpoint.defaultName": "检查点",
     "checkpoint.auto": "自动",
     "checkpoint.autoCreated": "检测到文件更改 — 已自动创建检查点",
+    "checkpoint.select": "选择检查点",
+    "checkpoint.all": "全选",
+    "checkpoint.selectAll": "全选检查点",
+    "checkpoint.selected": "已选 {n} 项",
+    "checkpoint.noneSelected": "未选择",
+    "checkpoint.bulkDelete": "删除所选检查点",
+    "checkpoint.deletedMany": "已删除 {n} 个检查点",
+    "checkpoint.deleteMissing": "{n} 个检查点已不存在",
+    "checkpoint.deleteMissingOne": "1 个检查点已不存在",
+    "checkpoint.confirmDeleteMany": "删除这 {n} 个检查点？此操作无法撤销。",
+    "checkpoint.summary": "{n} 个检查点 · {size}",
+    "checkpoint.summaryOne": "1 个检查点 · {size}",
     "cmd.title": "命令审批",
     "cmd.editPh": "运行前编辑命令…",
     "cmd.deny": "拒绝",
@@ -6487,7 +6596,7 @@
     "guide.s4b": "附件与引用：图片、PDF、Word、PowerPoint、文本；输入 # 引用工作区文件，输入 / 调用技能。",
     "guide.s4c": "Notebook：查看/编辑/运行 .ipynb，图片放大与一键 AI 修复。",
     "guide.s4d": "视觉测试：自动截图审查 Web/桌面应用，截图保留在对话中。",
-    "guide.s4e": "检查点一键恢复。",
+    "guide.s4e": "检查点一键恢复，支持多选批量删除。",
     "guide.s4f": "内置终端、Python 运行器、数据库/图片查看器与 HTML 预览。",
     "guide.s4g": "多会话历史、问题导航、中英文界面与明暗主题。",
     "guide.dontShow": "不再显示",
@@ -6502,7 +6611,7 @@
     "tour.s4.title": "一个侧边栏，切换所有工作区",
     "tour.s4.body": "工作区、Data Studio 和保险销售演示都在这里。Data Studio 集成查询、透视表、图表、仪表板、AI 报告和自动化。",
     "tour.s5.title": "主题、语言与设置",
-    "tour.s5.body": "主题可跟随系统、浅色或深色。一键切换 English/中文，旁边是设置和帮助。",
+    "tour.s5.body": "主题可跟随系统、浅色或深色。一键切换 English/中文，这里是设置；点击左侧栏顶部的武鲸标志即可打开帮助。",
     "tour.s6.title": "会话与检查点",
     "tour.s6.body": "打开历史记录可切换或分叉会话。进行高风险修改前创建检查点，即可一键恢复。",
     "tour.s7.title": "完整的保险销售演示",
@@ -8452,11 +8561,12 @@
     if (e.target === settingsModal) closeSettings();
   });
 
-  // Reference guide (manual). The guided product tour below is the primary walkthrough.
+  // Reference guide (manual). The app's top-left logo is its entry point; the guided
+  // product tour below is the primary walkthrough.
   const guideModal = $("guideModal");
   function openGuide() { guideModal.classList.add("open"); }
   function closeGuide() { guideModal.classList.remove("open"); }
-  $("railHelp").addEventListener("click", openGuide);
+  $("railBrand").addEventListener("click", openGuide);
   $("guideClose").addEventListener("click", closeGuide);
   guideModal.addEventListener("click", (e) => { if (e.target === guideModal) closeGuide(); });
   $("guideStart").addEventListener("click", closeGuide);
@@ -8492,7 +8602,7 @@
     {
       title: "tour.s5.title",
       body: "tour.s5.body",
-      targets: [".rail-bottom"],
+      targets: [".rail-bottom", "#railBrand"],
     },
     {
       title: "tour.s6.title",
@@ -14675,6 +14785,13 @@
   const checkpointPanel = $("checkpointPanel");
   const checkpointList = $("checkpointList");
   const checkpointAddBtn = $("checkpointAddBtn");
+  const checkpointCountEl = $("checkpointCount");
+  const checkpointSelectBtn = $("checkpointSelectBtn");
+  const checkpointBulk = $("checkpointBulk");
+  const checkpointSelectAll = $("checkpointSelectAll");
+  const checkpointBulkCount = $("checkpointBulkCount");
+  const checkpointBulkDelete = $("checkpointBulkDelete");
+  const checkpointBulkCancel = $("checkpointBulkCancel");
 
   let fsMode = "server";     // server = read paths via the backend; client = read via the browser directory handle
   let serverPath = "";       // server-mode current folder absolute path
@@ -14688,6 +14805,8 @@
   let folderPickPath = "";         // folder picker dialog current path
   let folderPickParent = null;     // folder picker dialog parent path
   let checkpoints = [];            // checkpoint list of the current working folder
+  let checkpointSelection = new Set(); // checkpoint ids ticked in selection mode
+  let checkpointSelectMode = false;    // true while the multi-select toolbar is open
   let pendingApprovalId = null;    // id of the currently pending command (Agent command approval dialog)
   let explorerRefreshing = false;  // true while the working-folder refresh is running
 
@@ -15056,15 +15175,167 @@
       " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
   }
 
+  // Relative time keeps the narrow checkpoint rows scannable; the absolute timestamp stays
+  // available as the row tooltip.
+  function formatCheckpointAgo(ts) {
+    if (!ts) return "";
+    const date = new Date(ts * 1000);
+    if (isNaN(date.getTime())) return "";
+    const minutes = Math.floor(Math.max(0, Date.now() - date.getTime()) / 60000);
+    try {
+      const rtf = new Intl.RelativeTimeFormat(lang === "zh" ? "zh-CN" : "en", { numeric: "auto" });
+      if (minutes < 1) return rtf.format(0, "second");
+      if (minutes < 60) return rtf.format(-minutes, "minute");
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return rtf.format(-hours, "hour");
+      const days = Math.floor(hours / 24);
+      if (days < 7) return rtf.format(-days, "day");
+    } catch (e) { /* Intl unavailable: fall back to the absolute date */ }
+    return formatCheckpointTime(ts);
+  }
+
+  function checkpointDisplayName(cp) {
+    return cp.label || t("checkpoint.defaultName");
+  }
+
   function checkpointLabelText(cp) {
-    return cp.label ||
-      ((cp.auto ? t("checkpoint.auto") : t("checkpoint.title")) + " · " + formatCheckpointTime(cp.created));
+    const name = cp.label || (cp.auto ? t("checkpoint.auto") : t("checkpoint.defaultName"));
+    return name + " · " + formatCheckpointTime(cp.created);
+  }
+
+  function updateCheckpointBulkUI() {
+    const n = checkpointSelection.size;
+    checkpointBulkCount.textContent = n
+      ? t("checkpoint.selected").replace("{n}", String(n))
+      : t("checkpoint.noneSelected");
+    checkpointBulkDelete.disabled = n === 0 || !checkpointFolder();
+    const all = checkpoints.length > 0 && n === checkpoints.length;
+    checkpointSelectAll.checked = all;
+    checkpointSelectAll.indeterminate = n > 0 && !all;
+    checkpointSelectAll.disabled = checkpoints.length === 0;
+    for (const item of checkpointList.querySelectorAll(".checkpoint-item")) {
+      const on = checkpointSelection.has(item.dataset.id || "");
+      item.classList.toggle("selected", on);
+      const pick = item.querySelector(".checkpoint-pick input");
+      if (pick) pick.checked = on;
+    }
+  }
+
+  function setCheckpointSelectMode(on) {
+    checkpointSelectMode = !!on && checkpoints.length > 0 && !!checkpointFolder();
+    if (!checkpointSelectMode) checkpointSelection.clear();
+    checkpointPanel.classList.toggle("selecting", checkpointSelectMode);
+    checkpointBulk.hidden = !checkpointSelectMode;
+    checkpointSelectBtn.setAttribute("aria-pressed", checkpointSelectMode ? "true" : "false");
+    updateCheckpointBulkUI();
+  }
+
+  function buildCheckpointRow(cp) {
+    const item = document.createElement("div");
+    item.className = "checkpoint-item";
+    item.dataset.id = cp.id;
+    if (checkpointSelection.has(cp.id)) item.classList.add("selected");
+
+    const pick = document.createElement("label");
+    pick.className = "checkpoint-pick";
+    pick.title = t("checkpoint.select");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = checkpointSelection.has(cp.id);
+    box.setAttribute("aria-label", checkpointLabelText(cp));
+    box.addEventListener("change", () => {
+      if (box.checked) checkpointSelection.add(cp.id);
+      else checkpointSelection.delete(cp.id);
+      updateCheckpointBulkUI();
+    });
+    pick.appendChild(box);
+    item.appendChild(pick);
+
+    const main = document.createElement("div");
+    main.className = "checkpoint-main";
+    const label = document.createElement("div");
+    label.className = "checkpoint-label";
+    label.title = checkpointLabelText(cp);
+    if (cp.auto) {
+      const badge = document.createElement("span");
+      badge.className = "checkpoint-badge";
+      badge.textContent = t("checkpoint.auto");
+      label.appendChild(badge);
+    }
+    const name = document.createElement("span");
+    name.className = "checkpoint-label-text";
+    name.textContent = checkpointDisplayName(cp);
+    label.appendChild(name);
+    const meta = document.createElement("div");
+    meta.className = "checkpoint-meta";
+    const files = Number(cp.file_count) || 0;
+    const size = Number(cp.size_bytes) || 0;
+    // The row stays compact: relative time + file count here, the exact timestamp and
+    // snapshot size are in the tooltip.
+    const filesUnit = files === 1 ? t("checkpoint.fileOne") : t("checkpoint.files");
+    meta.textContent = formatCheckpointAgo(cp.created) + " · " + files + filesUnit;
+    meta.title = formatCheckpointTime(cp.created) + " · " + files + filesUnit +
+      (size > 0 ? " · " + formatBytes(size) : "");
+    main.appendChild(label);
+    main.appendChild(meta);
+    item.appendChild(main);
+
+    const actions = document.createElement("div");
+    actions.className = "checkpoint-actions";
+    const restoreBtn = document.createElement("button");
+    restoreBtn.type = "button";
+    restoreBtn.className = "restore";
+    restoreBtn.title = t("checkpoint.restore");
+    restoreBtn.setAttribute("aria-label", t("checkpoint.restore") + " — " + checkpointLabelText(cp));
+    restoreBtn.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#icon-refresh"></use></svg>';
+    restoreBtn.addEventListener("click", () => restoreCheckpoint(cp.id));
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "del";
+    delBtn.title = t("checkpoint.delete");
+    delBtn.setAttribute("aria-label", t("checkpoint.delete") + " — " + checkpointLabelText(cp));
+    delBtn.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#icon-trash"></use></svg>';
+    delBtn.addEventListener("click", () => deleteCheckpoints([cp.id]));
+    actions.appendChild(restoreBtn);
+    actions.appendChild(delBtn);
+    item.appendChild(actions);
+
+    // In selection mode the whole row is a hit target; the checkbox keeps its native toggle.
+    item.addEventListener("click", (event) => {
+      if (!checkpointSelectMode) return;
+      if (event.target.closest(".checkpoint-pick")) return;
+      if (checkpointSelection.has(cp.id)) checkpointSelection.delete(cp.id);
+      else checkpointSelection.add(cp.id);
+      updateCheckpointBulkUI();
+    });
+    return item;
   }
 
   function renderCheckpoints(list) {
-    checkpoints = list || [];
+    checkpoints = Array.isArray(list) ? list : [];
     const hasFolder = !!checkpointFolder();
+    const canSelect = hasFolder && checkpoints.length > 0;
     checkpointAddBtn.disabled = !hasFolder;
+    checkpointSelectBtn.disabled = !canSelect;
+
+    // Keep a selection only for checkpoints that still exist; leaving no rows closes the mode.
+    const ids = new Set(checkpoints.map((cp) => String(cp.id || "")));
+    for (const id of Array.from(checkpointSelection)) {
+      if (!ids.has(id)) checkpointSelection.delete(id);
+    }
+    if (checkpointSelectMode && !canSelect) {
+      checkpointSelectMode = false;
+      checkpointSelection.clear();
+    }
+
+    const totalBytes = checkpoints.reduce((sum, cp) => sum + (Number(cp.size_bytes) || 0), 0);
+    checkpointCountEl.hidden = !checkpoints.length;
+    checkpointCountEl.textContent = String(checkpoints.length);
+    checkpointCountEl.title = checkpoints.length
+      ? t(checkpoints.length === 1 ? "checkpoint.summaryOne" : "checkpoint.summary")
+        .replace("{n}", String(checkpoints.length))
+        .replace("{size}", totalBytes > 0 ? formatBytes(totalBytes) : "0 B")
+      : "";
 
     // sidebar detail list
     checkpointList.innerHTML = "";
@@ -15075,44 +15346,13 @@
       checkpointList.appendChild(empty);
     } else {
       for (const cp of checkpoints) {
-        const item = document.createElement("div");
-        item.className = "checkpoint-item";
-
-        const main = document.createElement("div");
-        main.className = "checkpoint-main";
-        const label = document.createElement("div");
-        label.className = "checkpoint-label";
-        const labelText = checkpointLabelText(cp);
-        // The time is already on the meta line below, so unlabeled checkpoints show just their kind here.
-        label.textContent = cp.label || (cp.auto ? t("checkpoint.auto") : t("checkpoint.title"));
-        label.title = labelText;
-        const meta = document.createElement("div");
-        meta.className = "checkpoint-meta";
-        meta.textContent = formatCheckpointTime(cp.created) + " · " + (cp.file_count || 0) + t("checkpoint.files");
-        meta.title = meta.textContent;
-        main.appendChild(label);
-        main.appendChild(meta);
-
-        const actions = document.createElement("div");
-        actions.className = "checkpoint-actions";
-        const restoreBtn = document.createElement("button");
-        restoreBtn.type = "button";
-        restoreBtn.className = "restore";
-        restoreBtn.textContent = t("checkpoint.restore");
-        restoreBtn.addEventListener("click", () => restoreCheckpoint(cp.id));
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "del";
-        delBtn.textContent = t("checkpoint.delete");
-        delBtn.addEventListener("click", () => deleteCheckpoint(cp.id));
-        actions.appendChild(restoreBtn);
-        actions.appendChild(delBtn);
-
-        item.appendChild(main);
-        item.appendChild(actions);
-        checkpointList.appendChild(item);
+        checkpointList.appendChild(buildCheckpointRow(cp));
       }
     }
+    checkpointPanel.classList.toggle("selecting", checkpointSelectMode);
+    checkpointBulk.hidden = !checkpointSelectMode;
+    checkpointSelectBtn.setAttribute("aria-pressed", checkpointSelectMode ? "true" : "false");
+    updateCheckpointBulkUI();
   }
 
   async function loadCheckpoints() {
@@ -15176,12 +15416,17 @@
     }
   }
 
-  async function deleteCheckpoint(id) {
+  async function deleteCheckpoints(ids) {
     const folder = checkpointFolder();
     if (!folder) { terminalPrint(t("checkpoint.needFolder"), "err"); return; }
+    const targets = Array.from(new Set((ids || []).map((id) => String(id || "")).filter(Boolean)));
+    if (!targets.length) return;
+    const many = targets.length > 1;
     if (!(await askConfirm({
       title: t("confirm.title"),
-      message: t("checkpoint.confirmDelete"),
+      message: many
+        ? t("checkpoint.confirmDeleteMany").replace("{n}", String(targets.length))
+        : t("checkpoint.confirmDelete"),
       okLabel: t("confirm.delete"),
       danger: true,
     }))) return;
@@ -15189,11 +15434,22 @@
       const res = await fetch("/api/checkpoint/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: folder, id }),
+        body: JSON.stringify({ path: folder, ids: targets }),
       });
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || t("checkpoint.deleteFail"));
-      terminalPrint(t("checkpoint.deleted"), "ok");
+      const deleted = Array.isArray(data.deleted) ? data.deleted.length : targets.length;
+      const missing = Array.isArray(data.missing) ? data.missing : [];
+      if (deleted > 0) {
+        terminalPrint(deleted > 1
+          ? t("checkpoint.deletedMany").replace("{n}", String(deleted))
+          : t("checkpoint.deleted"), "ok");
+      }
+      if (missing.length) {
+        terminalPrint(t(missing.length === 1 ? "checkpoint.deleteMissingOne" : "checkpoint.deleteMissing")
+          .replace("{n}", String(missing.length)), "err");
+      }
+      setCheckpointSelectMode(false);
       await loadCheckpoints();
     } catch (err) {
       terminalPrint(t("checkpoint.deleteFail") + (err.message || err), "err");
@@ -15448,6 +15704,17 @@
   explorerRefreshBtn.addEventListener("click", refreshWorkingFolder);
   folderPickerClose.addEventListener("click", closeFolderPicker);
   checkpointAddBtn.addEventListener("click", createCheckpoint);
+  checkpointSelectBtn.addEventListener("click", () => setCheckpointSelectMode(!checkpointSelectMode));
+  checkpointBulkCancel.addEventListener("click", () => setCheckpointSelectMode(false));
+  checkpointBulkDelete.addEventListener("click", () => deleteCheckpoints(Array.from(checkpointSelection)));
+  checkpointSelectAll.addEventListener("change", () => {
+    if (checkpointSelectAll.checked) {
+      for (const cp of checkpoints) checkpointSelection.add(cp.id);
+    } else {
+      checkpointSelection.clear();
+    }
+    updateCheckpointBulkUI();
+  });
   folderPickOpen.addEventListener("click", () => {
     const p = folderPickPathInput.value.trim();
     if (p) loadFolderPickDir(p);

@@ -5,6 +5,7 @@ import sys
 
 import pytest
 
+import config
 import updates
 
 
@@ -23,7 +24,7 @@ def _release(tag, assets=None, body="Release notes"):
     }
 
 
-def _manifest(version="0.5.0"):
+def _manifest(version="9.0.0"):
     return {
         "version": version,
         "tag": "v" + version,
@@ -43,7 +44,7 @@ def test_version_parsing():
     assert updates.parse_version("v0.4.0") == (0, 4, 0)
     assert updates.parse_version("0.4.1-beta.1") == (0, 4, 1)
     assert updates.parse_version("not-a-version") is None
-    assert updates.is_newer("0.5.0", "0.4.0")
+    assert updates.is_newer("9.0.0", "0.4.0")
     assert not updates.is_newer("0.4.0", "0.4.0")
     assert not updates.is_newer("0.3.9", "0.4.0")
 
@@ -57,15 +58,15 @@ def test_url_whitelist():
 
 def test_release_info_with_manifest(monkeypatch):
     manifest = _manifest()
-    release = _release("v0.5.0", [
+    release = _release("v9.0.0", [
         {"name": "latest.json", "browser_download_url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/2/download/latest.json"},
     ])
     monkeypatch.setattr(updates, "_fetch_json", lambda url: manifest)
     monkeypatch.setattr(updates, "is_installed", lambda: True)
     info = updates._release_info(release)
     assert info["ok"] is True
-    assert info["current"] == "0.4.6"
-    assert info["latest"] == "0.5.0"
+    assert info["current"] == config.APP_VERSION
+    assert info["latest"] == "9.0.0"
     assert info["available"] is True
     assert info["can_install"] is True
     assert info["signed"] is True
@@ -76,7 +77,7 @@ def test_release_info_with_manifest(monkeypatch):
 
 def test_release_info_up_to_date(monkeypatch):
     monkeypatch.setattr(updates, "is_installed", lambda: True)
-    info = updates._release_info(_release("v0.4.6"))
+    info = updates._release_info(_release("v" + config.APP_VERSION))
     assert info["ok"] is True
     assert info["available"] is False
     assert info["can_install"] is False
@@ -84,10 +85,10 @@ def test_release_info_up_to_date(monkeypatch):
 
 def test_release_info_rejects_foreign_installer_url(monkeypatch):
     manifest = _manifest()
-    manifest["installer"]["url"] = "https://evil.example/KungFuWhale-Setup-0.5.0.exe"
+    manifest["installer"]["url"] = "https://evil.example/KungFuWhale-Setup-9.0.0.exe"
     monkeypatch.setattr(updates, "_fetch_json", lambda url: manifest)
     monkeypatch.setattr(updates, "is_installed", lambda: True)
-    release = _release("v0.5.0", [
+    release = _release("v9.0.0", [
         {"name": "latest.json", "browser_download_url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/2/download/latest.json"},
     ])
     info = updates._release_info(release)
@@ -98,7 +99,7 @@ def test_release_info_rejects_foreign_installer_url(monkeypatch):
 
 def test_release_info_without_installer(monkeypatch):
     monkeypatch.setattr(updates, "is_installed", lambda: True)
-    info = updates._release_info(_release("v0.5.0"))
+    info = updates._release_info(_release("v9.0.0"))
     assert info["available"] is True
     assert info["can_install"] is False
 
@@ -129,12 +130,12 @@ class _FakeResponse:
 
 def _installer_info(payload):
     return {
-        "latest": "0.5.0",
+        "latest": "9.0.0",
         "installer": {
-            "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/1/download/KungFuWhale-Setup-0.5.0.exe",
+            "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/1/download/KungFuWhale-Setup-9.0.0.exe",
             "sha256": hashlib.sha256(payload).hexdigest(),
             "size": len(payload),
-            "filename": "KungFuWhale-Setup-0.5.0.exe",
+            "filename": "KungFuWhale-Setup-9.0.0.exe",
         },
         "signer_thumbprint": "",
     }
@@ -151,7 +152,7 @@ def test_download_verifies_hash(monkeypatch, tmp_path):
     state = updates.status()
     assert state["phase"] == "ready", state
     assert state["progress"] == 100
-    assert (tmp_path / "KungFuWhale-Setup-0.5.0.exe").read_bytes() == payload
+    assert (tmp_path / "KungFuWhale-Setup-9.0.0.exe").read_bytes() == payload
 
 
 def test_download_rejects_bad_hash(monkeypatch, tmp_path):
@@ -166,7 +167,7 @@ def test_download_rejects_bad_hash(monkeypatch, tmp_path):
     state = updates.status()
     assert state["phase"] == "error"
     assert "SHA-256" in state["error"]
-    assert not (tmp_path / "KungFuWhale-Setup-0.5.0.exe").exists()
+    assert not (tmp_path / "KungFuWhale-Setup-9.0.0.exe").exists()
 
 
 def test_install_requires_ready_state(monkeypatch):
@@ -178,7 +179,7 @@ def test_install_requires_ready_state(monkeypatch):
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows installer flow")
 def test_install_uses_runas_and_current_directory(monkeypatch, tmp_path):
     payload = b"installer payload for tests"
-    filename = "KungFuWhale-Setup-0.5.0.exe"
+    filename = "KungFuWhale-Setup-9.0.0.exe"
     (tmp_path / filename).write_bytes(payload)
     install_dir = tmp_path / "Program Files" / "KungFuWhale"
     captured = {}
@@ -209,7 +210,7 @@ def test_install_uses_runas_and_current_directory(monkeypatch, tmp_path):
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows installer flow")
 def test_install_reports_cancelled_uac(monkeypatch, tmp_path):
     payload = b"installer payload for tests"
-    filename = "KungFuWhale-Setup-0.5.0.exe"
+    filename = "KungFuWhale-Setup-9.0.0.exe"
     (tmp_path / filename).write_bytes(payload)
     monkeypatch.setattr(updates, "DOWNLOAD_DIR", tmp_path)
     monkeypatch.setattr(updates, "BASE_DIR", tmp_path / "install")

@@ -4,6 +4,13 @@ Data Studio is Kung Fu Whale's local analytics workspace for files, SQLite datab
 enterprise warehouses. It lives behind the database icon in the app's new activity rail and
 keeps its work in the active working folder under `.kungfu-studio/`.
 
+<p align="center">
+  <img src="assets/studio-tour-en.gif" alt="Data Studio tour of all seven tabs on the insurance demo" width="900" />
+  <br/>
+  <sub>A 90-second tour of every tab on the <a href="#insurance-demo">insurance demo</a>.
+  <a href="assets/studio-tour-en.mp4">MP4</a> · <a href="assets/studio-tour-zh.mp4">中文 MP4</a></sub>
+</p>
+
 ## What is included
 
 | Workspace | Capabilities |
@@ -47,6 +54,25 @@ launch.
 
 Open **Data Manager → Relationships** to explore the demo map, or **Browse** to read any table.
 The guided tour opens this map automatically at step 8.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="assets/studio-sql-en.jpg" alt="SQL Editor"><br/><sub><b>SQL Editor</b></sub></td>
+    <td width="50%" align="center"><img src="assets/studio-data-en.jpg" alt="Data Manager browsing a table"><br/><sub><b>Data Manager → Browse</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/studio-relations-en.jpg" alt="Cross-database relationship map"><br/><sub><b>Data Manager → Relationships</b></sub></td>
+    <td align="center"><img src="assets/studio-pivot-en.jpg" alt="Pivot table with heatmap"><br/><sub><b>Pivot Table</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/studio-chart-en.jpg" alt="Pivot chart as a treemap"><br/><sub><b>Pivot Chart</b></sub></td>
+    <td align="center"><img src="assets/studio-dashboard-en.jpg" alt="Executive dashboard"><br/><sub><b>Dashboard</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/studio-analysis-en.jpg" alt="AI-assisted analysis"><br/><sub><b>Analysis</b></sub></td>
+    <td align="center"><img src="assets/studio-automation-en.jpg" alt="Automation runbook"><br/><sub><b>Automation</b></sub></td>
+  </tr>
+</table>
 
 In **Browse**, use the funnel on a column header or the **Filter** button to build conditions.
 The value field is a combobox: type any value, or open the chevron to search and pick from the

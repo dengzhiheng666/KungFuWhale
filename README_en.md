@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/assets/hero-en.jpg" alt="Kung Fu Whale — DeepSeek AI coding assistant" width="100%" />
+<img src="docs/assets/hero-en.jpg" alt="Kung Fu Whale — AI coding assistant and Data Studio powered by DeepSeek" width="100%" />
 
 <h1>Kung Fu Whale</h1>
 
-<p><b>It writes the code. Then it checks its work.</b><br/>
-An open-source, self-hosted AI coding assistant powered by DeepSeek: it screenshots and reviews its own output, and Auto routing balances quality and cost.</p>
+<p><b>It writes the code, checks its work, and analyzes your data.</b><br/>
+An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistant that screenshots and reviews its own output, plus a built-in Data Studio for SQL, pivots, dashboards and AI-written reports. Auto routing balances quality and cost.</p>
 
 <p>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.6"><img src="https://img.shields.io/badge/Release-v0.4.6-0F766E" alt="Release v0.4.6"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/Release-v0.5.0-0F766E" alt="Release v0.5.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
@@ -16,46 +16,56 @@ An open-source, self-hosted AI coding assistant powered by DeepSeek: it screensh
 </p>
 
 <p>
+  <a href="#-overview">Overview</a>&nbsp;·&nbsp;
   <a href="#-demo">Demo</a>&nbsp;·&nbsp;
   <a href="#-quick-start">Quick start</a>&nbsp;·&nbsp;
   <a href="#-capabilities">Capabilities</a>&nbsp;·&nbsp;
-  <a href="#-screens">Screens</a>&nbsp;·&nbsp;
+  <a href="#-data-studio">Data Studio</a>&nbsp;·&nbsp;
   <a href="#-models--permissions">Models &amp; permissions</a>&nbsp;·&nbsp;
   <a href="#-architecture">Architecture</a>&nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a>&nbsp;·&nbsp;
   <a href="README.md">中文</a>
 </p>
 
-<sub>🆕 <b>v0.4.6</b>: follow-up suggestions after each answer · full context kept for history chats · Windows installer with in-app updates — <a href="CHANGELOG.md">changelog</a></sub>
+<sub><b>New in v0.5.0</b>: Data Studio analytics workspace · local skills · interactive visual tests · checkpoint management — <a href="CHANGELOG.md">changelog</a></sub>
 
 </div>
 
 ---
 
-## ✨ Why Kung Fu Whale
+## <img src="docs/assets/icons/compass.svg" width="24" height="24" alt=""> Overview
 
-> Most AI coding tools stop at “the code is generated.” Kung Fu Whale **launches the app, takes a screenshot and looks at it**, then fixes what it sees and verifies again.
+Kung Fu Whale is a local, self-hosted workspace with two halves that share one window, one DeepSeek key and one working folder.
 
-- 👀 **Visual verification**: UI tasks end with `visual_test` — a real browser screenshot reviewed by a vision model and kept in the chat.
-- 🧭 **Auto routing**: Pro explores read-only and plans phases; each phase runs on Pro or Flash, with images and documents going to Flash's native vision.
-- 🎙️ **Voice and media**: dictation, transcription, read-aloud, and narration + storyboard → MP4, all inside the conversation.
-- 🛡️ **You stay in control**: file access stays inside the folder you choose; Plan / Ask / Agent modes, with a checkpoint before every edit.
-- 📊 **Transparent costs**: time and cost under every answer; balance, speed and token usage update live.
-- 🪶 **Small enough to hack on**: the backend needs only the standard library, `openai` and bundled FFmpeg; the frontend is build-free (one main HTML file plus Data Studio static assets); Windows gets a one-click installer.
+| | AI coding assistant | Data Studio |
+| --- | --- | --- |
+| **For** | Building, fixing and verifying software | Exploring, visualizing and reporting on data |
+| **What it does** | An agent reads, writes, tests and runs code inside your folder, launches the result in a real browser and reviews its own screenshots. Pro plans, Flash executes. | Query, pivot, chart, build dashboards, draft reports and schedule automations over SQLite, CSV / JSON / XLSX files and optional warehouses, with an AI copilot. |
+| **Start with** | Pick a folder and describe a task | Click the database icon, then **Demo** |
+
+Highlights:
+
+- <img src="docs/assets/icons/eye.svg" width="18" height="18" alt=""> **Visual verification**: UI tasks end with `visual_test` — a real browser screenshot reviewed by a vision model and kept in the chat.
+- <img src="docs/assets/icons/route.svg" width="18" height="18" alt=""> **Auto routing**: Pro explores read-only and plans phases; each phase runs on Pro or Flash, with images and documents going to Flash's native vision.
+- <img src="docs/assets/icons/chart.svg" width="18" height="18" alt=""> **Built-in Data Studio**: SQL editor, Data Manager, pivot tables, 20 chart types, dashboards, AI-drafted analyses and automations — with a one-click insurance demo ([take the tour](#-data-studio)).
+- <img src="docs/assets/icons/mic.svg" width="18" height="18" alt=""> **Voice and media**: dictation, transcription, read-aloud, and narration + storyboard → MP4, all inside the conversation.
+- <img src="docs/assets/icons/shield.svg" width="18" height="18" alt=""> **You stay in control**: file access stays inside the folder you choose; Plan / Ask / Agent modes, with a checkpoint before every edit.
+- <img src="docs/assets/icons/receipt.svg" width="18" height="18" alt=""> **Transparent costs**: time and cost under every answer; balance, speed and token usage update live.
+- <img src="docs/assets/icons/code.svg" width="18" height="18" alt=""> **Small enough to hack on**: the backend needs only the standard library, `openai` and bundled FFmpeg; the frontend is build-free; Windows gets a one-click installer.
 
 ---
 
-## 🎬 Demo
+## <img src="docs/assets/icons/play.svg" width="24" height="24" alt=""> Demo
 
 <div align="center">
   <img src="docs/assets/hero-en.gif" alt="Kung Fu Whale screen recording: build a web game from one prompt, verify it visually, then get follow-up suggestions" width="900" />
   <br/>
-  <sub>Real screen recording (waits sped up): one prompt → Auto plan → a small web game → <code>visual_test</code> screenshot check → follow-up suggestions. About 4 minutes and ¥0.2 end to end.</sub>
+  <sub>Real screen recording (waits sped up): one prompt → Auto plan → a small web game → <code>visual_test</code> screenshot check → follow-up suggestions. About 4 minutes and ¥0.2 end to end. The <a href="#-data-studio">Data Studio tour</a> is further down.</sub>
 </div>
 
 ---
 
-## 🚀 Quick start
+## <img src="docs/assets/icons/bolt.svg" width="24" height="24" alt=""> Quick start
 
 First, create a DeepSeek API key at <https://platform.deepseek.com/api_keys>.
 
@@ -65,7 +75,7 @@ Download `KungFuWhale-Setup-x.y.z.exe` from [Releases](https://gitee.com/zhiheng
 
 - detects **Python 3.12+** and creates an isolated environment in the install folder — system Python is untouched;
 - installs to `C:\Program Files\KungFuWhale` by default, or any drive you choose (`D:\` → `D:\KungFuWhale`);
-- adds desktop/Start Menu shortcuts, a tray launcher and an Apps &amp; features entry;
+- adds desktop/Start Menu shortcuts, a tray launcher and an Apps & features entry;
 - optionally saves your API key to the local `.env`, or you can enter it in the app later;
 - running the same setup again offers **Upgrade / repair** or **Uninstall** (your API key and sessions are kept by default).
 
@@ -106,34 +116,32 @@ Your browser opens **http://127.0.0.1:8888**:
 1. **Connect DeepSeek** — paste your API key and test the connection (keys entered in the app stay in memory only).
 2. **Pick a working folder** — the agent reads and writes only inside it.
 3. **Start chatting** — choose a model and permission mode, then type or speak your request; a short onboarding flow and the guided tour get you started.
-4. **Open Data Studio** — click the database icon in the new activity rail, add a CSV / SQLite source or connect a warehouse, then browse tables and cross-database relationships in **Data Manager** or work in SQL, pivots, dashboards, AI analysis and automations.
+4. **Open Data Studio** — click the database icon in the activity rail and press **Demo** to explore a ready-made four-database insurance workspace (no API key needed), or add your own CSV / SQLite source or warehouse. See the [tour below](#-data-studio).
 
-> 💡 Copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` to load it at startup. If the port is busy, run `python app.py --port 8080`.
+> **Tip:** copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` to load it at startup. If the port is busy, run `python app.py --port 8080`.
 >
 > FFmpeg ships with `imageio-ffmpeg`, so there is nothing extra to install. **Node.js 22.x LTS** is only needed for JavaScript / TypeScript notebook cells.
 
 ---
 
-## 🛠 Capabilities
+## <img src="docs/assets/icons/grid.svg" width="24" height="24" alt=""> Capabilities
 
 | Area | What you get |
 | --- | --- |
-| **Chat &amp; agent** | Streaming answers with reasoning, multi-session history, edit a question and regenerate. History chats keep their full context, so follow-ups work after changing folder or mode; up to four follow-up suggestions appear after each answer — click to send. |
-| **Engineering loop** | Read/write/edit/delete files, grep, glob, lint, pytest, smoke tests, background commands and a terminal; automatic checkpoints before edits with one-click restore. |
+| **Chat & agent** | Streaming answers with reasoning, multi-session history, edit a question and regenerate. History chats keep their full context, so follow-ups work after changing folder or mode; up to four follow-up suggestions appear after each answer — click to send. |
+| **Engineering loop** | Read/write/edit/delete files, grep, glob, lint, pytest, smoke tests, background commands and a terminal; automatic checkpoints before edits with one-click restore and multi-select deletion. |
 | **Skills** | Manage reusable `SKILL.md` instruction packs in Settings: project `.kungfu/skills`, global `~/.kungfu/skills` and Claude-compatible folders. The agent gets a compact catalog and loads full instructions/resources on demand via `load_skill`, with per-skill enable/disable. See the [skills guide](docs/skills.md). |
 | **Visual verification** | `visual_test` launches the app and drives it in a real browser — scrolling whole pages, opening menu/tab/dialog triggers (opening controls only; destructive-looking ones are skipped) and running scripted steps — reports load and response timings plus console/network errors, and has a vision model review every screenshot; the test window is shown live, closes automatically, and screenshots stay in the chat. |
-| **Voice input &amp; ASR** | Record from the composer (~2 min per take); language detection, correction and polishing into a prompt that is **never sent automatically**, with one-click restore of the raw transcript; audio attachments are transcribed automatically. |
-| **TTS &amp; media** | Read any answer aloud (Stella / Tide) with cost confirmation for long text and per-answer caching. Agents use `speech_to_text` for audio/video (auto-split, up to 30 min, timestamped), `text_to_speech` for narration and `compose_media` for MP4s. |
-| **Files &amp; context** | Files API manager (upload, retrieve, delete, dedupe, expiry); drag-and-drop attachments and `#` workspace references; file paths in answers open code, Office, PDF, image and media viewers. |
+| **Voice input & ASR** | Record from the composer (~2 min per take); language detection, correction and polishing into a prompt that is **never sent automatically**, with one-click restore of the raw transcript; audio attachments are transcribed automatically. |
+| **TTS & media** | Read any answer aloud (Stella / Tide) with cost confirmation for long text and per-answer caching. Agents use `speech_to_text` for audio/video (auto-split, up to 30 min, timestamped), `text_to_speech` for narration and `compose_media` for MP4s. |
+| **Files & context** | Files API manager (upload, retrieve, delete, dedupe, expiry); drag-and-drop attachments and `#` workspace references; file paths in answers open code, Office, PDF, image and media viewers. |
 | **Notebooks** | VS Code-style `.ipynb`: persistent kernel, streaming output, interrupt/restart and one-click AI fix for failed cells; Python, HTML, Markdown, SQL, Node.js, Bash, PowerShell, TypeScript, R, Julia, C/C++, Go, Rust, Java and more. |
-| **Data &amp; preview** | Highlighting for 60+ languages; CSV/TSV grids; SVG, PDF, Excel and Word preview; SQLite schema, data and relationship diagrams; file diffs. |
-| **Data Studio** | A VS Code-style activity rail opens an integrated analytics studio: a database-tool style **Data Manager** (table browser, type-aware per-column filters with AND/OR, schema and keys, cross-database relationship map, and a filtered view that converts to SQL), SQL editor, pivot tables, linked pivot charts, a drag-and-resize dashboard, AI-written section-by-section analyses and automations. Works with SQLite, CSV/TSV/TXT, JSON and XLSX; optional SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL connectors. Includes a one-click insurance-sales demo with four linked SQLite databases. Workspace artifacts live in `.kungfu-studio/`. See the [Data Studio guide](docs/data-studio.md). |
-| **Install &amp; update** | Windows installer + tray launcher; checks Gitee Releases at startup and every 6 hours, then downloads, verifies SHA-256 and signature, installs and reconnects in one click. |
+| **Data & preview** | Highlighting for 60+ languages; CSV/TSV grids; SVG, PDF, Excel and Word preview; SQLite schema, data and relationship diagrams; file diffs. |
+| **Data Studio** | A local analytics workspace behind the activity rail: SQL Editor, Data Manager, Pivot Table, Pivot Chart, Dashboard, Analysis and Automation, with a one-click insurance demo. See [Data Studio](#-data-studio). |
+| **Install & update** | Windows installer + tray launcher; checks Gitee Releases at startup and every 6 hours, then downloads, verifies SHA-256 and signature, installs and reconnects in one click. |
 | **Interface** | Chinese/English UI (including Data Studio), follow-system / light / dark themes, a 15-step guided tour with the full insurance demo and cross-database map, quick model switching, and a status bar with live API state, balance and cost. |
 
----
-
-## 🖼 Screens
+### Screens
 
 <table>
   <tr>
@@ -142,7 +150,7 @@ Your browser opens **http://127.0.0.1:8888**:
   </tr>
   <tr>
     <td align="center"><img src="docs/assets/feature-voice-en.jpg" alt="Voice input and prompt polishing"><br/><sub><b>Voice input</b> — record, transcribe and polish a prompt; review before sending</sub></td>
-    <td align="center"><img src="docs/assets/feature-media-en.jpg" alt="TTS narration and audio preview"><br/><sub><b>Voice &amp; media</b> — narration, music and MP4 output previewed in chat</sub></td>
+    <td align="center"><img src="docs/assets/feature-media-en.jpg" alt="TTS narration and audio preview"><br/><sub><b>Voice & media</b> — narration, music and MP4 output previewed in chat</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/assets/feature-notebook-en.jpg" alt="Notebook running an HTML game"><br/><sub><b>Notebooks</b> — persistent kernel, live output, HTML/Markdown rendering</sub></td>
@@ -158,11 +166,62 @@ Your browser opens **http://127.0.0.1:8888**:
 
 ---
 
-## 🧠 Models &amp; permissions
+## <img src="docs/assets/icons/chart.svg" width="24" height="24" alt=""> Data Studio
+
+> Click the database icon in the activity rail for a **local analytics workspace**: query, pivot, chart, build dashboards, write reports and schedule automations over SQLite, CSV / JSON / XLSX files or an optional warehouse connector. Your data stays on your machine — the AI copilot only sees the schema, a small row sample and aggregates.
+
+<div align="center">
+  <img src="docs/assets/studio-tour-en.gif" alt="Data Studio screen recording: a tour of SQL Editor, Data Manager, Pivot Table, Pivot Chart, Dashboard, Analysis and Automation on the insurance demo" width="900" />
+  <br/>
+  <sub>Real screen recording of the built-in insurance demo — all seven tabs in about 90 seconds. <a href="docs/assets/studio-tour-en.mp4">Download the MP4 (5 MB)</a>.</sub>
+</div>
+
+### Seven tabs, one workspace
+
+| Tab | What you do | Highlights |
+| --- | --- | --- |
+| **SQL Editor** | Write and run read-only queries | Schema-aware autocomplete, run a statement or selection, history, CSV export, automatic visual, AI generate / fix / explain |
+| **Data Manager** | Browse every source like a database tool | Table tree, type-aware per-column filters (AND / OR), schema and keys, cross-database relationship map, filtered view → SQL |
+| **Pivot Table** | Slice data the Excel way | Rows, columns, measures and filters; sum / average / count / distinct / min / max; heatmap, totals, AI build |
+| **Pivot Chart** | Turn a pivot into a picture | 20 chart types, linked to a pivot or driven by their own query; crosshair tooltips, drag-to-zoom, PNG / SVG export |
+| **Dashboard** | Compose KPIs, charts, pivots and notes | 12 / 16 / 24-column or freeform canvas, drag and resize, undo / redo, presentation mode, HTML / PDF export |
+| **Analysis** | Write the report | Goal → section plan → AI drafting, Markdown editing, reusable templates, attached exhibits, export |
+| **Automation** | Schedule recurring work | Natural-language runbooks: refresh, create assets, export and notify, with run history |
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/assets/studio-sql-en.jpg" alt="SQL Editor with results"><br/><sub><b>SQL Editor</b> — schema-aware, read-only queries with results, visuals and AI help</sub></td>
+    <td width="50%" align="center"><img src="docs/assets/studio-data-en.jpg" alt="Data Manager table browser"><br/><sub><b>Data Manager</b> — browse any table, filter by column, inspect schema and keys</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/studio-relations-en.jpg" alt="Cross-database relationship map"><br/><sub><b>Relationship map</b> — declared and inferred links across four databases</sub></td>
+    <td align="center"><img src="docs/assets/studio-pivot-en.jpg" alt="Pivot table with heatmap"><br/><sub><b>Pivot Table</b> — drag fields into rows, columns and measures, with heatmap and totals</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/studio-chart-en.jpg" alt="Pivot chart as a treemap"><br/><sub><b>Pivot Chart</b> — 20 chart types, here a treemap of premium by product</sub></td>
+    <td align="center"><img src="docs/assets/studio-dashboard-en.jpg" alt="Executive dashboard with KPIs and charts"><br/><sub><b>Dashboard</b> — KPI cards, charts and pivots on a resizable canvas</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/studio-analysis-en.jpg" alt="AI-assisted analysis report"><br/><sub><b>Analysis</b> — section-by-section report with an outline you can edit and export</sub></td>
+    <td align="center"><img src="docs/assets/studio-automation-en.jpg" alt="Automation runbook"><br/><sub><b>Automation</b> — a monthly runbook that refreshes, exports and notifies</sub></td>
+  </tr>
+</table>
+
+### Try it in 30 seconds
+
+1. Open Data Studio and click **Demo** — it loads four linked SQLite databases (11 tables, 16 key links), seven queries, three pivots, five charts, an executive dashboard, a six-section report and a monthly automation. No API key is needed to explore; only the AI actions use your DeepSeek key.
+2. Walk through the tabs left to right, or open **Data Manager → Relationships** to see how the databases connect.
+3. Press **Exit demo** to return to your real workspace — the demo workspace is held in memory and never saved.
+
+To use your own data, choose **Add data source** and pick a file or connector. Optional connectors (SQL Server, Oracle, Access, Trino, PostgreSQL, MySQL, Parquet) install with `pip install -r requirements-data.txt`. Full details — connectors, filters, the dashboard canvas, chart types, privacy and shortcuts — are in the [Data Studio guide](docs/data-studio.md).
+
+---
+
+## <img src="docs/assets/icons/cpu.svg" width="24" height="24" alt=""> Models & permissions
 
 | Model | Best for | Vision / documents | Context |
 | --- | --- | --- | --- |
-| `DeepSeek Flash` | Everyday coding, fast iteration, file/search tools | Native images &amp; documents | 1M |
+| `DeepSeek Flash` | Everyday coding, fast iteration, file/search tools | Native images & documents | 1M |
 | `DeepSeek V4 Pro` | Complex reasoning, architecture, hard bugs | Via OCR | 1M |
 | `Auto` | Balancing quality, cost and speed | Pro plans; media goes to Flash | 1M |
 
@@ -172,22 +231,25 @@ Your browser opens **http://127.0.0.1:8888**:
 | `Ask` | Asks before writing, editing, deleting or running commands (default) |
 | `Agent` | Approves everything automatically — use only in folders you trust |
 
-**Thinking mode** is on by default (`low / high / max`). ASR, TTS, Files API and OCR use DeepSeek tool APIs and are estimated separately from model calls.
+**Thinking mode** is on by default (`low / high / max`). ASR, TTS, Files API and OCR use DeepSeek tool APIs and are estimated separately from model calls. Data Studio's copilot uses the same key and model settings.
 
 ---
 
-## 🏗 Architecture
+## <img src="docs/assets/icons/blocks.svg" width="24" height="24" alt=""> Architecture
 
 ```mermaid
 flowchart LR
-  UI["Browser UI<br/>single-page app · streaming chat"] -- "HTTP + SSE" --> SRV["Python backend<br/>http.server"]
+  UI["Browser UI<br/>single-page app · streaming chat<br/>Data Studio"] -- "HTTP + SSE" --> SRV["Python backend<br/>http.server"]
   SRV --> AG["Agent loop<br/>planning · tools · permissions"]
   AG --> DS["DeepSeek models<br/>Flash / V4 Pro / Auto"]
   AG --> TOOLS["Local tools<br/>files · shell · tests · web<br/>OCR · visual test · database"]
-  SRV --> SPEECH["Voice &amp; media<br/>ASR · TTS · FFmpeg"]
+  SRV --> STUDIO["Data Studio engine<br/>sources · read-only SQL<br/>catalogue · AI planning"]
+  SRV --> SPEECH["Voice & media<br/>ASR · TTS · FFmpeg"]
   SRV --> FILES["Files API<br/>upload · dedupe · expiry"]
   SRV --> NB["Notebook kernels<br/>multi-language subprocesses"]
   SRV --> SESS["Sessions / checkpoints<br/>local persistence"]
+  STUDIO --> DS
+  STUDIO --> DATA[("SQLite · files · warehouses")]
   TOOLS --> WS[("Your working folder")]
   SPEECH --> WS
   FILES --> DS
@@ -196,10 +258,11 @@ flowchart LR
 
 - **Agent loop**: model → tools → results → model; SSE streams reasoning, tool calls, phase progress, screenshots and media artifacts.
 - **Tools run locally**: files, shell, lint, tests, SQLite, OCR and visual tests; commands run only inside the working folder.
-- **Single-file frontend**: `index.html` hosts chat, editor, terminal, notebooks, database, voice and settings — no build step. Data Studio loads as build-free `studio.js` / `studio.css` assets, with `studio_i18n.js` / `studio_zh.js` providing its Chinese UI layer.
+- **Data Studio engine**: sources, read-only SQL (server-enforced), the cross-database catalogue and structured AI output live in `studio_*.py`; the AI receives only schema, small samples and aggregates.
+- **Build-free frontend**: `index.html` hosts chat, editor, terminal, notebooks, database, voice and settings. Data Studio loads as `studio.js` / `studio.css` assets, with `studio_i18n.js` / `studio_zh.js` providing its Chinese UI layer.
 
 <details>
-<summary><b>📁 Project layout</b></summary>
+<summary><b>Project layout</b></summary>
 
 ```text
 kungfu-whale/
@@ -235,11 +298,11 @@ kungfu-whale/
 
 ---
 
-## 🧪 Testing &amp; development
+## <img src="docs/assets/icons/check.svg" width="24" height="24" alt=""> Testing & development
 
 ```bash
 python -m pip install pytest
-python -m pytest            # 369 tests, no API key or network needed
+python -m pytest            # 378 tests, no API key or network needed
 ```
 
 Tests cover agent safety boundaries, Auto routing, connection checks, session context, notebooks, local skills, TTS, ASR, Files API, media composition, visual tests, the Data Studio source engine and catalogue, and updates. The project stays framework-free: standard library + `openai` + bundled FFmpeg on the backend, no build step on the frontend.
@@ -248,18 +311,19 @@ Tests cover agent safety boundaries, Auto routing, connection checks, session co
 
 ---
 
-## 🔐 Privacy &amp; security
+## <img src="docs/assets/icons/lock.svg" width="24" height="24" alt=""> Privacy & security
 
 - **API key**: keys entered in the app stay in memory; you can also keep one in the local `.env` (ignored by `.gitignore`).
 - **Folder boundary**: file tools accept only paths inside the working folder; `Plan` is fully read-only and `Ask` confirms important steps.
 - **Checkpoints**: automatic snapshots before edits, restorable from the bottom-left; back up important files before using `Agent` mode.
+- **Data Studio**: source data stays local; SQL is read-only and re-validated on the server; database passwords live in browser memory for the session; the AI sees only the schema, a small row sample and aggregates.
 - **What goes to DeepSeek**: prompts and attachments, recordings and TTS text, visual-test screenshots and files uploaded via the Files API; temporary audio is deleted after each request.
 
 No telemetry, no analytics. Full details in [PRIVACY.md](PRIVACY.md).
 
 ---
 
-## 🧯 Troubleshooting
+## <img src="docs/assets/icons/help.svg" width="24" height="24" alt=""> Troubleshooting
 
 | Problem | Fix |
 | --- | --- |
@@ -270,10 +334,11 @@ No telemetry, no analytics. Full details in [PRIVACY.md](PRIVACY.md).
 | Visual test fails | Make sure Chrome or Edge is installed. |
 | Media composition fails | Re-run `pip install -r requirements.txt` (`imageio-ffmpeg` provides FFmpeg). |
 | JS / TS notebook cells unavailable | Install **Node.js 22.x LTS** and make sure `node --version` works. |
+| Data Studio connector says a driver is missing | Run `pip install -r requirements-data.txt`; SQL Server and Access also need the matching 64-bit ODBC driver. |
 
 ---
 
-## 🤝 Contributing
+## <img src="docs/assets/icons/branch.svg" width="24" height="24" alt=""> Contributing
 
 1. Fork the repo and create a branch: `Feat_xxx` / `Fix_xxx` / `Docs_xxx`.
 2. Make sure no keys, personal data or real account data enter version control.
@@ -282,8 +347,8 @@ No telemetry, no analytics. Full details in [PRIVACY.md](PRIVACY.md).
 
 **Code signing**: Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Roles, build provenance and release approval are described in [CODE_SIGNING.md](CODE_SIGNING.md).
 
-## 📄 License
+## <img src="docs/assets/icons/file.svg" width="24" height="24" alt=""> License
 
 [Apache License 2.0](LICENSE). Copyright **Zhiheng Deng (邓之恒)**; see [NOTICE](NOTICE).
 
-> ⚠️ **Disclaimer**: you supply your own DeepSeek API key, and every API call is billed. Keep your key private and never commit it to a public repository. Before using full-auto Agent mode, make sure the working folder is safe to modify and back up important files.
+> **Disclaimer:** you supply your own DeepSeek API key, and every API call is billed. Keep your key private and never commit it to a public repository. Before using full-auto Agent mode, make sure the working folder is safe to modify and back up important files.

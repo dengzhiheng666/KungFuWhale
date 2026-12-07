@@ -11,9 +11,9 @@ Requirements:
                  Do not pass it on the command line in shared environments.
 
 Usage:
-    python tools/publish_release.py --version 0.4.6
-    python tools/publish_release.py --version 0.4.6 --dry-run
-    python tools/publish_release.py --version 0.4.6 --allow-unsigned   # local testing only
+    python tools/publish_release.py --version 0.5.0
+    python tools/publish_release.py --version 0.5.0 --dry-run
+    python tools/publish_release.py --version 0.5.0 --allow-unsigned   # local testing only
 """
 import argparse
 import hashlib

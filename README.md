@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/assets/hero-zh.jpg" alt="武鲸 · Kung Fu Whale — DeepSeek AI 编程助手" width="100%" />
+<img src="docs/assets/hero-zh.jpg" alt="武鲸 · Kung Fu Whale — DeepSeek 驱动的 AI 编程助手与 Data Studio" width="100%" />
 
 <h1>武鲸 · Kung Fu Whale</h1>
 
-<p><b>会写代码，也会亲眼看结果。</b><br/>
-本地自托管、DeepSeek 驱动的开源 AI 编程助手：写完自动截图验收，Auto 路由兼顾质量与成本。</p>
+<p><b>会写代码，会亲眼看结果，更会分析数据。</b><br/>
+本地自托管、DeepSeek 驱动的开源 AI 工作台：编程助手写完自动截图验收；内置 Data Studio 完成 SQL 查询、数据透视、仪表板与 AI 分析报告；Auto 路由兼顾质量与成本。</p>
 
 <p>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.6"><img src="https://img.shields.io/badge/Release-v0.4.6-0F766E" alt="Release v0.4.6"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/Release-v0.5.0-0F766E" alt="Release v0.5.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
@@ -16,46 +16,56 @@
 </p>
 
 <p>
+  <a href="#-概览">概览</a>&nbsp;·&nbsp;
   <a href="#-演示">演示</a>&nbsp;·&nbsp;
   <a href="#-快速开始">快速开始</a>&nbsp;·&nbsp;
   <a href="#-核心能力">能力</a>&nbsp;·&nbsp;
-  <a href="#-界面">界面</a>&nbsp;·&nbsp;
+  <a href="#-data-studio">Data Studio</a>&nbsp;·&nbsp;
   <a href="#-模型与权限模式">模型与模式</a>&nbsp;·&nbsp;
   <a href="#-架构">架构</a>&nbsp;·&nbsp;
   <a href="CHANGELOG.md">更新日志</a>&nbsp;·&nbsp;
   <a href="README_en.md">English</a>
 </p>
 
-<sub>🆕 <b>v0.4.6</b>：回答结束后推荐追问 · 历史会话保留完整上下文 · Windows 一键安装与应用内更新 — <a href="CHANGELOG.md">更新日志</a></sub>
+<sub><b>v0.5.0 新增</b>：Data Studio 数据工作室 · 本地技能 · 交互式视觉测试 · 检查点管理 — <a href="CHANGELOG.md">更新日志</a></sub>
 
 </div>
 
 ---
 
-## ✨ 为什么是武鲸
+## <img src="docs/assets/icons/compass.svg" width="24" height="24" alt=""> 概览
 
-> 大多数 AI 编程工具在“代码生成完”就结束了。武鲸会**启动应用、截图、自己看一遍**；发现问题就继续修，再验证一次。
+武鲸是一个本地自托管的工作台，由两部分组成，共用同一个窗口、同一个 DeepSeek API Key 和同一个工作文件夹。
 
-- 👀 **视觉验证**：UI 任务结束前调用 `visual_test`，真实浏览器截图交给视觉模型审查，截图留在对话里。
-- 🧭 **Auto 路由**：Pro 只读探索并拆分阶段，每个阶段交给 Pro 或 Flash 执行；图像与文档交给原生视觉的 Flash。
-- 🎙️ **语音与媒体**：听写、转写、朗读，以及旁白 + 分镜合成 MP4，都在对话里完成。
-- 🛡️ **你说了算**：文件读写限制在所选目录；Plan / Ask / Agent 三档权限，修改前自动创建检查点。
-- 📊 **账目透明**：每条回答显示用时与费用，余额、速度与 Token 用量实时更新。
-- 🪶 **轻到可以改**：后端只依赖标准库、`openai` 与内置 FFmpeg；前端无构建（主界面单文件 + Data Studio 静态资源）；Windows 可一键安装。
+| | AI 编程助手 | Data Studio |
+| --- | --- | --- |
+| **适用场景** | 开发、修复并验证软件 | 探索、可视化并汇报数据 |
+| **能做什么** | Agent 在你的文件夹内读写、测试并运行代码，在真实浏览器中启动成果并自己审查截图；Pro 规划、Flash 执行。 | 在 SQLite、CSV / JSON / XLSX 文件与可选数据仓库上查询、透视、制图、搭建仪表板、起草报告并设置自动化，配有 AI 副驾。 |
+| **从哪里开始** | 选择文件夹并描述任务 | 点击数据库图标，再点**演示** |
+
+亮点：
+
+- <img src="docs/assets/icons/eye.svg" width="18" height="18" alt=""> **视觉验证**：UI 任务结束前调用 `visual_test`，真实浏览器截图交给视觉模型审查，截图留在对话里。
+- <img src="docs/assets/icons/route.svg" width="18" height="18" alt=""> **Auto 路由**：Pro 只读探索并拆分阶段，每个阶段交给 Pro 或 Flash 执行；图像与文档交给原生视觉的 Flash。
+- <img src="docs/assets/icons/chart.svg" width="18" height="18" alt=""> **内置 Data Studio**：SQL 编辑器、数据管理、透视表、20 种图表、仪表板、AI 分析报告与自动化，附一键加载的保险销售演示（[查看导览](#-data-studio)）。
+- <img src="docs/assets/icons/mic.svg" width="18" height="18" alt=""> **语音与媒体**：听写、转写、朗读，以及旁白 + 分镜合成 MP4，都在对话里完成。
+- <img src="docs/assets/icons/shield.svg" width="18" height="18" alt=""> **你说了算**：文件读写限制在所选目录；Plan / Ask / Agent 三档权限，修改前自动创建检查点。
+- <img src="docs/assets/icons/receipt.svg" width="18" height="18" alt=""> **账目透明**：每条回答显示用时与费用，余额、速度与 Token 用量实时更新。
+- <img src="docs/assets/icons/code.svg" width="18" height="18" alt=""> **轻到可以改**：后端只依赖标准库、`openai` 与内置 FFmpeg；前端无构建；Windows 可一键安装。
 
 ---
 
-## 🎬 演示
+## <img src="docs/assets/icons/play.svg" width="24" height="24" alt=""> 演示
 
 <div align="center">
   <img src="docs/assets/hero-zh.gif" alt="武鲸真实录屏：一句话生成网页游戏、视觉验证并推荐追问" width="900" />
   <br/>
-  <sub>真实录屏（等待部分已加速）：一句话 → Auto 规划 → 生成网页小游戏 → <code>visual_test</code> 截图自检 → 推荐追问。全程约 4 分钟，花费约 ¥0.2。</sub>
+  <sub>真实录屏（等待部分已加速）：一句话 → Auto 规划 → 生成网页小游戏 → <code>visual_test</code> 截图自检 → 推荐追问。全程约 4 分钟，花费约 ¥0.2。<a href="#-data-studio">Data Studio 导览</a>见下文。</sub>
 </div>
 
 ---
 
-## 🚀 快速开始
+## <img src="docs/assets/icons/bolt.svg" width="24" height="24" alt=""> 快速开始
 
 先在 <https://platform.deepseek.com/api_keys> 创建一个 DeepSeek API Key。
 
@@ -106,20 +116,20 @@ python app.py
 1. **连接 DeepSeek**：粘贴 API Key 并测试连接（应用内填写的密钥只保存在内存中）。
 2. **选择工作文件夹**：Agent 只在该目录内读写文件。
 3. **开始对话**：选择模型与权限模式，输入或用麦克风说出需求；首次使用会有简短引导与分步导览。
-4. **打开 Data Studio**：点击最左侧活动栏中的数据库图标，添加 CSV / SQLite 或连接数据库，在**数据管理**中浏览表结构、数据与跨库关系图，或使用 SQL、Pivot、Dashboard、AI 分析与自动化。
+4. **打开 Data Studio**：点击最左侧活动栏中的数据库图标，点**演示**即可体验内置的四库保险销售工作区（无需 API Key），也可添加自己的 CSV / SQLite 或连接数据库。详见[下方导览](#-data-studio)。
 
-> 💡 复制 `.env.example` 为 `.env` 并填入 `DEEPSEEK_API_KEY`，启动时自动加载；端口被占用时运行 `python app.py --port 8080`。
+> **提示：** 复制 `.env.example` 为 `.env` 并填入 `DEEPSEEK_API_KEY`，启动时自动加载；端口被占用时运行 `python app.py --port 8080`。
 >
 > FFmpeg 由 `imageio-ffmpeg` 随依赖提供，无需单独安装；**Node.js 22.x LTS** 仅 JavaScript / TypeScript Notebook 单元需要。
 
 ---
 
-## 🛠 核心能力
+## <img src="docs/assets/icons/grid.svg" width="24" height="24" alt=""> 核心能力
 
 | 领域 | 能力 |
 | --- | --- |
 | **对话与 Agent** | 流式回答与思考链、多会话历史、编辑问题后重新生成。历史会话保存完整上下文，换目录或模式后仍能接着问；回答结束后推荐最多 4 个追问，点击即发送。 |
-| **工程闭环** | 读写/编辑/删除文件、grep、glob、lint、pytest、冒烟测试、后台命令与终端；修改前自动创建检查点，一键恢复。 |
+| **工程闭环** | 读写/编辑/删除文件、grep、glob、lint、pytest、冒烟测试、后台命令与终端；修改前自动创建检查点，一键恢复，支持多选批量删除。 |
 | **技能（Skills）** | 在设置中管理可复用的 `SKILL.md` 指令包：支持项目 `.kungfu/skills`、全局 `~/.kungfu/skills` 与 Claude 兼容目录；Agent 先读取紧凑目录，按需通过 `load_skill` 加载完整指令与资源，可逐个启用/禁用。详见 [技能指南](docs/skills.md)。 |
 | **视觉验证** | `visual_test` 启动应用，在真实浏览器中滚动整页、点开菜单/标签页/对话框（仅打开型控件；销毁类会跳过）并执行指定交互步骤，报告加载与响应耗时、控制台与网络错误，截图交给视觉模型审查；测试窗口实时显示、结束后自动关闭，截图存入对话。 |
 | **语音输入与 ASR** | 输入框麦克风录音（单次约 2 分钟），自动识别语言、纠错并整理成提示词，**不会自动发送**，可一键恢复原文；音频附件自动转写。 |
@@ -127,13 +137,11 @@ python app.py
 | **文件与上下文** | Files API 管理（上传、检索、删除、去重、过期）；拖拽附件、`#` 引用工作区文件；回答中的路径可点击，直接查看代码、Office、PDF、图片、音视频。 |
 | **Notebook** | VS Code 风格 `.ipynb`：持久内核、流式输出、中断/重启、失败单元一键 AI 修复；支持 Python、HTML、Markdown、SQL、Node.js、Bash、PowerShell、TypeScript、R、Julia、C/C++、Go、Rust、Java 等。 |
 | **数据与预览** | 60+ 语言高亮；CSV/TSV 表格；SVG、PDF、Excel、Word 预览；SQLite 表结构、数据与关系图；文件差异。 |
-| **Data Studio** | VS Code 风格活动栏中的一体化数据工作室：数据库工具风格的**数据管理**（表浏览、按字段类型筛选并支持 AND/OR、字段与键、跨库关系图，可将筛选视图转为 SQL）、SQL 编辑器、Pivot 表、Pivot 图、可拖拽 Dashboard、AI 分章节分析报告与自动化；支持 SQLite、CSV/TSV/TXT、JSON、XLSX，以及可选 SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL 连接器。内置可一键加载的保险销售月度分析演示，含 4 个相互关联的 SQLite 数据库。工作区产物保存在 `.kungfu-studio/`。详见 [Data Studio 指南](docs/data-studio.md)。 |
+| **Data Studio** | 活动栏中的本地数据工作室：SQL 编辑器、数据管理、透视表、透视图、仪表板、分析与自动化，内置一键加载的保险销售演示。详见 [Data Studio](#-data-studio)。 |
 | **安装与更新** | Windows 安装程序 + 托盘启动器；启动时及每 6 小时检查 Gitee Releases，校验 SHA-256 与签名后一键更新并自动重连。 |
 | **界面** | 中英双语（含 Data Studio）、跟随系统/浅色/深色主题、15 步新手引导（含保险演示与跨库关系图）、模型快速切换；状态栏实时显示 API 状态、余额与费用。 |
 
----
-
-## 🖼 界面
+### 界面
 
 <table>
   <tr>
@@ -158,7 +166,58 @@ python app.py
 
 ---
 
-## 🧠 模型与权限模式
+## <img src="docs/assets/icons/chart.svg" width="24" height="24" alt=""> Data Studio
+
+> 点击活动栏中的数据库图标，即可进入**本地数据工作室**：在 SQLite、CSV / JSON / XLSX 文件或可选的数据库连接器上查询、透视、制图、搭建仪表板、撰写报告并设置自动化。数据始终留在本机——AI 副驾只会看到表结构、少量样本行与聚合结果。
+
+<div align="center">
+  <img src="docs/assets/studio-tour-zh.gif" alt="Data Studio 真实录屏：基于保险演示依次浏览 SQL 编辑器、数据管理、透视表、透视图、仪表板、分析与自动化" width="900" />
+  <br/>
+  <sub>基于内置保险演示的真实录屏——约 90 秒走完全部七个标签页。<a href="docs/assets/studio-tour-zh.mp4">下载 MP4（4 MB）</a>。</sub>
+</div>
+
+### 七个标签页，一个工作区
+
+| 标签页 | 做什么 | 亮点 |
+| --- | --- | --- |
+| **SQL 编辑器** | 编写并运行只读查询 | 感知表结构的补全、运行语句或选区、历史记录、CSV 导出、自动图表、AI 生成 / 修复 / 解释 |
+| **数据管理** | 像数据库工具一样浏览所有数据源 | 表树、按字段类型筛选（AND / OR）、字段与键、跨库关系图、筛选视图转 SQL |
+| **透视表** | Excel 式的数据切片 | 行、列、度量与筛选；求和 / 平均 / 计数 / 去重 / 最小 / 最大；热力图、合计、AI 构建 |
+| **透视图** | 把透视结果变成图 | 20 种图表，可关联透视表或由独立查询驱动；十字准线提示、拖拽缩放、PNG / SVG 导出 |
+| **仪表板** | 组合 KPI、图表、透视表与备注 | 12 / 16 / 24 列或自由画布、拖拽缩放、撤销 / 重做、演示模式、HTML / PDF 导出 |
+| **分析** | 撰写分析报告 | 目标 → 章节规划 → AI 起草、Markdown 编辑、可复用模板、附带图表、导出 |
+| **自动化** | 定时处理重复工作 | 自然语言运行手册：刷新、创建资产、导出与通知，保留运行记录 |
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/assets/studio-sql-zh.jpg" alt="SQL 编辑器与查询结果"><br/><sub><b>SQL 编辑器</b> — 感知表结构的只读查询，含结果、图表与 AI 辅助</sub></td>
+    <td width="50%" align="center"><img src="docs/assets/studio-data-zh.jpg" alt="数据管理表浏览器"><br/><sub><b>数据管理</b> — 浏览任意表、按列筛选、查看字段与键</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/studio-relations-zh.jpg" alt="跨库关系图"><br/><sub><b>关系图</b> — 四个数据库之间的声明关联与推断关联</sub></td>
+    <td align="center"><img src="docs/assets/studio-pivot-zh.jpg" alt="带热力图的透视表"><br/><sub><b>透视表</b> — 拖拽字段到行、列与度量，支持热力图与合计</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/studio-chart-zh.jpg" alt="矩形树图形式的透视图"><br/><sub><b>透视图</b> — 20 种图表，此处为各产品保费的矩形树图</sub></td>
+    <td align="center"><img src="docs/assets/studio-dashboard-zh.jpg" alt="含 KPI 与图表的经营仪表板"><br/><sub><b>仪表板</b> — KPI 卡片、图表与透视表，画布可自由缩放</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/assets/studio-analysis-zh.jpg" alt="AI 辅助分析报告"><br/><sub><b>分析</b> — 分章节报告，大纲可编辑、可导出</sub></td>
+    <td align="center"><img src="docs/assets/studio-automation-zh.jpg" alt="自动化运行手册"><br/><sub><b>自动化</b> — 每月自动刷新、导出并通知的运行手册</sub></td>
+  </tr>
+</table>
+
+### 30 秒上手
+
+1. 打开 Data Studio 并点击**演示**——一次载入 4 个相互关联的 SQLite 数据库（11 张表、16 条键关联）、7 条查询、3 个透视表、5 张图表、1 个经营仪表板、6 章分析报告与 1 个月度自动化。浏览演示无需 API Key，仅 AI 功能会使用你的 DeepSeek Key。
+2. 从左到右逐个浏览标签页，或打开**数据管理 → 关系**查看各数据库如何关联。
+3. 点击**退出演示**回到真实工作区——演示工作区只保存在内存中，不会被保存。
+
+要使用自己的数据，点击**添加数据源**并选择文件或连接器。可选连接器（SQL Server、Oracle、Access、Trino、PostgreSQL、MySQL、Parquet）通过 `pip install -r requirements-data.txt` 安装。连接器、筛选、仪表板画布、图表类型、隐私与快捷键等详情见 [Data Studio 指南](docs/data-studio.md)。
+
+---
+
+## <img src="docs/assets/icons/cpu.svg" width="24" height="24" alt=""> 模型与权限模式
 
 | 模型 | 适合 | 视觉 / 文档 | 上下文 |
 | --- | --- | --- | --- |
@@ -172,22 +231,25 @@ python app.py
 | `Ask` | 写文件、修改、删除和执行命令前询问你（默认） |
 | `Agent` | 全部自动批准；请只在你信任的目录中使用 |
 
-默认开启**思考模式**（`low / high / max`）。ASR、TTS、Files API 与 OCR 使用 DeepSeek 工具 API，费用与模型调用分别计入预估。
+默认开启**思考模式**（`low / high / max`）。ASR、TTS、Files API 与 OCR 使用 DeepSeek 工具 API，费用与模型调用分别计入预估。Data Studio 的 AI 副驾使用同一个 Key 与模型设置。
 
 ---
 
-## 🏗 架构
+## <img src="docs/assets/icons/blocks.svg" width="24" height="24" alt=""> 架构
 
 ```mermaid
 flowchart LR
-  UI["浏览器 UI<br/>单页应用 · 流式对话"] -- "HTTP + SSE" --> SRV["Python 后端<br/>http.server"]
+  UI["浏览器 UI<br/>单页应用 · 流式对话<br/>Data Studio"] -- "HTTP + SSE" --> SRV["Python 后端<br/>http.server"]
   SRV --> AG["Agent 循环<br/>规划 · 工具 · 权限"]
   AG --> DS["DeepSeek 模型<br/>Flash / V4 Pro / Auto"]
   AG --> TOOLS["本地工具<br/>文件 · 命令 · 测试 · 网页<br/>OCR · 视觉测试 · 数据库"]
+  SRV --> STUDIO["Data Studio 引擎<br/>数据源 · 只读 SQL<br/>数据目录 · AI 规划"]
   SRV --> SPEECH["语音与媒体<br/>ASR · TTS · FFmpeg"]
   SRV --> FILES["Files API<br/>上传 · 去重 · 过期"]
   SRV --> NB["Notebook 内核<br/>多语言子进程"]
   SRV --> SESS["会话 / 检查点<br/>本地持久化"]
+  STUDIO --> DS
+  STUDIO --> DATA[("SQLite · 文件 · 数据仓库")]
   TOOLS --> WS[("你的工作文件夹")]
   SPEECH --> WS
   FILES --> DS
@@ -196,10 +258,11 @@ flowchart LR
 
 - **Agent 循环**：模型 → 工具 → 结果 → 模型；SSE 实时推送思考、工具调用、阶段进度、截图与媒体产物。
 - **工具在本地执行**：文件、shell、lint、测试、SQLite、OCR、视觉测试，命令只在工作目录中运行。
-- **单文件前端**：`index.html` 承载聊天、编辑器、终端、Notebook、数据库、语音与设置，无构建步骤；Data Studio 以无构建的 `studio.js` / `studio.css` 加载，并用 `studio_i18n.js` / `studio_zh.js` 提供中英双语。
+- **Data Studio 引擎**：数据源、只读 SQL（由服务端强制）、跨库数据目录与结构化 AI 输出位于 `studio_*.py`；AI 只会收到表结构、少量样本与聚合结果。
+- **无构建前端**：`index.html` 承载聊天、编辑器、终端、Notebook、数据库、语音与设置；Data Studio 以 `studio.js` / `studio.css` 加载，并用 `studio_i18n.js` / `studio_zh.js` 提供中英双语。
 
 <details>
-<summary><b>📁 项目结构</b></summary>
+<summary><b>项目结构</b></summary>
 
 ```text
 kungfu-whale/
@@ -235,11 +298,11 @@ kungfu-whale/
 
 ---
 
-## 🧪 测试与开发
+## <img src="docs/assets/icons/check.svg" width="24" height="24" alt=""> 测试与开发
 
 ```bash
 python -m pip install pytest
-python -m pytest            # 369 项测试，无需 API Key 或网络
+python -m pytest            # 378 项测试，无需 API Key 或网络
 ```
 
 测试覆盖 Agent 安全边界、Auto 路由、连接检测、会话上下文、Notebook、本地技能、TTS、ASR、Files API、媒体合成、视觉测试、Data Studio 数据引擎与数据目录、更新逻辑。项目保持“零框架”：后端标准库 + `openai` + 内置 FFmpeg，前端无构建步骤。
@@ -248,18 +311,19 @@ python -m pytest            # 369 项测试，无需 API Key 或网络
 
 ---
 
-## 🔐 隐私与安全
+## <img src="docs/assets/icons/lock.svg" width="24" height="24" alt=""> 隐私与安全
 
 - **API Key**：应用内填写的密钥只保存在内存中；也可放在本机 `.env`（已被 `.gitignore` 忽略）。
 - **工作目录边界**：文件工具只接受工作目录内的路径；`Plan` 模式完全只读，`Ask` 模式在重要操作前确认。
 - **检查点**：修改前自动快照，可在左下角恢复；使用 `Agent` 模式前请备份重要文件。
+- **Data Studio**：源数据保留在本机；SQL 只读且由服务端再次校验；数据库密码仅在浏览器会话内存中；AI 只会看到表结构、少量样本行与聚合结果。
 - **发送到 DeepSeek 的内容**：提示词与附件、录音和 TTS 文本、视觉测试截图、通过 Files API 上传的文件；临时音频在请求完成后删除。
 
 无遥测、无分析。完整说明见 [PRIVACY.md](PRIVACY.md)。
 
 ---
 
-## 🧯 常见问题
+## <img src="docs/assets/icons/help.svg" width="24" height="24" alt=""> 常见问题
 
 | 问题 | 解决 |
 | --- | --- |
@@ -270,10 +334,11 @@ python -m pytest            # 369 项测试，无需 API Key 或网络
 | 视觉测试失败 | 确认已安装 Chrome 或 Edge。 |
 | 媒体合成失败 | 重新执行 `pip install -r requirements.txt`（`imageio-ffmpeg` 提供 FFmpeg）。 |
 | JS / TS Notebook 单元不可用 | 安装 **Node.js 22.x LTS**，确认 `node --version` 可执行。 |
+| Data Studio 连接器提示缺少驱动 | 运行 `pip install -r requirements-data.txt`；SQL Server 与 Access 还需匹配的 64 位 ODBC 驱动。 |
 
 ---
 
-## 🤝 参与贡献
+## <img src="docs/assets/icons/branch.svg" width="24" height="24" alt=""> 参与贡献
 
 1. Fork 仓库并创建分支：`Feat_xxx` / `Fix_xxx` / `Docs_xxx`。
 2. 确认没有密钥、个人信息或真实账号数据进入版本控制。
@@ -282,8 +347,8 @@ python -m pytest            # 369 项测试，无需 API Key 或网络
 
 **代码签名**：Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)。角色、构建来源与发布审批见 [CODE_SIGNING.md](CODE_SIGNING.md)。
 
-## 📄 许可证
+## <img src="docs/assets/icons/file.svg" width="24" height="24" alt=""> 许可证
 
 [Apache License 2.0](LICENSE)。版权归 **Zhiheng Deng（邓之恒）** 所有，详见 [NOTICE](NOTICE)。
 
-> ⚠️ **免责声明**：本应用需要你自行提供 DeepSeek API Key，所有 API 调用都会产生费用。请妥善保管密钥，切勿提交到公开仓库；使用 Agent 全自动模式前，请确认工作目录内容安全并备份重要文件。
+> **免责声明：** 本应用需要你自行提供 DeepSeek API Key，所有 API 调用都会产生费用。请妥善保管密钥，切勿提交到公开仓库；使用 Agent 全自动模式前，请确认工作目录内容安全并备份重要文件。

@@ -274,7 +274,7 @@ on scope, build each layer on top of the existing patterns, prove it works, then
 
 UI_UX_POLISH_SKILL = """---
 name: ui-ux-polish
-description: Quality checklist for web/app UI work. Match the design system, cover empty/loading/error states, keep destructive actions safe, make it work with keyboard and screen readers, translate fully, and add search, filters and bulk actions where lists grow.
+description: Quality checklist for web/app UI work. Match the design system, cover empty/loading/error states, keep destructive actions safe, support keyboard and screen readers, translate fully, add search and filters for lists, and keep dashboards and tables consistent.
 when_to_use: Building or reviewing a screen, panel, dialog, menu or list in a web or desktop-web app, or when the user asks to make a UI professional or polished.
 ---
 
@@ -341,6 +341,18 @@ full procedure).
   stay their natural width.
 - Check narrow widths and long names. Nothing should overflow its container.
 
+## Analytics and dashboard surfaces
+- Define a few shared tokens (radius, elevation, spacing) and apply them to every tab so toolbars,
+  cards, tables and charts look like one product. Add them as one scoped style layer rather than
+  editing dozens of rules.
+- Cards: consistent radius, a soft shadow that grows slightly on hover, and a header with a title and
+  an actions menu. KPI tiles show the value large, a caption, and a delta.
+- Tables: right-align numeric columns **and their headers**, use tabular numerals, a quiet sticky
+  header and a subtle row hover. Do not zebra-stripe by default.
+- Charts and visuals follow the `data-visualization-design` skill, and each has the same empty,
+  loading and error states.
+- Check light and dark themes, reduced motion, and narrow widths. Exports should use a light theme.
+
 ## Review checklist
 - [ ] Reuses the existing components and theme variables
 - [ ] Empty, no-results, loading, error and success states are covered
@@ -354,7 +366,7 @@ full procedure).
 
 WEB_UI_TESTING_SKILL = """---
 name: web-ui-testing
-description: Verify web UI changes without touching the user's data. Run an isolated sandbox copy, drive and review it with visual_test (scrolling, menus, dialogs, scripted steps, console and network checks), optionally add a Playwright script for assertions, then clean up.
+description: Verify web UI changes without touching the user's data. Run an isolated sandbox copy, drive and review it with visual_test (scrolling, menus, dialogs, scripted steps, console and network checks), test every variant of visual components, optionally add Playwright assertions, then clean up.
 when_to_use: After changing a web page, dialog, panel or client-side script, or when the user asks to test or verify a UI or reproduce a UI bug.
 ---
 
@@ -440,7 +452,26 @@ command exits and asks the user for approval each time, so batch the checks into
   stop the server all within one script. A plain `curl` only works against a server that is
   already running.
 
-## 6. Clean up and report
+## 6. Matrix verification of a visual component (charts, cards, widgets)
+- Use this when one component renders many variants (chart types, data shapes, sizes, themes).
+  Testing one happy path hides most bugs.
+- **Smoke test in Node (fast, no browser):** install `jsdom` in a temp folder outside the project
+  (for example the OS temp directory), load the component script into a jsdom window and render
+  every type x data shape (single series, multi series, negatives, numeric X, empty) x compact/full.
+  Fail on thrown errors and on `NaN`, `undefined` or `Infinity` in the generated markup.
+- **Real browser without a big download:** if Edge or Chrome is installed, install only
+  `playwright-core` in the temp folder and launch it with `executablePath` pointing at the browser,
+  so no browser is downloaded. Write one script that opens the sandbox app, skips onboarding layers
+  (they may appear after a delay), switches to light and dark themes, loads demo data and visits each tab.
+- **Contact sheet:** screenshot each variant, then render all images into one HTML grid page and
+  screenshot that, so one image review covers many variants. Review the sheet and then zoom into
+  suspicious ones.
+- **Interactions:** hover (tooltip appears), drag (zoom, brush), toggles (legend), downloads
+  (`page.waitForEvent("download")`, then check size and type), and exports rendered in the
+  other theme. Collect `pageerror` and console errors and print them at the end.
+- Keep the screenshots and scripts in a temp folder and delete them when done. Do not leave them in the project.
+
+## 7. Clean up and report
 - Remove the sandbox: `python -c "import shutil; shutil.rmtree('.kungfu/sandbox', ignore_errors=True)"`.
 - Report which flows were verified (and how), which bugs were found and fixed, and what was not
   verified and why.
@@ -617,6 +648,257 @@ script. `web_fetch` goes through a remote service and cannot reach `localhost`.
 - Treating "no files on disk" as missing when the item is virtual (built-in or in-code).
 """
 
+DATA_VISUALIZATION_DESIGN_SKILL = """---
+name: data-visualization-design
+description: Choose and design charts that answer the question honestly - right chart type, truthful axes, accessible colours, readable labels and number formats, useful tooltips and legends, dark/light themes and consistent empty/loading/error states. (中文：按问题选择图表类型，保持坐标轴诚实、配色可访问、交互与状态一致。)
+when_to_use: Adding or reviewing a chart, dashboard tile or report visual, or when the user asks for better, more professional or more varied charts.
+---
+
+# Data visualization design
+
+A chart exists to answer one question. Decide the question first, then the chart, then polish.
+
+**Tools in this app:** `grep`, `read_file`, `visual_test`.
+
+## 1. Pick the chart from the question
+| Question | Good choices | Avoid |
+| --- | --- | --- |
+| Compare categories | column, horizontal bar (long names, rankings), grouped bars | pie for many items |
+| Parts of a whole | stacked or 100% stacked bars, donut, treemap | pie with more than ~6 slices |
+| Change over time | line, area (volume), combo (value + rate on a second axis) | bars for dense time series |
+| Step changes to a total | waterfall (increase / decrease / total) | stacked bars |
+| Ordered stages | funnel (show conversion between stages) | pie |
+| Distribution | histogram, box plot (median, quartiles, outliers) | averages alone |
+| Intensity of a matrix | heatmap | many small multiples |
+| Two numeric measures | scatter; bubble when a third measure sets the size | dual-axis lines |
+| Flow between groups | Sankey | nested pies |
+| One value vs a target | gauge or a KPI card with a delta | a full chart |
+
+## 2. Keep the encoding honest
+- Bars and areas start at zero. Lines may use the data range, but do not exaggerate small moves.
+- Show at most ~12 categories. Group the tail as "Other (n)" and keep a tooltip for the details.
+- Sort rankings by value and time axes by time. Never sort time.
+- Use a second axis only with distinct axis colours or labels, and say which series uses it.
+- A missing value is not zero: break the line and leave a gap.
+- Consistent units and number formats across charts on the same page.
+
+## 3. Colour
+- Categorical palette of at most 8 distinguishable colours. Use a sequential scale for magnitude
+  and a diverging scale around zero.
+- Use green/red only for good/bad, and pair them with a sign, label or icon so colour is never the
+  only signal.
+- Text drawn on a fill picks a light or dark ink from the fill's luminance.
+- Offer a palette choice (corporate, categorical, mono) and check contrast in light and dark themes.
+
+## 4. Labels and numbers
+- Axis labels use compact numbers (1.2K, 3.4M). Tooltips show full precision with separators.
+- Truncate long category names with an ellipsis and keep the full text in the tooltip. Rotate or
+  thin labels when crowded instead of overlapping them.
+- Show data labels only when they fit (few points, enough room), and never over each other.
+- Title says what, subtitle says how ("sum of premium by month"), legend only when 2+ series.
+
+## 5. Interaction
+- Hover shows a crosshair or highlight and one tooltip listing every series at that point.
+- Legend entries toggle series (never allow hiding the last visible one) and highlight on hover.
+- Drag to zoom on ordered axes, with a visible Reset zoom and double-click to reset.
+- Do not hijack gestures that the page needs (for example dragging dashboard cards in edit mode).
+
+## 6. States and themes
+- One empty / loading / error component for every chart: a short title, one sentence about what to
+  do next, and a retry or navigation action when there is one.
+- Read theme colours when drawing and redraw when the theme changes.
+- Exports (SVG, PNG, HTML, PDF) render with a light theme and a solid background so they read well
+  on paper and in slides.
+- Respect reduced motion. Keep transitions short.
+
+## Review checklist
+- [ ] The chart type fits the question, and categories are limited and sorted sensibly
+- [ ] Zero baseline for bars, gaps for missing values, units and formats are consistent
+- [ ] Colours are distinguishable, meaning is not carried by colour alone, and contrast is fine in both themes
+- [ ] Axis labels are compact, tooltips are precise, and long labels do not overlap
+- [ ] Hover, legend toggle and zoom work, with a way to undo
+- [ ] Empty, loading and error states look the same everywhere
+- [ ] Verified with `visual_test` in both themes (see the `web-ui-testing` skill)
+"""
+
+SVG_CHART_ENGINE_SKILL = """---
+name: svg-chart-engine
+description: Build or extend a dependency-free SVG chart renderer - one draw entry point, concrete colours so exports stay correct, overlays for crosshair, zoom and legend toggles, SVG/PNG export, and a Node plus browser test plan. (中文：无依赖 SVG 图表引擎的架构、交互、导出与测试方法。)
+when_to_use: Adding chart types or interactions to a hand-built chart module, replacing a chart library, or fixing chart rendering, redraw or export bugs.
+---
+
+# SVG chart engine
+
+Use this when the project avoids chart libraries (offline, no build step) or needs full control.
+
+**Tools in this app:** `grep`, `read_file`, `edit_file`, `write_file`, `run_command`, `visual_test`.
+
+## 1. Architecture
+- One public entry: `draw(host, data, config, options)`. Normalise the input once to
+  `{ categories: [...], series: [{ name, values: [...] }] }` and coerce values to finite numbers or null.
+- A table maps chart type to a renderer function. Unknown types fall back to the default type.
+  Wrap the renderer in try/catch and show the shared error state instead of a blank panel.
+- Shared helpers: nice ticks, a frame (plot rectangle from label widths), grid, category axis,
+  legend, header, number formatter, colour mixer, tooltip. Renderers only draw marks.
+- State that must survive a redraw (zoom range, hidden series) lives on the host element and is
+  keyed by something stable (chart type plus first/last category, series name).
+- Keep metadata (type list, labels, hints, icons, palettes) in the module so pickers, validators
+  and docs read from one place.
+
+## 2. Rendering rules that avoid bugs
+- Put **concrete colours in SVG attributes**, read from the theme when drawing. CSS variables do not
+  work in exported SVG, PNG or standalone HTML. Add a light-theme option for exports.
+- Use CSS only for interaction (hover, dimming, cursor). Never for fills or strokes.
+- Hit areas use `fill="transparent"` (not `none`, which does not receive pointer events). Decorative
+  groups get `pointer-events="none"`.
+- Add the interaction overlay last so it is on top. Mark UI-only nodes with a class (for example
+  `chart-ui`) so export can strip them.
+- Bind listeners on the new `<svg>`, not on the long-lived host, or every redraw leaks listeners.
+- Give gradients unique ids from a module counter. Duplicate ids across charts break fills.
+- Measure the host's content box (minus padding). Hidden tabs report width 0, so apply a minimum
+  size and redraw when the tab becomes visible.
+- Use `viewBox` and let CSS scale the SVG, so text keeps its proportions.
+
+## 3. Layout and maths
+- Nice ticks (1, 2, 2.5, 5 x 10^n). Estimate label width as characters x font size x 0.56.
+- Category axes place marks at slot centres. Rotate labels when they do not fit, and thin them.
+- Stacked bars track positive and negative totals separately. Percent mode divides by the absolute total.
+- Lines break at null values. Optional smoothing uses monotone cubic interpolation, so it never overshoots.
+- Waterfall: running total, connector lines, and a Total bar. Treemap: squarified layout whose areas
+  sum to the rectangle. Box plot: linear-interpolated quartiles with 1.5 x IQR whiskers. Sankey: scale
+  both columns with the same flow-to-pixel factor.
+
+## 4. Interaction
+- Crosshair: one transparent rect over the plot, map the pointer to a category index, draw a band and
+  hover markers, and show one tooltip with every series.
+- Brush zoom: pointer down, move and up on the same rect with pointer capture. Convert the dragged
+  range to absolute indices, store it on the host, redraw, and add a Reset zoom button.
+- Legend: click toggles a series (keep at least one visible), hover dims the others via `data-s` attributes.
+
+## 5. Export
+- SVG: clone the node, set `xmlns`, `width`/`height` from the viewBox, `font-family`, add a
+  background rect, and remove UI-only nodes.
+- PNG: serialise the SVG, load it into an `Image` through a `data:` URL, draw it on a canvas at 2x, and
+  call `toBlob`. Reject with a readable message on failure.
+
+## 6. Tests
+- Pure helpers (ticks, quantiles, treemap area, path building, formatters) run in Node with no DOM.
+- A jsdom smoke test renders every type x data shape (single, multi, negative, numeric X) x compact
+  and fails if the markup contains `NaN`, `undefined` or `Infinity`.
+- Then check in a real browser: hover, drag zoom, legend toggle, exports, both themes, console errors
+  (see the `web-ui-testing` skill).
+- A parity test asserts that the type list in the engine equals the list the server validates.
+
+## Pitfalls
+- Redrawing from inside a redraw (zoom handler) without clearing the old tooltip.
+- Using `innerHTML` to copy a chart: listeners are lost. Strip UI nodes first.
+- Text colours taken from the page theme inside an export that is placed on a white page.
+"""
+
+FRONTEND_MODULE_EXTRACTION_SKILL = """---
+name: frontend-module-extraction
+description: Safely replace or split code inside a very large frontend file and wire a new static asset end to end - exact-match edits, a thin compatibility wrapper, load order, server allowlist, installer, tests, i18n and docs. (中文：安全拆分大型前端文件，并完整接入新的静态资源。)
+when_to_use: One script or stylesheet has grown huge and needs a new module, or you add a .js/.css file that must be served, packaged and loaded in the right order.
+---
+
+# Frontend module extraction
+
+Large single-file frontends break in quiet ways: duplicate declarations, a forgotten allowlist,
+a script that loads in the wrong order. Work in small, verifiable steps.
+
+**Tools in this app:** `grep`, `read_file`, `edit_file`, `write_file`, `run_command`, `run_tests`, `lint`.
+
+## 1. Map the territory
+- `grep` every caller of the functions you will replace, plus the constants and CSS classes they use.
+  Note which ones are used only inside the block you are removing.
+- Read the exact lines to be replaced with `read_file` and a line range. Do not edit from memory.
+
+## 2. Design the seam
+- Expose the new module as one object (for example `window.StudioCharts`) with a small API.
+- Keep a thin wrapper with the old function name in the old file, so callers do not change.
+- Decide where shared data lives (metadata lists, palettes) and have the old code read it from the module.
+- Keep the input and output data shapes unchanged.
+
+## 3. Replace in small steps
+- Use `edit_file` with an exact `old_str`. For a large block, replace one function (or a few) per edit.
+- Delete a helper only after `grep` shows no remaining user. Re-grep after each removal.
+- Watch for `const` and `class` redeclaration: moving a list into a new module while leaving the old
+  `const` behind is a SyntaxError.
+- Remove dead CSS rules and export-only copies of styles that no longer match the markup.
+
+## 4. Wire a new static asset (checklist)
+- [ ] File created next to its siblings
+- [ ] `<script src defer>` placed **before** the script that uses it
+- [ ] Server: the GET route list **and** the asset handler allowlist (both places)
+- [ ] Installer or package file list
+- [ ] Tests: the file exists, loads before its consumer, and is named in the server and installer
+- [ ] i18n dictionary entries for every new visible string, in every language
+- [ ] README file tree, user docs and the changelog
+
+## 5. Verify
+- Syntax: `node --check <file>` for every changed script.
+- Run the related tests with `run_tests`, and `lint` for Python.
+- Load the page and read the console: no errors on startup, then exercise every surface that
+  uses the module (see the `web-ui-testing` skill).
+
+## Pitfalls
+- A console may show UTF-8 text as garbage (mojibake). Do not conclude the file is corrupt from console
+  output. Edit files only with the edit tools.
+- A stale cached script: hard-refresh, or restart the server that serves it.
+- Two copies of the same list (module and server) drifting apart: add a parity test.
+- Large unrelated reformatting in the same change makes the diff unreviewable.
+"""
+
+LLM_STRUCTURED_OUTPUT_SKILL = """---
+name: llm-structured-output
+description: Make AI features that return JSON reliable - define allowed values once, share them between prompt and validator, extract and sanitise the output, clamp lengths, drop unknown ids, fall back safely and test the failure cases. (中文：让 AI 的 JSON 输出可校验、可回退、可测试。)
+when_to_use: Adding or changing a feature where a model returns JSON or choices that the app will render, save or execute (charts, SQL, plans, automations, forms).
+---
+
+# LLM structured output
+
+Treat model output as untrusted user input that happens to be well formatted most of the time.
+
+**Tools in this app:** `grep`, `read_file`, `edit_file`, `run_tests`, `lint`.
+
+## 1. One source of truth
+- Define each enumeration once (for example the tuple of chart types) and build both the prompt text
+  and the validator from it. Never maintain two hand-typed lists.
+- If the frontend has its own list, add a test that compares it with the server's list.
+- Prompt strings that use `%` formatting must not contain other literal percent signs.
+
+## 2. Prompt
+- Give the exact JSON shape, the allowed values, short rules for choosing between them, and "return
+  JSON only".
+- Send the minimum context: schema, a small sample and the user's request. Never send secrets or the full data.
+
+## 3. Parse
+- Accept fenced JSON and surrounding prose by extracting the first valid object. Reject anything else
+  with a clear error.
+
+## 4. Normalise (never trust the shape)
+- Whitelist enumerations and fall back to a safe default.
+- Coerce types, clamp string lengths and cap list sizes. Drop unknown keys.
+- Resolve references (asset ids, column names) against the real lists. Drop or repair unknown ones.
+- Anything executable (SQL, shell, file paths) is re-validated by a server-side guard that fails closed.
+
+## 5. Use the result
+- Show the user what the AI chose and let them edit it. Applying it must be undoable.
+- Errors are plain words with a retry. Do not silently apply a partial result.
+- Record the model and elapsed time for support, but not the secrets or the data.
+
+## 6. Tests
+- A valid result passes through unchanged.
+- An unknown enum falls back, a missing field gets its default, and an oversized field is clamped.
+- Unknown ids are dropped, and unsafe SQL is blocked.
+- The prompt and the validator list the same values.
+
+## Pitfalls
+- Adding a value to the UI and the prompt but not to the validator, so it silently falls back.
+- Trusting model-supplied ids or paths.
+- Long free-text fields that overflow the layout: clamp them when you save, not only when you display them.
+"""
+
 
 # Folder name -> SKILL.md text, in display order (skill-creator stays first).
 BUILTIN_SKILLS = {
@@ -627,4 +909,8 @@ BUILTIN_SKILLS = {
     "code-review": CODE_REVIEW_SKILL,
     "safe-file-operations": SAFE_FILE_OPERATIONS_SKILL,
     "app-troubleshooting": APP_TROUBLESHOOTING_SKILL,
+    "data-visualization-design": DATA_VISUALIZATION_DESIGN_SKILL,
+    "svg-chart-engine": SVG_CHART_ENGINE_SKILL,
+    "frontend-module-extraction": FRONTEND_MODULE_EXTRACTION_SKILL,
+    "llm-structured-output": LLM_STRUCTURED_OUTPUT_SKILL,
 }

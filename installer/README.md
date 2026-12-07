@@ -46,6 +46,10 @@ SQL Server and Access additionally need the matching 64-bit ODBC driver on the t
 Oracle connects in Thin mode without an Oracle Client. The app detects a missing driver and shows
 the same command under **Data Studio → Add source**, so the dialog is the easiest route.
 
+**Take a first look.** After the first launch, open **Data Studio** (database icon in the activity
+rail) and click **Demo** to load a four-database insurance workspace — no API key required. A
+90-second tour of all seven tabs is in the [Data Studio guide](../docs/data-studio.md).
+
 ## Requirements
 
 **End-user machine**
@@ -81,8 +85,8 @@ the same command under **Data Studio → Add source**, so the dialog is the easi
 Output:
 
 ```text
-dist\KungFuWhale-Setup-0.4.6.exe
-dist\KungFuWhale-Setup-0.4.6.exe.sha256
+dist\KungFuWhale-Setup-0.5.0.exe
+dist\KungFuWhale-Setup-0.5.0.exe.sha256
 ```
 
 The script stages the payload, compiles the tray launcher, compresses the payload into the setup
@@ -135,7 +139,7 @@ the build machine.
   </tr>
 </table>
 
-Double-click `KungFuWhale-Setup-0.4.6.exe` and accept the Windows UAC prompt. Setup requests
+Double-click `KungFuWhale-Setup-0.5.0.exe` and accept the Windows UAC prompt. Setup requests
 administrator rights so it can write to Program Files or any drive (for example `D:\KungFuWhale`).
 
 1. Welcome and Apache-2.0 license.
@@ -182,9 +186,9 @@ instead of reinstalling:
 The same commands work from a terminal:
 
 ```powershell
-KungFuWhale-Setup-0.4.6.exe /uninstall                     # interactive
-KungFuWhale-Setup-0.4.6.exe /uninstall /silent             # silent, removes user data
-KungFuWhale-Setup-0.4.6.exe /uninstall /silent /keepdata   # keeps .env, sessions, checkpoints
+KungFuWhale-Setup-0.5.0.exe /uninstall                     # interactive
+KungFuWhale-Setup-0.5.0.exe /uninstall /silent             # silent, removes user data
+KungFuWhale-Setup-0.5.0.exe /uninstall /silent /keepdata   # keeps .env, sessions, checkpoints
 
 uninstall.exe /uninstall                                   # equivalent, from <install>
 ```
@@ -198,7 +202,7 @@ uninstall confirmation keeps the API key, sessions and checkpoints by default:
 ## Silent installation and deployment
 
 ```powershell
-KungFuWhale-Setup-0.4.6.exe /silent /dir="D:\KungFuWhale" `
+KungFuWhale-Setup-0.5.0.exe /silent /dir="D:\KungFuWhale" `
     /python="C:\Users\me\AppData\Local\Programs\Python\Python312\python.exe" `
     /mirror=tsinghua /desktop=1 /startmenu=1 /log="C:\Temp\kfw-install.log"
 ```
@@ -267,15 +271,15 @@ that every URL is on `gitee.com` and that the manifest version matches the relea
 
 ```json
 {
-  "version": "0.4.6",
-  "tag": "v0.4.6",
+  "version": "0.5.0",
+  "tag": "v0.5.0",
   "channel": "stable",
   "published_at": "2026-11-29T20:00:00+00:00",
-  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.6",
+  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.5.0",
   "notes": "Release notes markdown…",
   "installer": {
-    "filename": "KungFuWhale-Setup-0.4.6.exe",
-    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.4.6.exe",
+    "filename": "KungFuWhale-Setup-0.5.0.exe",
+    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.5.0.exe",
     "sha256": "…64 hex characters…",
     "size": 901234
   },
@@ -303,7 +307,7 @@ If it is absent, the UI marks the build as unsigned and warns that Smart App Con
 5. Commit the release changes, create the annotated tag, and push `master` + `develop` + the tag.
 6. Set `GITEE_TOKEN` (a Gitee token with repo/release permissions) and publish:
    ```powershell
-   python tools/publish_release.py --version 0.4.6
+   python tools/publish_release.py --version 0.5.0
    ```
    The script creates/updates the Gitee release, uploads the installer and checksum, builds
    `latest.json` with the returned attachment URL, and uploads it. Use `--dry-run` to validate paths
@@ -424,9 +428,10 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 - 默认安装到 `C:\Program Files\KungFuWhale`，安装时请求管理员权限；可在位置页选择任意磁盘的父文件夹（例如 `D:\` 会自动创建 `D:\KungFuWhale`）。
 - 安装程序会为当前 Windows 账户授予安装目录写入权限（用于 `.env`、会话、检查点与日志）。
 - Data Studio 的 SQLite / CSV / JSON / XLSX 数据源开箱即用；SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet 为可选连接器，安装后在安装目录中执行 `& "$env:ProgramFiles\KungFuWhale\runtime\Scripts\pip.exe" install -r "$env:ProgramFiles\KungFuWhale\requirements-data.txt"` 即可（SQL Server / Access 还需匹配的 64 位 ODBC 驱动）。
-- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.4.6.exe /uninstall`。
-- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.4.6.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
-- 静默卸载：`KungFuWhale-Setup-0.4.6.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
+- 初次体验：安装后打开 Data Studio（活动栏数据库图标），点击**演示**即可载入四库保险销售工作区，无需 API Key；七个标签页的 90 秒导览见 [Data Studio 指南](../docs/data-studio.md)。
+- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.5.0.exe /uninstall`。
+- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.5.0.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
+- 静默卸载：`KungFuWhale-Setup-0.5.0.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
 - **正式发布必须签名**：未签名的安装包会被 Windows 11 Smart App Control 拦截。使用
   `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。
 - 自检：在**管理员 PowerShell** 中运行 `installer\test_install.ps1 -SkipDeps -PrepareVenv`。

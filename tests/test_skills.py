@@ -351,7 +351,13 @@ def test_builtin_skill_texts_are_well_formed(tmp_path, monkeypatch):
     _isolated_home(tmp_path, monkeypatch, builtins=True)
     names = set(skills.BUILTIN_SKILLS)
     assert {"web-feature-delivery", "ui-ux-polish", "web-ui-testing", "safe-file-operations",
-            "app-troubleshooting"} <= names
+            "app-troubleshooting", "data-visualization-design", "svg-chart-engine",
+            "frontend-module-extraction", "llm-structured-output"} <= names
+    # The newer skills carry a short Chinese gist in their description for Chinese-speaking users.
+    for folder in ("data-visualization-design", "svg-chart-engine",
+                   "frontend-module-extraction", "llm-structured-output"):
+        description = skills.parse_frontmatter(skills.BUILTIN_SKILLS[folder])[0]["description"]
+        assert re.search(r"[\u4e00-\u9fff]", description), folder
     for folder, text in skills.BUILTIN_SKILLS.items():
         assert text.startswith("---\n"), folder
         frontmatter, body = skills.parse_frontmatter(text)

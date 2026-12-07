@@ -6,8 +6,20 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
+Highlights: the new **Data Studio** analytics workspace, local **skills**, interactive **visual
+tests**, checkpoint management and a redesigned README and cover.
+
 ### Added
 
+- **Checkpoint management** — the checkpoint panel gains a selection mode: tick rows (or **All**),
+  see the selected count, and delete the whole selection in one confirmed request. The new batch
+  `POST /api/checkpoint/delete` accepts `ids` (the legacy `id` shape still works), updates the
+  index once, rejects forged/foreign ids and cleans up a folder's snapshot storage when its last
+  checkpoint is deleted. The list itself is easier to scan: a header count with total snapshot
+  size, relative times with the exact timestamp and size in tooltips, an **Auto** badge, and
+  compact restore/delete icon buttons. Single delete and restore are unchanged.
 - **Data Studio chart engine and visual refresh** — a new dependency-free SVG engine
   (`studio_charts.js`) now draws every chart in the SQL Visual, Pivot Chart, Dashboard, Analysis
   exhibits and exports. Twenty chart types: column, bar, stacked, 100% stacked, combo (dual axis),
@@ -19,6 +31,11 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
   palette, labels and export controls, numeric result headers align with their cells, and a shared
   "modern BI" style layer (radius, elevation, focus rings, card surfaces) unifies every tab in
   light and dark themes. AI chart and insight prompts know the new types.
+- **Four new built-in skills** — `data-visualization-design`, `svg-chart-engine`,
+  `frontend-module-extraction` and `llm-structured-output` (with short Chinese summaries in their
+  descriptions), distilled from the Data Studio chart work. `web-ui-testing` gains matrix
+  verification of visual components (jsdom smoke tests, system-browser screenshots, contact
+  sheets), and `ui-ux-polish` gains guidance for analytics and dashboard screens.
 - **Interactive visual tests** — `visual_test` now drives web pages in a real headless browser
   instead of taking one static screenshot: it scrolls each page segment by segment (the window or
   the app's main scroll container), auto-explores menus, tabs and dialog triggers (only controls
@@ -87,6 +104,10 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
   the activity rail and still applies to the whole application, including Data Studio. Data Studio
   gains a complete English → Simplified Chinese layer (`studio_i18n.js` + `studio_zh.js`) with live
   switching; user data (asset, dataset and field names) is deliberately left untranslated.
+- **Help lives on the rail logo** — the generic "?" button is gone from the activity rail. The
+  Kung Fu Whale logo at the top-left is now a real button (hover, active and focus-visible states,
+  localized "Help" tooltip/aria-label) and opens the same welcome guide, so the brand mark is the
+  single help entry point.
 - **Follow-system theme** — System / Light / Dark are available in **Settings → General** and in a
   three-option menu on the rail theme button; System reacts to OS theme changes.
 - **Dashboard canvas** — the Data Studio dashboard is now a fully customisable canvas. Snap to 12,
@@ -129,6 +150,15 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ### Documentation
 
+- **Redesigned cover and introduction** — new English and Chinese covers (`docs/assets/hero-*.jpg`)
+  show the coding assistant and Data Studio side by side, and both READMEs now open with an
+  overview of the two halves of the app. The READMEs are reorganised (Overview, Demo, Quick start,
+  Capabilities, Data Studio, Models, Architecture, Development, Privacy, Troubleshooting) and use a
+  small monochrome SVG icon set (`docs/assets/icons/`) instead of emoji.
+- **Data Studio tour** — a 90-second recorded tour of all seven tabs on the insurance demo
+  (`docs/assets/studio-tour-{en,zh}.gif` / `.mp4`) and a per-tab screenshot gallery in the READMEs
+  and the Data Studio guide; the installer guide points new users to the demo.
+- The architecture diagram, privacy notes and troubleshooting table now cover Data Studio.
 - Tighten the Chinese and English READMEs, installer guide, policies and release notes.
 - Replace the slideshow GIFs with real, captioned game-building recordings in both languages.
 - Refresh the hero banners and screenshot gallery, including dark-theme voice input,
