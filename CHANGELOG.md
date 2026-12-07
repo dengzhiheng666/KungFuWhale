@@ -10,7 +10,7 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ### Added
 
-- **Six new built-in skills** (17 in total, each with a short Chinese gist in its description),
+- **Six new built-in skills** (17 in total; the ten newest carry a short Chinese gist),
   distilled from real release and documentation work: `clarify-before-acting` (when and how to
   ask with `ask_user`), `release-preparation` (single-source version bump, changelog and notes,
   annotated tag, installer build and checksum, no push without approval), `readme-docs-polish`
