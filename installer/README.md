@@ -25,10 +25,26 @@ modified. This keeps the download at ~1 MB instead of bundling a 200 MB Python r
 | Add/Remove Programs entry | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KungFuWhale` |
 | API key (optional) | `<install>\.env` |
 | Sessions / checkpoints | `<install>\.sessions`, `<install>\.checkpoints`, `<install>\.memory.json` |
+| Data Studio workspace | `<install>\.kungfu-studio` (saved workspace, exports, uploads and demo databases) |
+| Local skills | `<install>\.kungfu\skills`; global skills and enable state live in `%USERPROFILE%\.kungfu\skills` and `%USERPROFILE%\.kungfu\skills.json` |
+| Visual-test evidence | `<install>\.visual_tests` (screenshots, logs and reports produced by `visual_test`) |
 | Launcher and server logs | `<install>\logs` (last 10 app logs) |
 
 The install folder is writable by the installing Windows account (ACL applied by setup); the local
 service continues to listen on `127.0.0.1` only.
+
+Data Studio's SQLite, CSV/TSV/TXT, JSON/JSONL and XLSX sources work out of the box. The optional
+SQL Server, Oracle, Access, Trino, PostgreSQL, MySQL and Parquet connectors are **not** installed by
+default — the base install stays dependency-light. Install the connector pack that ships in the
+install folder into the app's private runtime:
+
+```powershell
+& "$env:ProgramFiles\KungFuWhale\runtime\Scripts\pip.exe" install -r "$env:ProgramFiles\KungFuWhale\requirements-data.txt"
+```
+
+SQL Server and Access additionally need the matching 64-bit ODBC driver on the target machine;
+Oracle connects in Thin mode without an Oracle Client. The app detects a missing driver and shows
+the same command under **Data Studio → Add source**, so the dialog is the easiest route.
 
 ## Requirements
 
@@ -407,6 +423,7 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 - 安装条件：目标电脑需要 **Python 3.12+**；安装程序会创建独立虚拟环境，不改动系统 Python。
 - 默认安装到 `C:\Program Files\KungFuWhale`，安装时请求管理员权限；可在位置页选择任意磁盘的父文件夹（例如 `D:\` 会自动创建 `D:\KungFuWhale`）。
 - 安装程序会为当前 Windows 账户授予安装目录写入权限（用于 `.env`、会话、检查点与日志）。
+- Data Studio 的 SQLite / CSV / JSON / XLSX 数据源开箱即用；SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet 为可选连接器，安装后在安装目录中执行 `& "$env:ProgramFiles\KungFuWhale\runtime\Scripts\pip.exe" install -r "$env:ProgramFiles\KungFuWhale\requirements-data.txt"` 即可（SQL Server / Access 还需匹配的 64 位 ODBC 驱动）。
 - 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.4.6.exe /uninstall`。
 - 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.4.6.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
 - 静默卸载：`KungFuWhale-Setup-0.4.6.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。

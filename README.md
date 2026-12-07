@@ -41,7 +41,7 @@
 - 🎙️ **语音与媒体**：听写、转写、朗读，以及旁白 + 分镜合成 MP4，都在对话里完成。
 - 🛡️ **你说了算**：文件读写限制在所选目录；Plan / Ask / Agent 三档权限，修改前自动创建检查点。
 - 📊 **账目透明**：每条回答显示用时与费用，余额、速度与 Token 用量实时更新。
-- 🪶 **轻到可以改**：后端只依赖标准库、`openai` 与内置 FFmpeg；前端单文件、无构建；Windows 可一键安装。
+- 🪶 **轻到可以改**：后端只依赖标准库、`openai` 与内置 FFmpeg；前端无构建（主界面单文件 + Data Studio 静态资源）；Windows 可一键安装。
 
 ---
 
@@ -105,7 +105,8 @@ python app.py
 
 1. **连接 DeepSeek**：粘贴 API Key 并测试连接（应用内填写的密钥只保存在内存中）。
 2. **选择工作文件夹**：Agent 只在该目录内读写文件。
-3. **开始对话**：选择模型与权限模式，输入或用麦克风说出需求；首次使用会有五步新手引导。
+3. **开始对话**：选择模型与权限模式，输入或用麦克风说出需求；首次使用会有简短引导与分步导览。
+4. **打开 Data Studio**：点击最左侧活动栏中的数据库图标，添加 CSV / SQLite 或连接数据库，在**数据管理**中浏览表结构、数据与跨库关系图，或使用 SQL、Pivot、Dashboard、AI 分析与自动化。
 
 > 💡 复制 `.env.example` 为 `.env` 并填入 `DEEPSEEK_API_KEY`，启动时自动加载；端口被占用时运行 `python app.py --port 8080`。
 >
@@ -119,14 +120,16 @@ python app.py
 | --- | --- |
 | **对话与 Agent** | 流式回答与思考链、多会话历史、编辑问题后重新生成。历史会话保存完整上下文，换目录或模式后仍能接着问；回答结束后推荐最多 4 个追问，点击即发送。 |
 | **工程闭环** | 读写/编辑/删除文件、grep、glob、lint、pytest、冒烟测试、后台命令与终端；修改前自动创建检查点，一键恢复。 |
-| **视觉验证** | `visual_test` 启动应用、截图并交给视觉模型审查；测试窗口实时显示、结束后自动关闭，截图存入对话。 |
+| **技能（Skills）** | 在设置中管理可复用的 `SKILL.md` 指令包：支持项目 `.kungfu/skills`、全局 `~/.kungfu/skills` 与 Claude 兼容目录；Agent 先读取紧凑目录，按需通过 `load_skill` 加载完整指令与资源，可逐个启用/禁用。详见 [技能指南](docs/skills.md)。 |
+| **视觉验证** | `visual_test` 启动应用，在真实浏览器中滚动整页、点开菜单/标签页/对话框（仅打开型控件；销毁类会跳过）并执行指定交互步骤，报告加载与响应耗时、控制台与网络错误，截图交给视觉模型审查；测试窗口实时显示、结束后自动关闭，截图存入对话。 |
 | **语音输入与 ASR** | 输入框麦克风录音（单次约 2 分钟），自动识别语言、纠错并整理成提示词，**不会自动发送**，可一键恢复原文；音频附件自动转写。 |
 | **TTS 与媒体成片** | 回答可朗读（Stella / Tide），长文先确认费用、音频缓存不重复计费。Agent 用 `speech_to_text` 转写音视频（自动切分、最长 30 分钟、带时间戳），`text_to_speech` 生成旁白，`compose_media` 合成 MP4。 |
 | **文件与上下文** | Files API 管理（上传、检索、删除、去重、过期）；拖拽附件、`#` 引用工作区文件；回答中的路径可点击，直接查看代码、Office、PDF、图片、音视频。 |
 | **Notebook** | VS Code 风格 `.ipynb`：持久内核、流式输出、中断/重启、失败单元一键 AI 修复；支持 Python、HTML、Markdown、SQL、Node.js、Bash、PowerShell、TypeScript、R、Julia、C/C++、Go、Rust、Java 等。 |
 | **数据与预览** | 60+ 语言高亮；CSV/TSV 表格；SVG、PDF、Excel、Word 预览；SQLite 表结构、数据与关系图；文件差异。 |
+| **Data Studio** | VS Code 风格活动栏中的一体化数据工作室：数据库工具风格的**数据管理**（表浏览、按字段类型筛选并支持 AND/OR、字段与键、跨库关系图，可将筛选视图转为 SQL）、SQL 编辑器、Pivot 表、Pivot 图、可拖拽 Dashboard、AI 分章节分析报告与自动化；支持 SQLite、CSV/TSV/TXT、JSON、XLSX，以及可选 SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL 连接器。内置可一键加载的保险销售月度分析演示，含 4 个相互关联的 SQLite 数据库。工作区产物保存在 `.kungfu-studio/`。详见 [Data Studio 指南](docs/data-studio.md)。 |
 | **安装与更新** | Windows 安装程序 + 托盘启动器；启动时及每 6 小时检查 Gitee Releases，校验 SHA-256 与签名后一键更新并自动重连。 |
-| **界面** | 中英双语、明暗主题、五步新手引导、模型快速切换；状态栏实时显示 API 状态、余额与费用。 |
+| **界面** | 中英双语（含 Data Studio）、跟随系统/浅色/深色主题、15 步新手引导（含保险演示与跨库关系图）、模型快速切换；状态栏实时显示 API 状态、余额与费用。 |
 
 ---
 
@@ -147,7 +150,7 @@ python app.py
   </tr>
   <tr>
     <td align="center"><img src="docs/assets/feature-pdf.jpg" alt="PDF 与 Office 文件预览"><br/><sub><b>交付物预览</b> — PDF、Office、图片与音视频在编辑器内查看</sub></td>
-    <td align="center"><img src="docs/assets/tour-zh.png" alt="新手引导：聚光灯与进度"><br/><sub><b>新手引导</b> — 五步聚光灯导览，可关闭或从帮助中重播</sub></td>
+    <td align="center"><img src="docs/assets/tour-zh.png" alt="新手引导：聚光灯与进度"><br/><sub><b>新手引导</b> — 聚光灯分步导览（含演示关系图），可关闭或从帮助中重播</sub></td>
   </tr>
 </table>
 
@@ -193,7 +196,7 @@ flowchart LR
 
 - **Agent 循环**：模型 → 工具 → 结果 → 模型；SSE 实时推送思考、工具调用、阶段进度、截图与媒体产物。
 - **工具在本地执行**：文件、shell、lint、测试、SQLite、OCR、视觉测试，命令只在工作目录中运行。
-- **单文件前端**：`index.html` 承载聊天、编辑器、终端、Notebook、数据库、语音与设置，无构建步骤。
+- **单文件前端**：`index.html` 承载聊天、编辑器、终端、Notebook、数据库、语音与设置，无构建步骤；Data Studio 以无构建的 `studio.js` / `studio.css` 加载，并用 `studio_i18n.js` / `studio_zh.js` 提供中英双语。
 
 <details>
 <summary><b>📁 项目结构</b></summary>
@@ -203,6 +206,8 @@ kungfu-whale/
 ├── app.py                  # 启动入口、端口管理
 ├── server.py               # HTTP 路由、SSE、文件/终端/Notebook/语音/媒体服务
 ├── agent.py                # Agent 循环、工具调度、权限、Auto 路由
+├── skills.py               # 本地技能发现、目录注入、load_skill 与启用状态
+├── builtin_skills.py       # 内置默认技能（skill-creator 与 Web/App 编程技能）
 ├── common.py               # 共享状态、Token 估算、上下文压缩
 ├── config.py               # 模型、定价、提示词、权限与工具配置
 ├── files_api.py            # DeepSeek Files API 客户端与去重缓存
@@ -212,11 +217,18 @@ kungfu-whale/
 ├── session.py              # Agent 会话持久化
 ├── notebook*.py            # Notebook 内核、驱动、魔法命令与语言注册
 ├── python_env.py           # Python 环境探测
+├── studio_data.py          # Data Studio 数据源、文件导入、只读 SQL、工作区持久化
+├── studio_catalog.py       # 数据管理目录、行数统计与跨库关联推断
+├── studio_ai.py            # Data Studio AI 提示词、结构化输出与校验
+├── studio_demo.py          # 保险演示数据库与预置工作区生成
+├── studio.css / studio.js  # Data Studio 无构建前端
+├── studio_charts.js        # Data Studio SVG 图表引擎（20 种图表、缩放、导出）
+├── studio_i18n.js / studio_zh.js  # Data Studio 中文本地化运行时与词典
 ├── index.html              # 单页前端
 ├── tools/                  # 文件、shell、db、lint、测试、网页、OCR、视觉、ASR、TTS、媒体工具
 ├── installer/              # Windows 安装程序与托盘启动器（C#）
 ├── tests/                  # 测试套件（无需联网）
-└── docs/                   # README 素材与版本说明
+└── docs/                   # README 素材、Data Studio / 技能指南与版本说明
 ```
 
 </details>
@@ -227,10 +239,12 @@ kungfu-whale/
 
 ```bash
 python -m pip install pytest
-python -m pytest            # 128 项测试，无需 API Key 或网络
+python -m pytest            # 369 项测试，无需 API Key 或网络
 ```
 
-测试覆盖 Agent 安全边界、Auto 路由、连接检测、会话上下文、Notebook、TTS、ASR、Files API、媒体合成、视觉测试与更新逻辑。项目保持“零框架”：后端标准库 + `openai` + 内置 FFmpeg，前端无构建步骤。
+测试覆盖 Agent 安全边界、Auto 路由、连接检测、会话上下文、Notebook、本地技能、TTS、ASR、Files API、媒体合成、视觉测试、Data Studio 数据引擎与数据目录、更新逻辑。项目保持“零框架”：后端标准库 + `openai` + 内置 FFmpeg，前端无构建步骤。
+
+**Data Studio 可选连接器**（SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet）默认不安装，按需运行 `pip install -r requirements-data.txt`；应用会检测缺失驱动并显示安装指引。
 
 ---
 

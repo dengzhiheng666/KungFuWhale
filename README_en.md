@@ -41,7 +41,7 @@ An open-source, self-hosted AI coding assistant powered by DeepSeek: it screensh
 - 🎙️ **Voice and media**: dictation, transcription, read-aloud, and narration + storyboard → MP4, all inside the conversation.
 - 🛡️ **You stay in control**: file access stays inside the folder you choose; Plan / Ask / Agent modes, with a checkpoint before every edit.
 - 📊 **Transparent costs**: time and cost under every answer; balance, speed and token usage update live.
-- 🪶 **Small enough to hack on**: the backend needs only the standard library, `openai` and bundled FFmpeg; the frontend is one HTML file with no build step; Windows gets a one-click installer.
+- 🪶 **Small enough to hack on**: the backend needs only the standard library, `openai` and bundled FFmpeg; the frontend is build-free (one main HTML file plus Data Studio static assets); Windows gets a one-click installer.
 
 ---
 
@@ -105,7 +105,8 @@ Your browser opens **http://127.0.0.1:8888**:
 
 1. **Connect DeepSeek** — paste your API key and test the connection (keys entered in the app stay in memory only).
 2. **Pick a working folder** — the agent reads and writes only inside it.
-3. **Start chatting** — choose a model and permission mode, then type or speak your request; a five-step tour guides your first run.
+3. **Start chatting** — choose a model and permission mode, then type or speak your request; a short onboarding flow and the guided tour get you started.
+4. **Open Data Studio** — click the database icon in the new activity rail, add a CSV / SQLite source or connect a warehouse, then browse tables and cross-database relationships in **Data Manager** or work in SQL, pivots, dashboards, AI analysis and automations.
 
 > 💡 Copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` to load it at startup. If the port is busy, run `python app.py --port 8080`.
 >
@@ -119,14 +120,16 @@ Your browser opens **http://127.0.0.1:8888**:
 | --- | --- |
 | **Chat &amp; agent** | Streaming answers with reasoning, multi-session history, edit a question and regenerate. History chats keep their full context, so follow-ups work after changing folder or mode; up to four follow-up suggestions appear after each answer — click to send. |
 | **Engineering loop** | Read/write/edit/delete files, grep, glob, lint, pytest, smoke tests, background commands and a terminal; automatic checkpoints before edits with one-click restore. |
-| **Visual verification** | `visual_test` launches the app, captures screenshots and has a vision model review them; the test window is shown live, closes automatically, and screenshots stay in the chat. |
+| **Skills** | Manage reusable `SKILL.md` instruction packs in Settings: project `.kungfu/skills`, global `~/.kungfu/skills` and Claude-compatible folders. The agent gets a compact catalog and loads full instructions/resources on demand via `load_skill`, with per-skill enable/disable. See the [skills guide](docs/skills.md). |
+| **Visual verification** | `visual_test` launches the app and drives it in a real browser — scrolling whole pages, opening menu/tab/dialog triggers (opening controls only; destructive-looking ones are skipped) and running scripted steps — reports load and response timings plus console/network errors, and has a vision model review every screenshot; the test window is shown live, closes automatically, and screenshots stay in the chat. |
 | **Voice input &amp; ASR** | Record from the composer (~2 min per take); language detection, correction and polishing into a prompt that is **never sent automatically**, with one-click restore of the raw transcript; audio attachments are transcribed automatically. |
 | **TTS &amp; media** | Read any answer aloud (Stella / Tide) with cost confirmation for long text and per-answer caching. Agents use `speech_to_text` for audio/video (auto-split, up to 30 min, timestamped), `text_to_speech` for narration and `compose_media` for MP4s. |
 | **Files &amp; context** | Files API manager (upload, retrieve, delete, dedupe, expiry); drag-and-drop attachments and `#` workspace references; file paths in answers open code, Office, PDF, image and media viewers. |
 | **Notebooks** | VS Code-style `.ipynb`: persistent kernel, streaming output, interrupt/restart and one-click AI fix for failed cells; Python, HTML, Markdown, SQL, Node.js, Bash, PowerShell, TypeScript, R, Julia, C/C++, Go, Rust, Java and more. |
 | **Data &amp; preview** | Highlighting for 60+ languages; CSV/TSV grids; SVG, PDF, Excel and Word preview; SQLite schema, data and relationship diagrams; file diffs. |
+| **Data Studio** | A VS Code-style activity rail opens an integrated analytics studio: a database-tool style **Data Manager** (table browser, type-aware per-column filters with AND/OR, schema and keys, cross-database relationship map, and a filtered view that converts to SQL), SQL editor, pivot tables, linked pivot charts, a drag-and-resize dashboard, AI-written section-by-section analyses and automations. Works with SQLite, CSV/TSV/TXT, JSON and XLSX; optional SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL connectors. Includes a one-click insurance-sales demo with four linked SQLite databases. Workspace artifacts live in `.kungfu-studio/`. See the [Data Studio guide](docs/data-studio.md). |
 | **Install &amp; update** | Windows installer + tray launcher; checks Gitee Releases at startup and every 6 hours, then downloads, verifies SHA-256 and signature, installs and reconnects in one click. |
-| **Interface** | Chinese/English UI, light/dark themes, a five-step guided tour, quick model switching, and a status bar with live API state, balance and cost. |
+| **Interface** | Chinese/English UI (including Data Studio), follow-system / light / dark themes, a 15-step guided tour with the full insurance demo and cross-database map, quick model switching, and a status bar with live API state, balance and cost. |
 
 ---
 
@@ -147,7 +150,7 @@ Your browser opens **http://127.0.0.1:8888**:
   </tr>
   <tr>
     <td align="center"><img src="docs/assets/feature-pdf.jpg" alt="PDF and Office preview"><br/><sub><b>Deliverable preview</b> — PDF, Office, images and media open in the editor</sub></td>
-    <td align="center"><img src="docs/assets/tour-en.png" alt="Guided tour with spotlight and progress"><br/><sub><b>Guided tour</b> — five spotlight steps; opt out or replay from Help</sub></td>
+    <td align="center"><img src="docs/assets/tour-en.png" alt="Guided tour with spotlight and progress"><br/><sub><b>Guided tour</b> — spotlight steps, including the demo relationship map; opt out or replay from Help</sub></td>
   </tr>
 </table>
 
@@ -193,7 +196,7 @@ flowchart LR
 
 - **Agent loop**: model → tools → results → model; SSE streams reasoning, tool calls, phase progress, screenshots and media artifacts.
 - **Tools run locally**: files, shell, lint, tests, SQLite, OCR and visual tests; commands run only inside the working folder.
-- **Single-file frontend**: `index.html` hosts chat, editor, terminal, notebooks, database, voice and settings — no build step.
+- **Single-file frontend**: `index.html` hosts chat, editor, terminal, notebooks, database, voice and settings — no build step. Data Studio loads as build-free `studio.js` / `studio.css` assets, with `studio_i18n.js` / `studio_zh.js` providing its Chinese UI layer.
 
 <details>
 <summary><b>📁 Project layout</b></summary>
@@ -203,6 +206,8 @@ kungfu-whale/
 ├── app.py                  # entry point, port management
 ├── server.py               # HTTP routes, SSE, files/terminal/notebook/voice/media services
 ├── agent.py                # agent loop, tool dispatch, permissions, Auto routing
+├── skills.py               # local skill discovery, catalog, load_skill and enable state
+├── builtin_skills.py       # built-in default skills (skill-creator + web/app programming set)
 ├── common.py               # shared state, token estimates, context compaction
 ├── config.py               # models, pricing, prompts, permissions and tool config
 ├── files_api.py            # DeepSeek Files API client and dedupe cache
@@ -212,11 +217,18 @@ kungfu-whale/
 ├── session.py              # agent session persistence
 ├── notebook*.py            # notebook kernel, driver, magics and language registry
 ├── python_env.py           # Python environment detection
+├── studio_data.py          # Data Studio sources, file import, read-only SQL, persistence
+├── studio_catalog.py       # Data Manager catalogue, row counts, cross-database link inference
+├── studio_ai.py            # Data Studio prompts, structured AI output and validation
+├── studio_demo.py          # insurance demo datasets + seeded workspace generator
+├── studio.css / studio.js  # build-free Data Studio frontend
+├── studio_charts.js        # Data Studio SVG chart engine (20 chart types, zoom, export)
+├── studio_i18n.js / studio_zh.js  # Data Studio Chinese i18n runtime + dictionary
 ├── index.html              # single-page frontend
 ├── tools/                  # file, shell, db, lint, test, web, OCR, vision, ASR, TTS, media tools
 ├── installer/              # Windows installer and tray launcher (C#)
 ├── tests/                  # test suite (offline)
-└── docs/                   # README assets and release notes
+└── docs/                   # README assets, Data Studio / skills guides and release notes
 ```
 
 </details>
@@ -227,10 +239,12 @@ kungfu-whale/
 
 ```bash
 python -m pip install pytest
-python -m pytest            # 128 tests, no API key or network needed
+python -m pytest            # 369 tests, no API key or network needed
 ```
 
-Tests cover agent safety boundaries, Auto routing, connection checks, session context, notebooks, TTS, ASR, Files API, media composition, visual tests and updates. The project stays framework-free: standard library + `openai` + bundled FFmpeg on the backend, no build step on the frontend.
+Tests cover agent safety boundaries, Auto routing, connection checks, session context, notebooks, local skills, TTS, ASR, Files API, media composition, visual tests, the Data Studio source engine and catalogue, and updates. The project stays framework-free: standard library + `openai` + bundled FFmpeg on the backend, no build step on the frontend.
+
+**Optional Data Studio connectors** (SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet) are not installed by default. Install them with `pip install -r requirements-data.txt`; the app detects missing drivers and shows the relevant setup guidance.
 
 ---
 
