@@ -352,10 +352,14 @@ def test_builtin_skill_texts_are_well_formed(tmp_path, monkeypatch):
     names = set(skills.BUILTIN_SKILLS)
     assert {"web-feature-delivery", "ui-ux-polish", "web-ui-testing", "safe-file-operations",
             "app-troubleshooting", "data-visualization-design", "svg-chart-engine",
-            "frontend-module-extraction", "llm-structured-output"} <= names
+            "frontend-module-extraction", "llm-structured-output", "clarify-before-acting",
+            "release-preparation", "readme-docs-polish", "app-demo-recording",
+            "hero-image-composition", "windows-powershell-pitfalls"} <= names
     # The newer skills carry a short Chinese gist in their description for Chinese-speaking users.
     for folder in ("data-visualization-design", "svg-chart-engine",
-                   "frontend-module-extraction", "llm-structured-output"):
+                   "frontend-module-extraction", "llm-structured-output", "clarify-before-acting",
+                   "release-preparation", "readme-docs-polish", "app-demo-recording",
+                   "hero-image-composition", "windows-powershell-pitfalls"):
         description = skills.parse_frontmatter(skills.BUILTIN_SKILLS[folder])[0]["description"]
         assert re.search(r"[\u4e00-\u9fff]", description), folder
     for folder, text in skills.BUILTIN_SKILLS.items():

@@ -899,6 +899,363 @@ Treat model output as untrusted user input that happens to be well formatted mos
 - Long free-text fields that overflow the layout: clamp them when you save, not only when you display them.
 """
 
+CLARIFY_BEFORE_ACTING_SKILL = """---
+name: clarify-before-acting
+description: Decide when to ask the user instead of guessing, and ask well - one focused question, 2-4 options, a recommended default. (中文：含糊或不可逆时先用 ask_user 提问，给出选项与推荐值。)
+when_to_use: The request is ambiguous, has several valid designs, or involves versions, deleting, pushing, publishing or spending API calls.
+---
+
+# Clarify before acting
+
+Asking is cheap; redoing work or undoing a push is not. But asking what the repo already answers
+wastes the user's time. Look first, then ask only what is still open and matters.
+
+**Tools in this app:** `ask_user`, `read_file`, `grep`, `glob`, `list_files`, `run_command`. Each
+`ask_user` call carries one question with 2-4 clickable options; the user may also type an answer
+or skip.
+
+## 1. Look before you ask
+- Read the code, config, git state and earlier messages for the answer (current version, remotes,
+  existing conventions, naming style). Only ask about what is still open.
+- State what you found in the question, so the user can see why you are asking.
+
+## 2. Ask when
+- A name, number or scope is ambiguous or surprising (for example a version jump, which files,
+  which languages).
+- Several designs are valid and cost differently (generate vs compose, rewrite vs patch).
+- The action is outward-facing or hard to undo: push, tag, publish, delete, overwrite, force,
+  anything that spends money or API calls, or touches other people's uncommitted work.
+- The user said to ask when unclear. That is an instruction, not a suggestion.
+
+## 3. Do not ask when
+- The answer is in the repo or the conversation.
+- The choice is cheap and reversible: pick the sensible default, say so in one line and continue.
+- The user already decided. Do not reopen settled questions.
+
+## 4. How to ask
+- One question per call, the most blocking one first. Related follow-ups come after the answer.
+- Offer 2-4 concrete options, put the recommended one first and mark it "(recommended)" with a
+  short consequence. Leave room for a typed answer.
+- Keep it short and specific: "Which version should this release use: 0.5.1 (recommended),
+  0.6.0 or 1.0.0?" beats "How should I handle versioning?"
+- Ask in the tool, not in plain text, so the answer is captured.
+
+## 5. After the answer
+- Restate the decisions in one or two lines, then implement exactly that, without widening scope.
+- If the user skips a question, use the recommended default, except for irreversible actions:
+  those wait for an explicit yes.
+- Record decisions that affect later steps in `progress_write` notes.
+
+## Pitfalls
+- Many tiny sequential questions where one well-built question would do.
+- Asking about something a quick `grep` or `read_file` would settle.
+- Treating "ask me if unclear" as permission to skip asking when it is unclear.
+- Burying the risky part (a push, a delete) inside a long question.
+"""
+
+RELEASE_PREPARATION_SKILL = """---
+name: release-preparation
+description: Prepare a release - one-source version bump, tests that hard-code versions, changelog and notes, annotated tag, installer build with checksum; never push without approval. (中文：版本号、更新日志、标签与安装包构建，未经批准不推送。)
+when_to_use: The user asks to cut, tag, version-bump or package a release, build an installer, or write release notes.
+---
+
+# Release preparation
+
+**Tools in this app:** `ask_user`, `read_file`, `edit_file`, `grep`, `run_command`, `run_tests`.
+`run_command` needs approval each time, so group related git and build steps into one command.
+
+## 1. Confirm the plan (see `clarify-before-acting`)
+- Target version, what goes in (including uncommitted work in the tree), and whether to push or
+  publish. Semver: patch = fixes, minor = features, major = breaking changes. Ask before an
+  unusual jump, such as 0.4.6 to 5.0.0.
+- Check `git status`, the last tags (`git tag --sort=-creatordate`) and remotes (`git remote -v`).
+
+## 2. Find every version reference
+- Find the single source of truth (for example `pyproject.toml` or `package.json`) and what reads
+  it. Then `grep` for the old version across code fallbacks, docs, installer guides, badges,
+  release links, script docstrings, examples and tests.
+- Update live references. Leave history alone: older changelog entries, old release notes,
+  screenshot captions that describe an earlier example.
+- Images that show the version (a cover badge) must be regenerated.
+
+## 3. Fix tests that hard-code versions
+- A test that treats the current version as "newer" breaks after a bump. Derive "current" from
+  the app constant and use a far-future version (for example 9.0.0) for "newer".
+
+## 4. Changelog and release notes
+- Keep a Changelog style: turn the Unreleased section into the new version with the date, and
+  leave an empty Unreleased heading above it.
+- Write the notes file in the repo's existing format and languages (check the previous one).
+  Derive content from `git log <last-tag>..HEAD` and the diff. Do not invent features.
+
+## 5. Verify
+- Run the whole test suite with `run_tests` and lint. Fix failures before committing.
+- If docs quote a test count, take it from the collected tests, not from memory.
+
+## 6. Commit and tag
+- One release commit with a clear message, plus any required trailers. Look at an earlier tag to
+  match its style (`git for-each-ref --format='%(refname:short) %(objecttype)' refs/tags`);
+  prefer annotated tags: `git tag -a vX.Y.Z -m "..."`.
+- Never move or delete a tag that was pushed. A local, unpushed tag may be moved after asking.
+
+## 7. Build the artifacts
+- Use the project's documented build script. On Windows, if the script is blocked as unsigned,
+  run it with a process-scoped bypass: `powershell -NoProfile -ExecutionPolicy Bypass -File <script>`.
+  Do not change the machine or user execution policy.
+- Verify the output: file version, SHA-256 equals the checksum file, signature status (say so
+  plainly if it is unsigned), and that the packaged payload contains the new files.
+
+## 8. Publish only when asked
+- Do not push, upload or create remote releases on your own. Give the exact commands instead
+  (`git push <remote> <branch>`, `git push <remote> vX.Y.Z`) and name any token the user needs.
+
+## Report
+- Version, commit hash, tag, artifact path and SHA-256, test result, and what is still pending.
+
+## Pitfalls
+- Bumping some files and missing a fallback constant, a badge or an installer example.
+- Scripted bulk replacement that corrupts files (see `windows-powershell-pitfalls`).
+- Rebuilding artifacts before the final commit, so they no longer match the tag.
+- Describing an unsigned build as production ready.
+"""
+
+README_DOCS_POLISH_SKILL = """---
+name: readme-docs-polish
+description: Restructure and polish a README and docs - overview first, consistent sections, verified numbers, bilingual parity, no emoji (monochrome SVG icons instead), checked links. (中文：README 先概览后细节，中英对应，用单色图标代替 emoji。)
+when_to_use: The user asks to improve, reorganize, translate or review a README or docs, or finds it unprofessional.
+---
+
+# README and docs polish
+
+**Tools in this app:** `read_file`, `edit_file`, `write_file`, `grep`, `glob`, `run_command`,
+`ask_user`.
+
+## 1. Read before you write
+- Read every README variant, the docs, the changelog and the package metadata. List what the
+  product does today; features often outgrow the intro.
+- Check `git status` for uncommitted edits you must not lose, and keep a backup copy outside the
+  repo before any full rewrite. Copy tables and long text from the file, not from memory.
+
+## 2. Structure, top to bottom
+- Cover, name, one-line value, a two-sentence description that names every major capability,
+  badges, navigation, a short "new in" line.
+- Overview (what it is, who it is for, the main pillars in a small table), Demo, Quick start
+  (shortest path first, separate commands per OS), Capabilities, one section per major feature
+  (description, media, steps), reference (models, config, architecture), development and tests,
+  privacy and security, troubleshooting, contributing, license.
+- Every section opens with a sentence. Use tables for comparisons and keep lists short.
+
+## 3. The intro test
+- After one screen, can a stranger say what it does, who it is for and how to start? Each headline
+  feature must appear in the intro, the navigation and the capabilities table.
+
+## 4. Style
+- One voice, sentence-case headings, the same section order in every language, no hype words.
+- No emoji or decorative symbols. If icons help, use one small monochrome SVG set: 24px viewBox,
+  stroke about 1.75 with round caps, a mid neutral grey that reads on light and dark themes,
+  stored under the docs assets folder and used as `<img width="24" height="24" alt="">` in
+  headings and bullets. Real images get alt text that describes their content.
+
+## 5. Accuracy
+- Take numbers from the source: test counts from the test collector, versions from the config,
+  feature counts from the code. Do not quote what you have not checked.
+- Keep captions honest: say whether a capture is a real recording or an illustration.
+
+## 6. Bilingual docs
+- Translate meaning, not words. Reuse the product's own UI terms (read its i18n dictionary), keep
+  product and command names in English, and keep structure, links and media identical.
+
+## 7. Verify
+- Script a check that every relative link and image exists, and that in-page anchors match the
+  heading slugs (a heading that starts with an image slugs as "-title").
+- Review `git diff --stat`, keep the file's existing line endings, and view the rendered page if
+  you can.
+- Keep GIFs under about 10 MB; offer an MP4 link for the full-quality version.
+
+## Pitfalls
+- Stale counts, versions and badges after a rewrite.
+- Tab or feature names translated differently from the UI.
+- Retitled headings that silently break navigation anchors.
+- Rewriting a whole file when two targeted edits would do.
+"""
+
+APP_DEMO_RECORDING_SKILL = """---
+name: app-demo-recording
+description: Record a short GIF/MP4 tour and per-screen screenshots of a web app with headless Chrome - isolated clean copy, cursor and caption overlays, timestamped frames, ffmpeg. (中文：用无头 Chrome 录制应用导览 GIF/MP4 与截图。)
+when_to_use: The user wants a demo video or GIF, an animated README preview or feature screenshots of a web UI.
+---
+
+# App demo recording
+
+**Tools in this app:** `run_command`, `write_file`, `read_file`, `vision_read`, `list_files`,
+`ask_user`. The browser is driven from a script you write and run, not from `visual_test`.
+
+## 1. Plan the storyboard
+- 60-90 seconds, one scene per feature or tab, 6-10 seconds each. For every scene write the
+  actions (click, select, scroll, hover) and a short caption before you code.
+- Ask about languages, formats and size limits first (see `clarify-before-acting`).
+
+## 2. Isolate and sanitize
+- Run a clean copy of the app on a spare port: no history, state files, `.env` or API keys, and a
+  neutral working-folder path that does not contain the user's name.
+- Use deterministic demo data. Skip welcome and onboarding modals with storage flags or clicks,
+  and stub native file dialogs. Search every frame for personal data: usernames in paths, greeting
+  banners, chat history, tokens.
+
+## 3. Drive headless Chrome
+- Reuse the project's own DevTools or Playwright driver if it has one. Otherwise launch Chrome
+  with a remote-debugging port and a fixed viewport (1440x900, device scale 1) and speak the
+  DevTools protocol: `Page.captureScreenshot` (JPEG, quality about 90), `Input.dispatchMouseEvent`
+  for a real cursor, `Runtime.evaluate` for DOM actions.
+- Native select popups are not captured: set the value and dispatch a change event, after moving
+  the cursor to the control.
+
+## 4. Overlays that make it look professional
+- Inject a visible cursor, a click ripple, a bottom caption pill (step number, title, one line)
+  and a title card that uses a static logo. Fade the caption out before navigating so it never
+  shows stale text.
+- Remove overlays for still screenshots.
+
+## 5. Capture
+- Take screenshots continuously during every hold, cursor move and scroll, and store a timestamp
+  per frame. Ease the cursor and scroll motion (smoothstep over 8-10 steps).
+- Wait for the UI to settle. Verify on a contact sheet (sample 16 frames into a 4x4 grid, review
+  it with `vision_read`) that every action took effect.
+
+## 6. Encode
+- Use ffmpeg's concat demuxer with per-frame durations so playback matches real time. MP4: H.264,
+  yuv420p, CRF about 24, faststart. GIF: 8 fps, about 1000 px wide, `palettegen` with 128 colours
+  and `stats_mode=diff`, `paletteuse` with Bayer dither and `diff_mode=rectangle`.
+- Budget about 10 MB per GIF; tune width and fps rather than cutting content. Flat backgrounds
+  dither better than gradients. A bundled ffmpeg is available from Python packages that ship one.
+
+## 7. Stills
+- One JPEG per screen (quality about 88), the same viewport and data, named
+  area-screen-language, in both languages or themes when the project ships both.
+
+## 8. Verify and clean up
+- Check frames at several times, the duration and the file sizes, and re-check for personal data.
+- Stop the server and browser by process id, and delete temporary copies, profiles and frames.
+
+## Pitfalls
+- Animated logos captured mid-animation: use the static variant.
+- Actions with side effects, such as a run button that writes files or overflows a panel: try
+  them once and look before putting them in the script.
+- Layout problems visible at the chosen viewport: pick a viewport where the UI looks right and
+  report the defect; do not change app code unless asked.
+- Recording with the user's real data or real keys.
+"""
+
+HERO_IMAGE_COMPOSITION_SKILL = """---
+name: hero-image-composition
+description: Compose a cover or hero banner from real screenshots with HTML and headless Chrome - layered windows, headline, bilingual variants, text-fit checks. (中文：用真实截图合成封面横幅，支持中英文。)
+when_to_use: The user asks for a new cover, banner or social preview that shows the product's real UI.
+---
+
+# Hero image composition
+
+**Tools in this app:** `write_file`, `run_command`, `read_file`, `vision_read`, `ask_user`.
+Capture the source screenshots first (see `app-demo-recording` for the clean-copy method).
+
+## 1. Decide the message
+- Size: 2400x1300 for a README cover, 1200x630 for a social preview.
+- Hierarchy: name and version badge, a headline of 2-3 short lines (one idea per line), one or two
+  sub lines, an optional step row, a footer of facts. Every headline capability must be visible
+  in the picture. Keep the current palette and fonts: read them from the existing cover.
+
+## 2. Source images
+- Capture real screenshots at the same viewport, in the theme that matches the cover (a dark
+  cover wants the dark UI), with demo data only. Crop existing images by exact bounds.
+- Back up the originals before overwriting anything. Never show personal paths or names.
+
+## 3. Layout
+- Text column on the left (about 40% of the width), layered windows on the right: a back window
+  offset up and left, a larger front window overlapping it.
+- Windows get 20px or more of rounding, a thin light border, a deep shadow and a soft accent glow.
+  Small pill chips label each window and sit outside the window chrome.
+- Background: a subtle grid plus a radial glow. Fonts: a system stack that includes a CJK font
+  such as "Microsoft YaHei" so Chinese renders with proper weight.
+
+## 4. Render
+- One HTML file per language with a fixed body size and hidden overflow. Load images through
+  file URLs, screenshot at the exact viewport with headless Chrome, and save a JPEG (quality about
+  92, ideally under 600 KB) with Pillow.
+- Fill templates with plain string replacement. A percent sign in CSS breaks Python `%` formatting.
+
+## 5. Check
+- Look at the result with `vision_read`. The longest headline line must not touch the windows (keep
+  at least 40px), so lower the font size per language when needed. Chips must not hide key UI.
+- All language variants share one layout. The version badge matches the release. Update the
+  README image alt text.
+
+## Pitfalls
+- Stretched screenshots: keep the aspect ratio.
+- Low-contrast sub lines on dark backgrounds.
+- A stale version badge after a release bump.
+- Overwriting the only copy of the old cover.
+"""
+
+WINDOWS_POWERSHELL_PITFALLS_SKILL = """---
+name: windows-powershell-pitfalls
+description: Avoid Windows PowerShell 5.1 traps - quoting and here-strings, array flattening, .NET working directory, replace semantics, execution policy, encodings. (中文：避免 Windows PowerShell 引号、数组、执行策略与编码陷阱。)
+when_to_use: Running or scripting PowerShell on Windows, a command fails with a parser, encoding or execution-policy error, or a scripted edit corrupted a file.
+---
+
+# Windows PowerShell pitfalls
+
+**Tools in this app:** `run_command`, `read_file`, `edit_file`, `write_file`, `grep`.
+Each `run_command` starts a fresh process, so `cd` and environment variables do not persist:
+chain steps in one command.
+
+## Editing files
+- Use `edit_file` and `write_file` for changes. The shell is for running programs, not for
+  rewriting files; scripted replacements are the usual source of corrupted files.
+- After any scripted bulk edit, run `git diff --stat` and compare it with what you expected.
+  Restore with `git checkout -- <file>` if it is wrong.
+
+## Syntax traps
+- Windows PowerShell 5.1 has no `&&`, `||`, `?.` or `??`. Chain with `;` and test with
+  `if ($?) { ... }`.
+- There is no heredoc. To run inline Python, pipe a single-quoted here-string: `@'` on its own
+  line, the code, then `'@ | python -` starting at column 0. Use `python -c` only for short code.
+- Single-quoted strings are literal: '\\n' is a backslash and an n. Use a here-string or a script
+  file when the text has newlines, quotes or regex.
+- Double quotes expand `$` and backtick escapes. Inner double quotes inside `python -c "..."`
+  break, and `&&` inside such text is parsed by PowerShell.
+
+## Data traps
+- `@(@('a','b'))` flattens to a flat list of two strings. A single pair needs `,@('a','b')`.
+  Iterating that list as pairs once turned a README into garbage.
+- `.Replace()` is literal and case-sensitive. `-replace` is a case-insensitive regex, so escape
+  dots and special characters.
+- .NET calls such as `[IO.File]::ReadAllText("relative.txt")` use the process directory, not
+  PowerShell's current location. Pass absolute paths.
+
+## Encoding and line endings
+- Windows PowerShell 5.1 `Set-Content` and `Out-File` write ANSI, UTF-16 or a BOM by default.
+  Write UTF-8 without BOM through `[IO.File]::WriteAllText(path, text, (New-Object System.Text.UTF8Encoding $false))`.
+- Set `$env:PYTHONIOENCODING = 'utf-8'` before Python prints non-ASCII text. Garbled output in
+  the console is usually only display; check the bytes or `git diff` before assuming damage.
+- Check `git config core.autocrlf` and keep each file's existing line endings.
+
+## Execution policy
+- "File ... is not digitally signed" means the policy blocks the script. Run
+  `powershell -NoProfile -ExecutionPolicy Bypass -File <script>` for that process only. Do not
+  change the machine or user policy.
+
+## Processes and paths
+- Start servers with `Start-Process -WindowStyle Hidden -PassThru`, note the process id, and stop
+  them with `Stop-Process -Id <pid>`. Never stop processes by name.
+- Use `$env:NAME`, not `%NAME%` (cmd only). Quote paths with spaces.
+- Tools that need a Visual Studio environment must run in one `cmd /c` process:
+  `call vcvars64.bat && cl ...`.
+- Native programs set `$LASTEXITCODE`; piping to `Select-Object -Last` can hide a failure code.
+
+## Pitfalls
+- Trusting a mojibake console as proof a file is broken, or an empty output as proof it is fine.
+- Chaining a risky step after an unchecked one instead of gating it with `if ($?)`.
+"""
+
 
 # Folder name -> SKILL.md text, in display order (skill-creator stays first).
 BUILTIN_SKILLS = {
@@ -913,4 +1270,10 @@ BUILTIN_SKILLS = {
     "svg-chart-engine": SVG_CHART_ENGINE_SKILL,
     "frontend-module-extraction": FRONTEND_MODULE_EXTRACTION_SKILL,
     "llm-structured-output": LLM_STRUCTURED_OUTPUT_SKILL,
+    "clarify-before-acting": CLARIFY_BEFORE_ACTING_SKILL,
+    "release-preparation": RELEASE_PREPARATION_SKILL,
+    "readme-docs-polish": README_DOCS_POLISH_SKILL,
+    "app-demo-recording": APP_DEMO_RECORDING_SKILL,
+    "hero-image-composition": HERO_IMAGE_COMPOSITION_SKILL,
+    "windows-powershell-pitfalls": WINDOWS_POWERSHELL_PITFALLS_SKILL,
 }

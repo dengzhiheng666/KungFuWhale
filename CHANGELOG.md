@@ -6,6 +6,26 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-07
+
+### Added
+
+- **Six new built-in skills** (17 in total, each with a short Chinese gist in its description),
+  distilled from real release and documentation work: `clarify-before-acting` (when and how to
+  ask with `ask_user`), `release-preparation` (single-source version bump, changelog and notes,
+  annotated tag, installer build and checksum, no push without approval), `readme-docs-polish`
+  (overview-first structure, bilingual parity, monochrome SVG icons instead of emoji, link and
+  anchor checks), `app-demo-recording` (GIF/MP4 tours and screenshots through headless Chrome),
+  `hero-image-composition` (covers and banners from real screenshots) and
+  `windows-powershell-pitfalls` (quoting, array flattening, encodings and execution policy).
+
+### Changed
+
+- The agent skill catalog budget grows from 6,000 to 8,000 characters so all 17 built-in skills
+  fit without truncation.
+- The README banner shows v0.5.1 and the "new in" line and Skills row mention the larger
+  built-in skill set. `docs/skills.md` lists all 17 skills.
+
 ## [0.5.0] - 2026-12-07
 
 Highlights: the new **Data Studio** analytics workspace, local **skills**, interactive **visual

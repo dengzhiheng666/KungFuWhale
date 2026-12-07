@@ -20,7 +20,7 @@ precedence over global skills with the same name, and any of your skills shadows
 skill with the same name. Claude-compatible folders are read as
 well, so existing `.claude/skills` packs work without moving them.
 
-Eleven built-in skills are enabled by default, in this order. They are written generically, so
+Seventeen built-in skills are enabled by default, in this order. They are written generically, so
 they help in any web or app project:
 
 | Skill | Use it for |
@@ -36,8 +36,14 @@ they help in any web or app project:
 | `svg-chart-engine` | Building a dependency-free SVG chart renderer: one draw entry point, concrete colours for exports, crosshair/zoom/legend overlays, SVG/PNG export and a Node + browser test plan. |
 | `frontend-module-extraction` | Splitting or replacing code in a very large frontend file and wiring a new static asset end to end (load order, server allowlist, installer, tests, i18n, docs). |
 | `llm-structured-output` | Reliable AI JSON features: one source of truth for allowed values, prompt/validator parity, normalisation, fail-closed guards, fallbacks and tests. |
+| `clarify-before-acting` | Knowing when to ask instead of guess: look in the repo first, then one focused `ask_user` question with 2-4 options and a recommended default; always ask before push, publish, delete or surprising version jumps. |
+| `release-preparation` | Cutting a release: single-source version bump, finding every version reference, tests that hard-code versions, changelog and bilingual notes, annotated tag, installer build with checksum, and never pushing without approval. |
+| `readme-docs-polish` | Restructuring READMEs and docs: overview first, consistent sections, verified numbers, bilingual parity, no emoji (a small monochrome SVG icon set instead) and link/anchor checks. |
+| `app-demo-recording` | Recording a GIF/MP4 tour and per-screen screenshots of a web app with headless Chrome: clean isolated copy, cursor and caption overlays, timestamped frames, ffmpeg encoding and size budgets. |
+| `hero-image-composition` | Building a cover or banner from real screenshots with HTML and headless Chrome: layered windows, bilingual variants, exact size and text-fit checks. |
+| `windows-powershell-pitfalls` | Avoiding Windows PowerShell 5.1 traps: here-strings, array flattening, .NET working directory, literal vs regex replace, execution policy, encodings and line endings. |
 
-The four newest skills include a short Chinese summary in their description.
+The ten newest skills include a short Chinese summary in their description.
 
 Disable any of them in Settings → Skills, or copy one to the project or global scope (⋯ →
 **Copy to…**, or **Make editable copy** in the viewer) to customize it. Your copy then overrides

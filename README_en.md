@@ -8,7 +8,7 @@
 An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistant that screenshots and reviews its own output, plus a built-in Data Studio for SQL, pivots, dashboards and AI-written reports. Auto routing balances quality and cost.</p>
 
 <p>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.5.0"><img src="https://img.shields.io/badge/Release-v0.5.0-0F766E" alt="Release v0.5.0"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.5.1"><img src="https://img.shields.io/badge/Release-v0.5.1-0F766E" alt="Release v0.5.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
@@ -27,7 +27,7 @@ An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistan
   <a href="README.md">中文</a>
 </p>
 
-<sub><b>New in v0.5.0</b>: Data Studio analytics workspace · local skills · interactive visual tests · checkpoint management — <a href="CHANGELOG.md">changelog</a></sub>
+<sub><b>New in v0.5</b>: Data Studio analytics workspace · 17 built-in skills (release, docs, demo recording and more) · interactive visual tests · checkpoint management — <a href="CHANGELOG.md">changelog</a></sub>
 
 </div>
 
@@ -130,7 +130,7 @@ Your browser opens **http://127.0.0.1:8888**:
 | --- | --- |
 | **Chat & agent** | Streaming answers with reasoning, multi-session history, edit a question and regenerate. History chats keep their full context, so follow-ups work after changing folder or mode; up to four follow-up suggestions appear after each answer — click to send. |
 | **Engineering loop** | Read/write/edit/delete files, grep, glob, lint, pytest, smoke tests, background commands and a terminal; automatic checkpoints before edits with one-click restore and multi-select deletion. |
-| **Skills** | Manage reusable `SKILL.md` instruction packs in Settings: project `.kungfu/skills`, global `~/.kungfu/skills` and Claude-compatible folders. The agent gets a compact catalog and loads full instructions/resources on demand via `load_skill`, with per-skill enable/disable. See the [skills guide](docs/skills.md). |
+| **Skills** | Manage reusable `SKILL.md` instruction packs in Settings: project `.kungfu/skills`, global `~/.kungfu/skills` and Claude-compatible folders. The agent gets a compact catalog and loads full instructions/resources on demand via `load_skill`, with per-skill enable/disable. 17 generic built-in skills ship by default, covering code review, release preparation, docs polish, demo recording, cover composition, asking clarifying questions and Windows PowerShell pitfalls. See the [skills guide](docs/skills.md). |
 | **Visual verification** | `visual_test` launches the app and drives it in a real browser — scrolling whole pages, opening menu/tab/dialog triggers (opening controls only; destructive-looking ones are skipped) and running scripted steps — reports load and response timings plus console/network errors, and has a vision model review every screenshot; the test window is shown live, closes automatically, and screenshots stay in the chat. |
 | **Voice input & ASR** | Record from the composer (~2 min per take); language detection, correction and polishing into a prompt that is **never sent automatically**, with one-click restore of the raw transcript; audio attachments are transcribed automatically. |
 | **TTS & media** | Read any answer aloud (Stella / Tide) with cost confirmation for long text and per-answer caching. Agents use `speech_to_text` for audio/video (auto-split, up to 30 min, timestamped), `text_to_speech` for narration and `compose_media` for MP4s. |

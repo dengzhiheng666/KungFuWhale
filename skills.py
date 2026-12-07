@@ -60,7 +60,7 @@ MAX_LOAD_CHARS = 48 * 1024
 MAX_RESOURCE_CHARS = 64 * 1024
 MAX_SKILL_FILES = 50
 MAX_CATALOG_SKILLS = 24
-MAX_CATALOG_CHARS = 6000
+MAX_CATALOG_CHARS = 8000
 
 # Frontmatter is parsed from a small head chunk so a very large body cannot hide it.
 _FRONTMATTER_SCAN_BYTES = 32 * 1024
