@@ -18,6 +18,16 @@ dependencies = [
 dev = [
     "pytest>=8",
 ]
+# Optional enterprise data connectors for Data Studio. The base install intentionally
+# stays dependency-light; the studio detects missing drivers and shows install guidance.
+data = [
+    "pyodbc>=5.1",
+    "oracledb>=2.5",
+    "trino>=0.330",
+    "psycopg[binary]>=3.2",
+    "pymysql>=1.1",
+    "pyarrow>=16",
+]
 
 [tool.setuptools]
 # The app is run directly from the repository (python app.py); no package discovery is needed.
@@ -26,6 +36,7 @@ py-modules = [
     "asr_api",
     "api_template",
     "app",
+    "builtin_skills",
     "checkpoints",
     "common",
     "config",
@@ -37,6 +48,11 @@ py-modules = [
     "python_env",
     "server",
     "session",
+    "skills",
+    "studio_ai",
+    "studio_catalog",
+    "studio_data",
+    "studio_demo",
     "tts_api",
     "updates",
 ]

@@ -29,6 +29,11 @@ import config
 import files_api
 import notebook
 import notebook_langs
+import skills
+import studio_ai
+import studio_catalog
+import studio_data
+import studio_demo
 import tts_api
 import updates
 from agent import _cancel_run
@@ -297,7 +302,134 @@ def list_folder(path_str):
 
 
 # ------------------------- Windows native folder selection -------------------------
-def native_folder_picker():
+def native_open_file_picker(title, patterns, label):
+    """Open a native "Open file" dialog limited to *patterns* (e.g. ``["*.zip"]``).
+
+    Windows only. Returns None when cancelled; raises RuntimeError when no dialog is available.
+    """
+    if not IS_WIN:
+        raise RuntimeError("Native file selection is only supported on Windows")
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            root.attributes("-topmost", True)
+        except Exception:
+            pass
+        try:
+            path = filedialog.askopenfilename(
+                title=title,
+                filetypes=[(label, " ".join(patterns)), ("All files", "*.*")],
+                parent=root,
+            )
+        finally:
+            try:
+                root.destroy()
+            except Exception:
+                pass
+        return str(path) if path else None
+    except Exception:
+        pass
+
+    ps_filter = "%s (%s)|%s|All files (*.*)|*.*" % (label, ";".join(patterns), ";".join(patterns))
+    ps_script = (
+        "Add-Type -AssemblyName System.Windows.Forms\n"
+        "$owner = New-Object System.Windows.Forms.Form\n"
+        "$owner.TopMost = $true\n"
+        "$d = New-Object System.Windows.Forms.OpenFileDialog\n"
+        "$d.Title = '%s'\n"
+        "$d.Filter = '%s'\n"
+        "if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {\n"
+        "    [Console]::Out.Write($d.FileName)\n"
+        "}\n"
+        "$owner.Dispose()\n"
+    ) % (str(title).replace("'", "''"), ps_filter.replace("'", "''"))
+    try:
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
+            capture_output=True, text=True, timeout=120,
+            creationflags=CREATE_NO_WINDOW,
+        )
+    except Exception:
+        raise RuntimeError("Unable to open the file selection dialog")
+    return (res.stdout or "").strip() or None
+
+
+def open_in_file_manager(path):
+    """Show a folder in Explorer / Finder / the desktop file manager."""
+    target = str(path)
+    if IS_WIN:
+        os.startfile(target)  # noqa: S606 — local folder chosen from discovered skills
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", target])
+    else:
+        subprocess.Popen(["xdg-open", target])
+
+
+def native_data_file_picker():
+    """Open a native file picker for Data Studio sources and return the selected path.
+
+    Only Windows is supported, matching the existing folder picker. Returns None when the user
+    cancels and raises RuntimeError when no dialog is available.
+    """
+    if not IS_WIN:
+        raise RuntimeError("Native file selection is only supported on Windows")
+
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            root.attributes("-topmost", True)
+        except Exception:
+            pass
+        try:
+            path = filedialog.askopenfilename(
+                title="Open a data file",
+                filetypes=[
+                    ("Data files", "*.csv *.tsv *.txt *.json *.jsonl *.xlsx *.xlsm *.parquet *.db *.sqlite *.sqlite3 *.accdb *.mdb"),
+                    ("All files", "*.*"),
+                ],
+                parent=root,
+            )
+        finally:
+            try:
+                root.destroy()
+            except Exception:
+                pass
+        return str(path) if path else None
+    except Exception:
+        pass
+
+    ps_script = (
+        "Add-Type -AssemblyName System.Windows.Forms\n"
+        "$owner = New-Object System.Windows.Forms.Form\n"
+        "$owner.TopMost = $true\n"
+        "$d = New-Object System.Windows.Forms.OpenFileDialog\n"
+        "$d.Title = 'Open a data file'\n"
+        "$d.Filter = 'Data files (*.csv;*.tsv;*.txt;*.json;*.jsonl;*.xlsx;*.xlsm;*.parquet;*.db;*.sqlite;*.sqlite3;*.accdb;*.mdb)|*.csv;*.tsv;*.txt;*.json;*.jsonl;*.xlsx;*.xlsm;*.parquet;*.db;*.sqlite;*.sqlite3;*.accdb;*.mdb|All files (*.*)|*.*'\n"
+        "if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {\n"
+        "    [Console]::Out.Write($d.FileName)\n"
+        "}\n"
+        "$owner.Dispose()\n"
+    )
+    try:
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
+            capture_output=True, text=True, timeout=120,
+            creationflags=CREATE_NO_WINDOW,
+        )
+    except Exception:
+        raise RuntimeError("Unable to open the file selection dialog")
+    return (res.stdout or "").strip() or None
+
+
+def native_folder_picker(title="Select working folder"):
     """Open the Windows default "Select Folder" dialog and return the selected path.
 
     Returns None when cancelled; raises RuntimeError when no approach is available (non-Windows or no GUI).
@@ -319,7 +451,7 @@ def native_folder_picker():
         except Exception:
             pass
         try:
-            path = filedialog.askdirectory(title="Select working folder", parent=root)
+            path = filedialog.askdirectory(title=title, parent=root)
         finally:
             try:
                 root.destroy()
@@ -337,13 +469,13 @@ def native_folder_picker():
         "$owner = New-Object System.Windows.Forms.Form\n"
         "$owner.TopMost = $true\n"
         "$d = New-Object System.Windows.Forms.FolderBrowserDialog\n"
-        "$d.Description = 'Select working folder'\n"
+        "$d.Description = '%s'\n"
         "$d.ShowNewFolderButton = $true\n"
         "if ($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {\n"
         "    [Console]::Out.Write($d.SelectedPath)\n"
         "}\n"
         "$owner.Dispose()\n"
-    )
+    ) % str(title).replace("'", "''")
     try:
         res = subprocess.run(
             ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
@@ -504,7 +636,7 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_update_status_get()
         elif self.path == "/api/chat-history":
             self.handle_chat_history_get()
-        elif self.path in ("/", "/index.html"):
+        elif self.path.split("?", 1)[0] in ("/", "/index.html"):
             if not INDEX_FILE.exists():
                 self.send_error(404, "index.html not found")
                 return
@@ -544,6 +676,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_python_inspect()
         elif self.path.startswith("/api/terminal/output"):
             self.handle_terminal_output()
+        elif self.path.startswith("/api/skills"):
+            self.handle_skills_get()
         elif self.path.startswith("/api/settings"):
             self.handle_settings_get()
         elif self.path == "/api/health":
@@ -556,6 +690,10 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_memory_get()
         elif self.path.startswith("/api/session/"):
             self.handle_session_get()
+        elif self.path.startswith("/api/studio/state"):
+            self.handle_studio_state_get()
+        elif self.path.split("?", 1)[0] in ("/studio.css", "/studio.js", "/studio_layout.js", "/studio_charts.js", "/studio_i18n.js", "/studio_zh.js"):
+            self.handle_studio_asset()
         else:
             self.send_error(404)
 
@@ -619,6 +757,12 @@ class Handler(BaseHTTPRequestHandler):
 
     # --- POST dispatch ---
     def do_POST(self):
+        # Reject cross-origin writes: a visited web page must not be able to drive the local
+        # API through a "simple" cross-origin POST. Requests without an Origin header (curl,
+        # the tray launcher, tests) remain allowed.
+        if not self._same_origin():
+            self._send_json(403, {"ok": False, "error": "Cross-origin request rejected"})
+            return
         if self.path == "/api/update/download":
             self.handle_update_download_post()
         elif self.path == "/api/update/install":
@@ -667,6 +811,10 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_ask_answer()
         elif self.path == "/api/agent/stop":
             self.handle_agent_stop()
+        elif self.path == "/api/skills/draft":
+            self.handle_skills_draft()
+        elif self.path == "/api/skills":
+            self.handle_skills_post()
         elif self.path == "/api/settings":
             self.handle_settings_post()
         elif self.path == "/api/memory":
@@ -685,6 +833,28 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_asr()
         elif self.path == "/api/enhance_prompt":
             self.handle_enhance_prompt()
+        elif self.path == "/api/studio/test":
+            self.handle_studio_test()
+        elif self.path == "/api/studio/demo":
+            self.handle_studio_demo()
+        elif self.path == "/api/studio/schema":
+            self.handle_studio_schema()
+        elif self.path == "/api/studio/catalog":
+            self.handle_studio_catalog()
+        elif self.path == "/api/studio/query":
+            self.handle_studio_query()
+        elif self.path == "/api/studio/scan":
+            self.handle_studio_scan()
+        elif self.path == "/api/studio/pick-file":
+            self.handle_studio_pick_file()
+        elif self.path == "/api/studio/upload":
+            self.handle_studio_upload()
+        elif self.path == "/api/studio/export":
+            self.handle_studio_export()
+        elif self.path == "/api/studio/state":
+            self.handle_studio_state_post()
+        elif self.path == "/api/studio/ai":
+            self.handle_studio_ai()
         elif self.path == "/api/ocr":
             self.handle_ocr()
         else:
@@ -692,6 +862,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_DELETE(self):
         """DELETE /api/deepseek/files/<file_id> — documented delete shape."""
+        if not self._same_origin():
+            self._send_json(403, {"ok": False, "error": "Cross-origin request rejected"})
+            return
         if not self.path.startswith("/api/deepseek/files/"):
             self.send_error(404)
             return
@@ -719,6 +892,9 @@ class Handler(BaseHTTPRequestHandler):
     def _read_json_body(self, max_bytes=None):
         """Read and parse the JSON request body; returns (None, error message) on error."""
         try:
+            ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if ctype and ctype != "application/json":
+                return None, "unsupported content type (expected application/json)"
             limit = MAX_BODY_BYTES if max_bytes is None else max_bytes
             length = int(self.headers.get("Content-Length", 0))
             if length > limit:
@@ -1062,6 +1238,228 @@ class Handler(BaseHTTPRequestHandler):
             "ok": True, "columns": columns, "rows": rows, "truncated": bool(truncated),
         })
 
+    # --- Data Studio ---
+    def _studio_error(self, exc):
+        kind = getattr(exc, "kind", "error")
+        status = 404 if kind == "not_found" else (502 if kind in ("provider", "auth", "rate_limit") else 400)
+        payload = {"ok": False, "error": getattr(exc, "message", None) or str(exc), "kind": kind}
+        detail = getattr(exc, "detail", None)
+        if detail:
+            payload["detail"] = str(detail)[:2000]
+        self._send_json(status, payload)
+
+    def handle_studio_asset(self):
+        """Serve the Data Studio CSS/JS/i18n assets as first-class static files (no build step)."""
+        name = self.path.split("?", 1)[0].lstrip("/")
+        if name not in ("studio.css", "studio.js", "studio_layout.js", "studio_charts.js", "studio_i18n.js", "studio_zh.js"):
+            self.send_error(404)
+            return
+        path = BASE_DIR / name
+        if not path.is_file():
+            self.send_error(404)
+            return
+        data = path.read_bytes()
+        content_type = "text/css; charset=utf-8" if name.endswith(".css") else "application/javascript; charset=utf-8"
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def handle_studio_demo(self):
+        """POST /api/studio/demo - build or reuse the insurance demo workspace."""
+        payload, err = self._read_json_body(1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        folder = str(payload.get("folder") or "").strip() or get_remembered_folder()
+        lang = str(payload.get("lang") or "zh")
+        try:
+            result = studio_demo.ensure_demo(folder, lang)
+            self._send_json(200, {"ok": True, **result})
+        except Exception as exc:
+            self._send_json(400, {"ok": False, "error": str(exc)})
+
+    def handle_studio_state_get(self):
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        folder = (qs.get("folder") or [""])[0].strip() or get_remembered_folder()
+        try:
+            result = studio_data.load_state(folder)
+        except studio_data.StudioError as exc:
+            self._studio_error(exc)
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": str(exc)})
+            return
+        self._send_json(200, result)
+
+    def _studio_source(self, payload):
+        source = (payload or {}).get("source")
+        if not isinstance(source, dict):
+            source = payload if isinstance(payload, dict) else {}
+        if not isinstance(source, dict):
+            raise studio_data.StudioError("A data source is required.", kind="validation")
+        return source
+
+    def handle_studio_test(self):
+        payload, err = self._read_json_body(2 * 1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        try:
+            result = studio_data.describe_source(self._studio_source(payload))
+        except studio_data.StudioError as exc:
+            self._studio_error(exc)
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": "Connection failed: %s" % str(exc)[:1000]})
+            return
+        self._send_json(200, result)
+
+    def handle_studio_schema(self):
+        self.handle_studio_test()
+
+    def handle_studio_catalog(self):
+        """POST /api/studio/catalog - inspect local databases and infer relationships."""
+        payload, err = self._read_json_body(4 * 1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        try:
+            result = studio_catalog.build_catalog(payload.get("sources") or [])
+        except studio_data.StudioError as exc:
+            self._studio_error(exc)
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": "Could not inspect the databases: %s" % str(exc)[:1000]})
+            return
+        self._send_json(200, result)
+
+    def handle_studio_query(self):
+        payload, err = self._read_json_body(4 * 1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        try:
+            source = self._studio_source(payload)
+            sql = payload.get("sql") or ""
+            limit = payload.get("limit", 1000)
+            result = studio_data.run_query(source, sql, limit=limit)
+        except studio_data.StudioError as exc:
+            self._studio_error(exc)
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": "Query failed: %s" % str(exc)[:1000]})
+            return
+        self._send_json(200, result)
+
+    def handle_studio_scan(self):
+        payload, err = self._read_json_body(1 * 1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        folder = str(payload.get("folder") or "").strip() or get_remembered_folder()
+        try:
+            result = studio_data.scan_data_files(folder)
+        except studio_data.StudioError as exc:
+            self._studio_error(exc)
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": str(exc)})
+            return
+        self._send_json(200, result)
+
+    def handle_studio_pick_file(self):
+        try:
+            path = native_data_file_picker()
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": str(exc)})
+            return
+        if not path:
+            self._send_json(200, {"ok": False, "cancelled": True})
+            return
+        p = Path(path)
+        self._send_json(200, {
+            "ok": True, "path": str(p), "name": p.name,
+            "ext": p.suffix.lower().lstrip("."), "size": p.stat().st_size if p.is_file() else 0,
+        })
+
+    def handle_studio_upload(self):
+        payload, err = self._read_json_body(36 * 1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        try:
+            result = studio_data.save_upload(
+                str(payload.get("folder") or "").strip() or get_remembered_folder(),
+                payload.get("filename") or "upload.csv",
+                payload.get("data") or "",
+            )
+        except studio_data.StudioError as exc:
+            self._studio_error(exc)
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": "Upload failed: %s" % str(exc)[:1000]})
+            return
+        self._send_json(200, result)
+
+    def handle_studio_export(self):
+        payload, err = self._read_json_body(40 * 1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        try:
+            result = studio_data.save_export(
+                str(payload.get("folder") or "").strip() or get_remembered_folder(),
+                payload.get("filename") or "export.txt",
+                payload.get("content") or "",
+            )
+        except studio_data.StudioError as exc:
+            self._studio_error(exc)
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": "Export failed: %s" % str(exc)[:1000]})
+            return
+        self._send_json(200, result)
+
+    def handle_studio_state_post(self):
+        payload, err = self._read_json_body(12 * 1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        try:
+            result = studio_data.save_state(
+                str(payload.get("folder") or "").strip() or get_remembered_folder(),
+                payload.get("state") or {},
+            )
+        except studio_data.StudioError as exc:
+            self._studio_error(exc)
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": "Could not save Data Studio: %s" % str(exc)[:1000]})
+            return
+        self._send_json(200, result)
+
+    def handle_studio_ai(self):
+        payload, err = self._read_json_body(2 * 1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        try:
+            result = studio_ai.run_task(payload.get("task") or "", payload)
+        except studio_ai.AIError as exc:
+            self._studio_error(exc)
+            return
+        except studio_data.StudioError as exc:
+            self._studio_error(exc)
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": "The AI request failed: %s" % str(exc)[:1000]})
+            return
+        self._send_json(200, result)
+
     # --- Version and in-app updates ---
     def _same_origin(self):
         """Reject cross-origin update POSTs; local curl/tools without Origin are allowed."""
@@ -1320,6 +1718,297 @@ class Handler(BaseHTTPRequestHandler):
             "continue_enabled": get_continue_enabled(),
             "continue_max_rounds": get_continue_max_rounds(),
             "api_keys": {name: bool(cfg.get("api_key")) for name, cfg in config.BACKENDS.items()},
+        })
+
+    # --- Local skills (Settings → Skills) ---
+    def _known_skill_ids(self, folder):
+        """Ids the client could legitimately have seen; rejects forged toggle ids."""
+        try:
+            return {item.get("id") for item in skills.inspect_skills(folder).get("skills", []) if item.get("id")}
+        except Exception:
+            return set()
+
+    def handle_skills_get(self):
+        """GET /api/skills?folder=... — list project/global skills for the Settings panel.
+
+        Sub-routes: /api/skills/file?id=&path= (SKILL.md for the editor) and
+        /api/skills/export?id=&path= (download the skill as a .zip).
+        """
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        folder = (qs.get("folder") or [""])[0].strip() or get_remembered_folder()
+        skill_id = (qs.get("id") or [""])[0].strip()
+        skill_path = (qs.get("path") or [""])[0].strip()
+        route = parsed.path.rstrip("/")
+        try:
+            if route == "/api/skills/file":
+                data = skills.read_skill(folder, skill_id, skill_path)
+                self._send_json(200 if data.get("ok") else 404, data)
+                return
+            if route == "/api/skills/export":
+                try:
+                    filename, payload = skills.export_skill_zip(folder, skill_id, skill_path)
+                except ValueError as e:
+                    status = 404 if "not found" in str(e).lower() else 400
+                    self._send_json(status, {"ok": False, "error": str(e)})
+                    return
+                except OSError as e:
+                    self._send_json(400, {"ok": False, "error": str(e)})
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Content-Disposition", "attachment; filename=\"%s\"; filename*=UTF-8''%s"
+                                 % (filename.encode("ascii", "replace").decode("ascii").replace('"', "_"),
+                                    urllib.parse.quote(filename)))
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            data = skills.inspect_skills(folder)
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        self._send_json(200, {"ok": True, **data})
+
+    def handle_skills_post(self):
+        """POST /api/skills — toggle/bulk-toggle, create, import (folder or .zip), save, copy,
+        move, delete or reveal skills, or create the starter skill."""
+        payload, err = self._read_json_body()
+        if err:
+            self.send_error(400, err)
+            return
+        if not isinstance(payload, dict):
+            self._send_json(400, {"ok": False, "error": "Expected a JSON object."})
+            return
+        action = str(payload.get("action") or "").strip()
+        folder = str(payload.get("folder") or "").strip() or get_remembered_folder()
+        try:
+            if action == "toggle":
+                skill_id = str(payload.get("id") or "").strip()
+                if not skill_id:
+                    self._send_json(400, {"ok": False, "error": "Missing skill id."})
+                    return
+                if skill_id not in self._known_skill_ids(folder):
+                    self._send_json(400, {"ok": False, "error": "Unknown skill id; reload the list and try again."})
+                    return
+                skills.set_skill_enabled(skill_id, bool(payload.get("enabled")))
+            elif action == "create-example":
+                created = skills.create_example_skill(folder)
+                if not created.get("ok"):
+                    self._send_json(200, {"ok": False, **created})
+                    return
+                self._send_json(200, {"ok": True, **created, **skills.inspect_skills(folder)})
+                return
+            elif action == "create":
+                created = skills.create_skill(
+                    folder,
+                    payload.get("name"),
+                    payload.get("description") or "",
+                    payload.get("whenToUse") or payload.get("when_to_use") or "",
+                    payload.get("instructions") or payload.get("body") or "",
+                    scope=str(payload.get("scope") or "project"),
+                    overwrite=bool(payload.get("overwrite")),
+                )
+                if not created.get("ok"):
+                    # "exists" stays a 200 so the client can offer overwrite instead of an error.
+                    status = 200 if created.get("exists") else 400
+                    self._send_json(status, {"ok": False, **created})
+                    return
+                self._send_json(200, {"ok": True, **created, **skills.inspect_skills(folder)})
+                return
+            elif action == "import":
+                # Without an explicit source path, ask for one with the native folder picker.
+                source = str(payload.get("source") or "").strip()
+                if not source:
+                    source = native_folder_picker(
+                        title="Select a skill folder (containing SKILL.md) or a folder of skills")
+                    if not source:
+                        self._send_json(200, {"ok": False, "cancelled": True})
+                        return
+                result = skills.import_skill_folder(
+                    folder, source,
+                    scope=str(payload.get("scope") or "project"),
+                    overwrite=bool(payload.get("overwrite")),
+                )
+                if not result.get("ok"):
+                    status = 200 if result.get("exists") else 400
+                    self._send_json(status, {"ok": False, **result})
+                    return
+                self._send_json(200, {**result, **skills.inspect_skills(folder)})
+                return
+            elif action == "import-zip":
+                source = str(payload.get("source") or "").strip()
+                if not source:
+                    source = native_open_file_picker(
+                        "Select a skill archive (.zip)", ["*.zip"], "Skill archives")
+                    if not source:
+                        self._send_json(200, {"ok": False, "cancelled": True})
+                        return
+                result = skills.import_skill_zip(
+                    folder, source,
+                    scope=str(payload.get("scope") or "project"),
+                    overwrite=bool(payload.get("overwrite")),
+                )
+                if not result.get("ok"):
+                    status = 200 if result.get("exists") else 400
+                    self._send_json(status, {"ok": False, **result})
+                    return
+                self._send_json(200, {**result, **skills.inspect_skills(folder)})
+                return
+            elif action == "bulk-toggle":
+                ids = payload.get("ids")
+                if not isinstance(ids, list) or not ids:
+                    self._send_json(400, {"ok": False, "error": "Missing skill ids."})
+                    return
+                known = self._known_skill_ids(folder)
+                ids = [str(item) for item in ids if str(item) in known]
+                if not ids:
+                    self._send_json(400, {"ok": False, "error": "Unknown skill ids; reload the list and try again."})
+                    return
+                skills.set_skills_enabled(ids, bool(payload.get("enabled")))
+            elif action == "delete":
+                items = payload.get("items")
+                if not isinstance(items, list) or not items:
+                    self._send_json(400, {"ok": False, "error": "Nothing to delete."})
+                    return
+                result = skills.delete_skills(folder, items)
+                self._send_json(200 if result["deleted"] else 400, {**result, **skills.inspect_skills(folder)})
+                return
+            elif action == "save":
+                result = skills.save_skill(
+                    folder, payload.get("id"), payload.get("path"), payload.get("content"),
+                    expected_mtime=payload.get("mtime"), force=bool(payload.get("force")),
+                )
+                if not result.get("ok"):
+                    status = 409 if result.get("conflict") else 400
+                    self._send_json(status, result)
+                    return
+                self._send_json(200, {**result, **skills.inspect_skills(folder)})
+                return
+            elif action in ("copy", "move"):
+                result = skills.copy_skill(
+                    folder, payload.get("id"), payload.get("path"),
+                    scope=str(payload.get("scope") or "global"),
+                    move=action == "move", overwrite=bool(payload.get("overwrite")),
+                )
+                if not result.get("ok"):
+                    status = 200 if result.get("exists") else 400
+                    self._send_json(status, result)
+                    return
+                self._send_json(200, {**result, **skills.inspect_skills(folder)})
+                return
+            elif action == "reveal":
+                # Either a skill (id/path) or one of the roots ("project" / "global").
+                root_name = str(payload.get("root") or "").strip().lower()
+                if root_name in ("project", "global"):
+                    if root_name == "project" and not skills.inspect_skills(folder)["projectAvailable"]:
+                        self._send_json(400, {"ok": False, "error": "Select a working folder first."})
+                        return
+                    target, _scope = skills._skills_base(folder, root_name)
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target = skills.skill_folder(folder, payload.get("id"), payload.get("path"))
+                    if target is None:
+                        self._send_json(400, {"ok": False, "error": "Built-in skills have no folder."})
+                        return
+                open_in_file_manager(target)
+                self._send_json(200, {"ok": True, "path": str(target)})
+                return
+            else:
+                self._send_json(400, {"ok": False, "error": "Unknown skills action."})
+                return
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        self._send_json(200, {"ok": True, "action": action, **skills.inspect_skills(folder)})
+
+    def handle_skills_draft(self):
+        """POST /api/skills/draft — draft a new SKILL.md from the current conversation.
+
+        Body: {messages: [{role, content}, ...], lang: "zh"|"en"}. Returns an editable draft
+        {name, description, whenToUse, instructions}; saving is a separate /api/skills call so
+        the user always reviews the text before anything is written to disk.
+        """
+        payload, err = self._read_json_body(max_bytes=2 * 1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        raw_messages = payload.get("messages")
+        if not isinstance(raw_messages, list) or not raw_messages:
+            self._send_json(400, {"ok": False, "error": "There is no conversation to learn from yet."})
+            return
+        # Walk backwards so the most recent turns always survive the size cap, then restore order.
+        transcript = []
+        total = 0
+        for message in reversed(raw_messages):
+            if not isinstance(message, dict):
+                continue
+            role = str(message.get("role") or "").strip()
+            if role not in ("user", "assistant"):
+                continue
+            text = content_text(message.get("content")).strip()
+            if not text:
+                continue
+            text = text[:6000]
+            if total + len(text) > 60000:
+                text = text[: max(0, 60000 - total)]
+            if not text:
+                break
+            transcript.append({"role": role, "text": text})
+            total += len(text)
+            if len(transcript) >= 24 or total >= 60000:
+                break
+        transcript.reverse()
+        if not any(item["role"] == "user" for item in transcript):
+            self._send_json(400, {"ok": False, "error": "The conversation needs at least one user message."})
+            return
+        cfg = config.BACKENDS.get("deepseek") or {}
+        if not (cfg.get("api_key") or "").strip():
+            self._send_json(400, {"ok": False, "error": "DeepSeek API key is not set"})
+            return
+        joined = "\n".join(item["text"] for item in transcript)
+        lang = str(payload.get("lang") or "").strip()
+        zh = lang == "zh" or any("\u4e00" <= ch <= "\u9fff" for ch in joined)
+        system = config.PROMPT_SKILL_DRAFT_SYSTEM_ZH if zh else config.PROMPT_SKILL_DRAFT_SYSTEM
+        conversation_parts = []
+        for item in transcript:
+            if zh:
+                label = "用户：" if item["role"] == "user" else "助手："
+            else:
+                label = "User:" if item["role"] == "user" else "Assistant:"
+            conversation_parts.append(label + "\n" + item["text"])
+        conversation = "\n\n".join(conversation_parts)
+        request_messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": ("对话记录：\n" if zh else "Conversation:\n") + conversation},
+        ]
+        try:
+            resp = _create_compatible(clients["deepseek"], {
+                "model": cfg.get("model") or config.DEEPSEEK_MODEL,
+                "messages": request_messages,
+                "temperature": 0.3,
+                "max_tokens": 3000,
+            })
+            raw = content_text(getattr(resp.choices[0].message, "content", "")) or ""
+        except Exception as e:
+            self._send_json(502, {"ok": False, "error": "Skill drafting failed: %s" % e})
+            return
+        try:
+            draft = skills.parse_skill_draft(raw)
+        except ValueError as e:
+            self._send_json(502, {"ok": False, "error": str(e)})
+            return
+        usage = getattr(resp, "usage", None)
+        usage_obj = {
+            "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
+            "completion_tokens": getattr(usage, "completion_tokens", 0) or 0,
+            "total_tokens": getattr(usage, "total_tokens", 0) or 0,
+        } if usage is not None else {}
+        self._send_json(200, {
+            "ok": True,
+            "draft": draft,
+            "model": cfg.get("model") or "",
+            "usage": usage_obj,
         })
 
     # --- Memory (remember the last selected working folder) ---

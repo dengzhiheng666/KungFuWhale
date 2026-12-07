@@ -4,14 +4,22 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <script>
-  // Apply the theme before first paint to avoid a flash of the wrong theme (default: light).
+  // Apply the theme before first paint to avoid a flash of the wrong theme.
+  // Modes: system (default, follows the OS), light, dark.
   (function () {
-    var t = "light";
+    var mode = "system";
     try {
-      var saved = localStorage.getItem("llm-chat-theme");
-      if (saved === "light" || saved === "dark") t = saved;
+      var savedMode = localStorage.getItem("llm-chat-theme-mode");
+      if (savedMode === "system" || savedMode === "light" || savedMode === "dark") {
+        mode = savedMode;
+      } else {
+        var legacy = localStorage.getItem("llm-chat-theme");
+        if (legacy === "light" || legacy === "dark") mode = legacy;
+      }
     } catch (e) {}
-    document.documentElement.setAttribute("data-theme", t);
+    var dark = mode === "dark" || (mode === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme-mode", mode);
   })();
 </script>
 <title>Kung Fu Whale</title>
@@ -428,8 +436,10 @@
   /* Token usage observer (hover/click popover) */
   .token-observer { position: relative; cursor: pointer; }
   .token-observer .ico { width: 12px; height: 12px; color: var(--text-2); }
+  .token-speed-sep { color: var(--text-2); opacity: .55; margin: 0 1px; }
   .token-observer-panel {
-    position: fixed; z-index: 1000; min-width: 240px;
+    position: fixed; z-index: 1000;
+    min-width: min(280px, calc(100vw - 16px)); max-width: min(340px, calc(100vw - 16px));
     background: var(--bg-1); border: 1px solid var(--border-strong);
     border-radius: 12px; padding: 12px 14px;
     box-shadow: var(--shadow-pop);
@@ -440,6 +450,10 @@
   .obs-row + .obs-row { border-top: 1px solid var(--border); }
   .obs-label { color: var(--text-2); }
   .obs-val { color: var(--text-0); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .obs-note {
+    margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--border);
+    color: var(--text-2); font-size: 10px; line-height: 1.5;
+  }
 
   /* Top model-settings button + dropdown menu */
   .model-menu-wrap { position: relative; }
@@ -479,8 +493,6 @@
   .session-bar .icon-btn {
     width: 28px; height: 28px; flex: none; font-size: 13px; border-radius: 8px;
   }
-  .session-bar .lang-btn { min-width: 28px; padding: 0 4px; }
-  .lang-btn span { font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: 0.3px; }
   /* DeepSeek API connection status pill */
   .conn-pill {
     flex: none; display: inline-flex; align-items: center; gap: 6px;
@@ -692,7 +704,6 @@
   .avatar .whale-icon { width: 30px; }
   .empty-state .ring .whale-icon { width: 64px; }
   .g-icon .whale-icon { width: 44px; }
-  .explorer-brand .whale-icon { width: 26px; }
 
   /* Historical message editing (user messages only) */
   .msg .bubble { position: relative; }
@@ -1347,6 +1358,107 @@
   .settings-section { display: none; }
   .settings-section.active { display: block; }
   .settings-section-title { font-size: 13px; font-weight: 600; color: var(--text-0); margin: 2px 0 12px; }
+  /* Settings → Skills */
+  .skills-paths { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+  .skills-path-row { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 11px; color: var(--text-2); }
+  .skills-path-label { flex: none; font-weight: 600; color: var(--text-1); }
+  .skills-path-row code {
+    flex: 1; min-width: 0; padding: 2px 6px; border: 1px solid var(--border); border-radius: 5px;
+    background: var(--bg-2); color: var(--text-1); font-size: 10px; font-family: ui-monospace, Consolas, monospace;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .skills-path-row.muted code { color: var(--text-2); }
+  .skills-claude-hint { margin: -4px 0 10px; font-size: 10px; line-height: 1.5; color: var(--text-2); }
+  .skills-toolbar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
+  .skills-toolbar .grow { flex: 1; }
+  .skills-summary { font-size: 10.5px; color: var(--text-2); }
+  .skills-list { display: flex; flex-direction: column; gap: 6px; }
+  .skill-row {
+    display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px;
+    border: 1px solid var(--border); border-radius: 9px; background: var(--bg-2);
+  }
+  .skill-main { flex: 1; min-width: 0; }
+  .skill-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .skill-head b { font-size: 12px; font-weight: 650; color: var(--text-0); }
+  .skill-scope {
+    padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-3);
+    color: var(--text-2); font-size: 8.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase;
+  }
+  .skill-files { font-size: 9px; color: var(--text-2); }
+  .skill-desc { margin-top: 3px; font-size: 10.5px; line-height: 1.5; color: var(--text-1); }
+  .skill-path {
+    display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--text-2); font-size: 9px; font-family: ui-monospace, Consolas, monospace;
+  }
+  .skill-toggle { flex: none; display: flex; align-items: center; padding-top: 1px; }
+  .skill-toggle input { width: 16px; height: 16px; accent-color: var(--emerald); cursor: pointer; }
+  .skills-empty {
+    padding: 18px 14px; border: 1px dashed var(--border-strong); border-radius: 9px;
+    text-align: center; color: var(--text-2); font-size: 11px; line-height: 1.6;
+  }
+  .skills-empty b { display: block; margin-bottom: 3px; color: var(--text-0); font-size: 12px; }
+  .skills-security { margin-top: 12px; }
+  .skills-filters { display: flex; gap: 6px; margin-bottom: 8px; }
+  .skills-filters .settings-input { flex: 1; min-width: 0; padding: 6px 9px; font-size: 12px; }
+  .skills-filters .settings-select { width: auto; flex: none; padding: 6px 8px; font-size: 12px; }
+  .skills-bulk {
+    display: flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 5px 8px;
+    border: 1px solid var(--border); border-radius: 9px; background: var(--bg-2);
+    font-size: 11px; color: var(--text-1);
+  }
+  .skills-bulk .grow { flex: 1; }
+  .skills-select-all { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .skills-select-all input, .skill-select input { width: 14px; height: 14px; accent-color: var(--emerald); cursor: pointer; }
+  .btn.sm { padding: 4px 10px; font-size: 11.5px; border-radius: 8px; }
+  .btn.danger-outline { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
+  .btn.danger-outline:hover { color: var(--on-red); background: var(--red); border-color: var(--red); }
+  .skill-row.selected { border-color: color-mix(in srgb, var(--emerald) 55%, transparent); }
+  .skill-row.off .skill-main { opacity: .6; }
+  .skill-select { flex: none; padding-top: 2px; }
+  .skill-actions { flex: none; display: flex; align-items: center; gap: 4px; }
+  .skill-act {
+    width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px;
+    border: 1px solid transparent; background: transparent; color: var(--text-2); cursor: pointer;
+  }
+  .skill-act:hover { color: var(--emerald); border-color: var(--border-strong); background: var(--bg-3); }
+  .skill-act .ico { width: 14px; height: 14px; }
+  .skill-tag {
+    padding: 1px 5px; border-radius: 4px; font-size: 8.5px; font-weight: 700; letter-spacing: .3px;
+    color: var(--amber); border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent);
+  }
+  .skill-row-menu {
+    position: fixed; z-index: 65; min-width: 190px; padding: 4px;
+    background: var(--bg-1); border: 1px solid var(--border-strong); border-radius: 10px;
+    box-shadow: var(--shadow-modal);
+  }
+  .skill-row-menu[hidden] { display: none; }
+  .skill-row-menu button {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 9px; border: none;
+    border-radius: 7px; background: transparent; color: var(--text-1); font-size: 12px; text-align: left; cursor: pointer;
+  }
+  .skill-row-menu button:hover, .skill-row-menu button:focus-visible { background: var(--bg-3); color: var(--text-0); outline: none; }
+  .skill-row-menu button.danger { color: var(--red); }
+  .skill-row-menu .ico { width: 13px; height: 13px; flex: none; }
+  .skill-row-menu hr { margin: 4px 2px; border: none; border-top: 1px solid var(--border); }
+  .skills-path-row .btn.sm { flex: none; padding: 2px 8px; font-size: 10.5px; }
+  #skillEditorModal { z-index: 60; }
+  .modal.skill-editor-modal { max-width: 820px; display: flex; flex-direction: column; }
+  .skill-editor-meta { display: flex; align-items: center; gap: 8px; margin: -8px 0 10px; min-width: 0; }
+  .skill-editor-meta code {
+    flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--text-2); font-size: 10.5px; font-family: ui-monospace, Consolas, monospace;
+  }
+  .skill-editor-text {
+    width: 100%; min-height: 52vh; resize: vertical; box-sizing: border-box;
+    background: var(--bg-2); color: var(--text-0); border: 1px solid var(--border-strong); border-radius: 10px;
+    padding: 10px 12px; outline: none; tab-size: 2;
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .skill-editor-text:focus { border-color: var(--emerald); }
+  .skill-editor-text[readonly] { color: var(--text-1); }
+  .skill-editor-foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .skill-editor-foot .grow { flex: 1; }
+  .skill-editor-hint { font-size: 10.5px; color: var(--text-2); }
   .about-brand {
     display: flex; align-items: center; gap: 14px; padding: 14px;
     background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 16px;
@@ -1771,6 +1883,165 @@
   .ref-foot { border-top: 1px solid var(--border); margin-top: 4px; padding: 6px 8px 2px; font-size: 10.5px; color: var(--text-2); }
   .attachment-chip.workspace-chip { border-color: color-mix(in srgb, var(--emerald) 38%, transparent); }
   .attachment-chip.workspace-chip .a-icon { color: var(--emerald); }
+
+  /* ---------- Skills: composer button, picker, chips and draft dialog ---------- */
+  .composer-tool.skill-tool {
+    width: auto; height: 25px; display: inline-flex; align-items: center; justify-content: center;
+    gap: 5px; padding: 0 9px 0 7px; white-space: nowrap;
+  }
+  .composer-tool.skill-tool .ico { width: 13px; height: 13px; }
+  .skill-tool-label { font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap; }
+  .skill-tool-count {
+    min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px;
+    background: color-mix(in srgb, var(--emerald) 16%, transparent);
+    color: var(--emerald); font-size: 9.5px; font-weight: 700; line-height: 15px;
+    text-align: center; font-variant-numeric: tabular-nums;
+  }
+  .skill-tool-count[hidden] { display: none; }
+  .composer-tool.skill-tool[aria-expanded="true"] {
+    color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 50%, transparent);
+    background: color-mix(in srgb, var(--emerald) 10%, transparent);
+  }
+  .skill-chips { margin-top: -2px; }
+  .skill-chips[hidden] { display: none; }
+  .skill-chip {
+    border-color: color-mix(in srgb, var(--emerald) 34%, transparent);
+    background: color-mix(in srgb, var(--emerald) 6%, var(--bg-2));
+  }
+  .skill-chip .a-icon { width: 26px; height: 26px; color: var(--emerald); background: transparent; }
+  .skill-chip .a-icon .ico { width: 15px; height: 15px; }
+  .skill-chip .a-name { font-size: 11.5px; }
+  .skill-chip .a-scope {
+    flex: none; font-size: 9px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase;
+    color: var(--text-2); border: 1px solid var(--border-strong); border-radius: 999px; padding: 1px 5px;
+  }
+  .skill-pop {
+    position: fixed; z-index: 90; display: flex; flex-direction: column;
+    width: 380px; max-width: calc(100vw - 16px);
+    max-height: min(440px, 62vh);
+    background: var(--bg-1); border: 1px solid var(--border-strong);
+    border-radius: 14px; box-shadow: var(--shadow-pop);
+  }
+  .skill-pop[hidden] { display: none; }
+  .skill-pop-head {
+    flex: none; display: flex; align-items: center; gap: 4px;
+    padding: 8px 6px 8px 11px; border-bottom: 1px solid var(--border);
+  }
+  .skill-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; color: var(--text-2); }
+  .skill-search .ico { width: 14px; height: 14px; flex: none; }
+  .skill-search input {
+    flex: 1; min-width: 0; background: transparent; border: 0; outline: none;
+    color: var(--text-0); font: inherit; font-size: 12.5px; padding: 4px 0;
+  }
+  .skill-search input::placeholder { color: var(--text-2); }
+  .skill-pop-body { flex: 1; min-height: 76px; overflow-y: auto; padding: 6px; }
+  .skill-pop-foot {
+    flex: none; display: flex; align-items: center; gap: 6px;
+    padding: 7px 8px; border-top: 1px solid var(--border);
+  }
+  .skill-foot-grow { flex: 1; }
+  .skill-foot-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    border: 1px solid var(--border-strong); border-radius: 8px;
+    background: var(--bg-2); color: var(--text-1);
+    font: inherit; font-size: 11px; font-weight: 500; padding: 4px 8px; cursor: pointer;
+    transition: all .15s; white-space: nowrap;
+  }
+  .skill-foot-btn .ico { width: 12px; height: 12px; }
+  .skill-foot-btn:hover { color: var(--text-0); border-color: var(--border-strong); background: var(--bg-3); }
+  .skill-foot-btn.primary {
+    color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 42%, transparent);
+    background: color-mix(in srgb, var(--emerald) 8%, var(--bg-2));
+  }
+  .skill-foot-btn.primary:hover { background: color-mix(in srgb, var(--emerald) 14%, var(--bg-2)); }
+  .skill-link {
+    background: none; border: 0; color: var(--text-2); font: inherit; font-size: 11px;
+    cursor: pointer; padding: 4px 6px; border-radius: 6px;
+  }
+  .skill-link:hover { color: var(--text-0); background: var(--bg-3); }
+  .skill-item {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 8px 9px; border-radius: 9px; cursor: pointer;
+  }
+  .skill-item:hover, .skill-item.active { background: var(--bg-3); }
+  .skill-item-main { flex: 1; min-width: 0; }
+  .skill-item-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .skill-item-name { font-size: 12.5px; font-weight: 600; color: var(--text-0); }
+  .skill-item.off .skill-item-name { color: var(--text-2); }
+  .skill-badge {
+    flex: none; font-size: 8.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--text-2); border: 1px solid var(--border-strong); border-radius: 999px; padding: 1px 5px;
+  }
+  .skill-badge.project {
+    color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 36%, transparent);
+  }
+  .skill-item-desc {
+    margin-top: 3px; font-size: 11px; line-height: 1.45; color: var(--text-1);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .skill-item.off .skill-item-desc { color: var(--text-2); }
+  .skill-item-when {
+    margin-top: 2px; font-size: 10px; color: var(--text-2);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .skill-item-toggle { flex: none; display: flex; align-items: center; padding-top: 2px; }
+  .skill-item-toggle input { width: 15px; height: 15px; accent-color: var(--emerald); cursor: pointer; }
+  .skill-empty { padding: 18px 14px; text-align: center; color: var(--text-2); font-size: 11.5px; line-height: 1.6; }
+  .skill-empty b { display: block; color: var(--text-0); font-size: 12.5px; margin-bottom: 3px; }
+  .skill-empty .skill-empty-actions { display: flex; justify-content: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .skill-empty .btn { font-size: 11px; padding: 5px 10px; }
+  .skill-loading { padding: 22px; text-align: center; color: var(--text-2); font-size: 11.5px; }
+
+  .modal.skill-draft-modal { max-width: 580px; }
+  /* Above the regular dialogs so it stays usable when opened over Settings, but below the
+     confirmation dialog it may raise when overwriting an existing skill. */
+  #skillDraftModal { z-index: 60; }
+  .skill-draft-hint { margin: -6px 0 12px; font-size: 11px; line-height: 1.55; color: var(--text-2); }
+  .skill-draft-status {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; margin-bottom: 12px; border-radius: 9px;
+    background: var(--bg-2); border: 1px solid var(--border);
+    font-size: 11.5px; line-height: 1.5; color: var(--text-1);
+  }
+  .skill-draft-status[hidden] { display: none; }
+  .skill-draft-status.error {
+    color: var(--amber); border-color: color-mix(in srgb, var(--amber) 34%, transparent);
+    background: color-mix(in srgb, var(--amber) 7%, transparent);
+  }
+  .skill-draft-spinner {
+    flex: none; width: 12px; height: 12px; border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--emerald) 25%, transparent);
+    border-top-color: var(--emerald); animation: spin .8s linear infinite;
+  }
+  .skill-draft-spinner[hidden] { display: none; }
+  .skill-field { margin-bottom: 10px; }
+  .skill-field label {
+    display: block; font-size: 11px; font-weight: 600; color: var(--text-1); margin-bottom: 4px;
+  }
+  .skill-field input, .skill-field textarea {
+    width: 100%; background: var(--bg-3); border: 1px solid var(--border-strong);
+    border-radius: 9px; color: var(--text-0); font: inherit; font-size: 12.5px;
+    padding: 7px 9px; outline: none; transition: border-color .15s;
+  }
+  .skill-field input:focus, .skill-field textarea:focus { border-color: var(--emerald); }
+  .skill-field textarea {
+    min-height: 156px; resize: vertical; line-height: 1.55; font-size: 11.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .skill-draft-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+    margin: 2px 0 8px; font-size: 11.5px; color: var(--text-1);
+  }
+  .skill-draft-row-label { font-weight: 600; color: var(--text-1); }
+  .skill-draft-row label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .skill-draft-row input { accent-color: var(--emerald); }
+  .skill-draft-row-grow { flex: 1; }
+  .skill-draft-path {
+    margin: 0 0 12px; font-size: 10.5px; line-height: 1.5; color: var(--text-2);
+    word-break: break-all; min-height: 14px;
+  }
+  .skill-draft-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .skill-draft-actions .btn { min-width: 84px; justify-content: center; }
   .explorer-item[draggable="true"] { cursor: grab; }
   .explorer-item[draggable="true"]:active { cursor: grabbing; }
   .chat-composer-resizer {
@@ -1978,8 +2249,10 @@
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: 6px 12px; font-size: 11px; color: var(--text-2);
   }
-  /* Keyboard hint keeps to one line; on narrow panels it drops below the controls instead of squeezing them. */
-  .composer-hint { margin-left: auto; white-space: nowrap; }
+  /* Keyboard hint keeps each shortcut on one line; on narrow panels it drops below the controls and
+     wraps between shortcuts instead of squeezing the controls or overflowing the composer. */
+  .composer-hint { margin-left: auto; text-align: right; }
+  .composer-hint .hint-pair { display: inline-block; white-space: nowrap; }
   .composer-meta kbd {
     background: var(--bg-3); border: 1px solid var(--border-strong);
     border-radius: 5px; padding: 1px 6px; font-family: inherit;
@@ -2057,11 +2330,11 @@
   #fileExplorer {
     order: 1; width: 260px; min-width: 160px; flex: none;
     height: 100vh;
-    padding: 16px 14px;
+    padding: 12px;
     background: var(--panel);
     backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
     border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; gap: 10px;
+    display: flex; flex-direction: column; gap: 9px;
     overflow: hidden;
     transition: width .25s ease, min-width .25s ease, max-width .25s ease, padding .25s ease, opacity .2s ease;
   }
@@ -2070,20 +2343,62 @@
     padding-left: 0; padding-right: 0;
     border-right: none; opacity: 0; pointer-events: none; overflow: hidden;
   }
-  .explorer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .explorer-refresh {
-    flex: none; width: 28px; height: 28px; border-radius: 8px;
-    color: var(--text-2);
+  /* Workspace panel header — same structure as the Data Studio sidebar header. */
+  .workspace-head { display: flex; align-items: center; gap: 9px; }
+  .workspace-mark {
+    flex: none; width: 31px; height: 31px; border-radius: 9px;
+    display: grid; place-items: center;
+    color: var(--text-1); background: var(--bg-2); border: 1px solid var(--border);
   }
-  .explorer-refresh:hover:not(:disabled) { color: var(--text-0); background: var(--bg-2); }
-  .explorer-refresh:disabled { opacity: .42; cursor: not-allowed; }
-  .explorer-refresh .ico { width: 14px; height: 14px; transform-origin: center; }
-  .explorer-refresh.refreshing .ico { animation: explorer-spin .8s linear infinite; }
+  .workspace-mark .ico { width: 17px; height: 17px; }
+  .workspace-copy { flex: 1; min-width: 0; }
+  .workspace-copy b {
+    display: block; font-size: 13px; font-weight: 650; letter-spacing: -.1px;
+    color: var(--text-0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .workspace-subtitle {
+    display: block; margin-top: 1px; font-size: 10.5px; color: var(--text-2);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .workspace-refresh {
+    flex: none; width: 29px; height: 29px; border-radius: 7px;
+    display: grid; place-items: center;
+    border: 1px solid var(--border); background: var(--bg-2); color: var(--text-2);
+    cursor: pointer; transition: color .14s ease, background .14s ease, border-color .14s ease;
+  }
+  .workspace-refresh:hover:not(:disabled) { color: var(--text-0); background: var(--bg-3); border-color: var(--border-strong); }
+  .workspace-refresh:disabled { opacity: .42; cursor: not-allowed; }
+  .workspace-refresh .ico { width: 15px; height: 15px; transform-origin: center; }
+  .workspace-refresh.refreshing .ico { animation: explorer-spin .8s linear infinite; }
   @keyframes explorer-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) {
-    .explorer-refresh.refreshing .ico { animation: none; }
+    .workspace-refresh.refreshing .ico { animation: none; }
   }
-  .explorer-brand { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .workspace-path { position: relative; flex: none; }
+  .workspace-path .ico {
+    position: absolute; left: 9px; top: 9px; width: 13px; height: 13px;
+    color: var(--text-2); pointer-events: none;
+  }
+  .workspace-path input {
+    width: 100%; height: 31px; padding: 0 9px 0 28px;
+    border: 1px solid var(--border); border-radius: 7px;
+    background: var(--bg-2); color: var(--text-0); font-size: 11.5px; outline: none;
+  }
+  .workspace-path input:focus {
+    border-color: var(--emerald);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--emerald) 12%, transparent);
+  }
+  .workspace-path input::placeholder { color: var(--text-2); }
+  .workspace-choose {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; height: 31px; border-radius: 8px;
+    border: 1px solid var(--cta-bg); background: var(--cta-bg); color: var(--on-cta);
+    font-size: 11.8px; font-weight: 650; cursor: pointer;
+    transition: background .14s ease, border-color .14s ease;
+  }
+  .workspace-choose:hover { background: var(--cta-hover); border-color: var(--cta-hover); }
+  .workspace-choose .ico { width: 14px; height: 14px; }
+  /* Shared folder-picker modal controls (the Workspace panel uses .workspace-path). */
   .explorer-toolbar { display: flex; gap: 8px; }
   .explorer-toolbar input {
     flex: 1; min-width: 0;
@@ -2098,7 +2413,7 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .explorer-list {
-    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px;
     padding-right: 2px;
   }
   .explorer-list::-webkit-scrollbar { width: 6px; }
@@ -2107,8 +2422,8 @@
   /* File-type icons keep their shapes but render in grayscale. */
   .exp-icon, .tab-icon, .fv-icon { filter: grayscale(1); }
   .explorer-item {
-    display: flex; align-items: center; gap: 10px;
-    padding: 7px 10px; border-radius: 10px; cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border-radius: 8px; cursor: pointer;
     border: 1px solid transparent; transition: all .12s;
   }
   .explorer-item:hover { background: var(--bg-2); border-color: var(--border); }
@@ -2119,7 +2434,7 @@
   .exp-icon { font-size: 16px; flex: none; }
   .exp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .exp-name {
-    font-size: 12.5px; color: var(--text-1);
+    font-size: 12px; color: var(--text-1);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .exp-meta { font-size: 10px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2136,8 +2451,8 @@
   }
   .checkpoint-head { display: flex; align-items: center; justify-content: space-between; }
   .checkpoint-title {
-    font-size: 12px; font-weight: 600; color: var(--text-2);
-    display: flex; align-items: center; gap: 6px;
+    font-size: 9.5px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase;
+    color: var(--text-2); display: flex; align-items: center; gap: 6px;
   }
   .checkpoint-head .icon-btn { width: 24px; height: 24px; font-size: 14px; border-radius: 7px; }
   .checkpoint-list {
@@ -2221,11 +2536,6 @@
     background: color-mix(in srgb, var(--amber) 8%, transparent); border-bottom: 1px solid var(--border);
   }
   .editor-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
-  #fileExplorerBtn {
-    position: absolute; left: 14px; bottom: 14px; z-index: 20;
-    width: 40px; height: 40px; border-radius: 12px; font-size: 18px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
-  }
   /* ---------- File preview (Markdown / HTML) ---------- */
   .preview-panel {
     position: absolute; inset: 0; z-index: 10;
@@ -2631,6 +2941,9 @@
   .view-toggle button + button { border-left: 1px solid var(--border-strong); }
   .view-toggle button:hover { color: var(--text-0); background: var(--bg-3); }
   .view-toggle button.active { color: var(--text-0); background: var(--bg-1); font-weight: 600; }
+  .theme-choice { margin-top: 3px; }
+  .theme-choice button { min-width: 76px; font-size: 12px; padding: 6px 12px; }
+  .theme-choice button.active { color: var(--emerald); background: color-mix(in srgb, var(--emerald) 12%, transparent); }
   /* File-type icons (explorer, tabs, viewers) */
   .ft-ico { stroke-width: 1.9; }
   .ft-folder { color: var(--ft-folder); }
@@ -3287,6 +3600,7 @@
     #editorClose { display: grid; }
   }
 </style>
+<link rel="stylesheet" href="/studio.css">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -3339,10 +3653,16 @@
     <symbol id="icon-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 5v14c0 1.66-4 3-9 3s-9-1.34-9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></symbol>
     <symbol id="icon-graph" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></symbol>
     <symbol id="icon-sparkle" viewBox="0 0 24 24"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-skill" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 8.4l1.05 2.55L15.6 12l-2.55 1.05L12 15.6l-1.05-2.55L8.4 12l2.55-1.05z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></symbol>
     <symbol id="icon-code" viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></symbol>
     <symbol id="icon-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
     <symbol id="icon-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></symbol>
     <symbol id="icon-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
+    <symbol id="icon-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="icon-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="icon-move" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></symbol>
     <symbol id="icon-attach" viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
     <symbol id="icon-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
     <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></symbol>
@@ -3352,6 +3672,7 @@
     <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
     <symbol id="icon-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M14.6 9c-.7-1.4-2-2.1-3.2-2.1-1.3 0-2.4.8-2.4 2 0 1.1.9 1.7 2.4 2.2 1.7.6 3 1.2 3 2.9 0 1.4-1.2 2.3-3 2.3-1.5 0-3.1-.8-3.9-2.2"/></symbol>
     <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M3 20h18M5 20V9M10 20V5M15 20v-6M20 20V7"/></symbol>
+    <symbol id="icon-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
     <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
   </svg>
@@ -3363,15 +3684,30 @@
       </div>
       <div class="settings-layout">
         <div class="settings-nav" id="settingsNav">
+          <button class="settings-nav-item" data-section="general" data-i18n="settings.nav.general">General</button>
           <button class="settings-nav-item active" data-section="model" data-i18n="settings.nav.model">Model</button>
           <button class="settings-nav-item" data-section="generation" data-i18n="settings.nav.generation">Generation</button>
           <button class="settings-nav-item" data-section="agent" data-i18n="settings.nav.agent">Agent</button>
+          <button class="settings-nav-item" data-section="skills" data-i18n="settings.nav.skills">Skills</button>
           <button class="settings-nav-item" data-section="voice" data-i18n="settings.nav.voice">Voice</button>
           <button class="settings-nav-item" data-section="account" data-i18n="settings.nav.account">Account</button>
           <button class="settings-nav-item" data-section="files" data-i18n="settings.nav.files">Files</button>
           <button class="settings-nav-item" data-section="about" data-i18n="settings.nav.about">About</button>
         </div>
         <div class="settings-content" id="settingsContent">
+
+          <div class="settings-section" data-section="general">
+            <div class="settings-section-title" data-i18n="settings.nav.general">General</div>
+            <div class="field">
+              <label data-i18n="settings.theme">Theme</label>
+              <div class="view-toggle theme-choice" id="themeChoice" role="group" aria-label="Theme">
+                <button type="button" data-theme-mode="system" data-i18n="theme.system">System</button>
+                <button type="button" data-theme-mode="light" data-i18n="theme.light">Light</button>
+                <button type="button" data-theme-mode="dark" data-i18n="theme.dark">Dark</button>
+              </div>
+              <div class="hint" data-i18n="settings.themeHint">Follow the operating system, or force light or dark.</div>
+            </div>
+          </div>
 
           <div class="settings-section active" data-section="model">
             <div class="settings-section-title" data-i18n="settings.nav.model">Model</div>
@@ -3468,6 +3804,48 @@
               <input type="number" id="editChunkChars" class="settings-input" min="200" max="100000" step="500" value="4000">
               <div class="hint" data-i18n="settings.editChunkHint">Big files are written piece by piece; the size shrinks automatically when a piece fails.</div>
             </div>
+          </div>
+
+          <div class="settings-section" data-section="skills">
+            <div class="settings-section-title" data-i18n="settings.nav.skills">Skills</div>
+            <div class="hint" data-i18n="settings.skillsHint">Skills are reusable SKILL.md instruction packs. The agent sees their names and descriptions, and loads the full instructions only when a task matches.</div>
+            <div class="skills-paths" id="skillsPaths"></div>
+            <div class="skills-toolbar">
+              <button type="button" class="btn sm" id="skillsReload" data-i18n="settings.skillsReload">Reload</button>
+              <button type="button" class="btn sm primary" id="skillsImport" title="Copy a folder containing SKILL.md (or a folder of skills) into the project skills folder; global when no working folder is selected." data-i18n="settings.skillsImport" data-i18n-title="settings.skillsImportHint">Import skill folder…</button>
+              <button type="button" class="btn sm" id="skillsImportZip" title="Import skills from a .zip archive" data-i18n="settings.skillsImportZip" data-i18n-title="settings.skillsImportZipHint">Import .zip…</button>
+              <button type="button" class="btn sm" id="skillsCreateExample" data-i18n="settings.skillsCreateExample">Create example skill</button>
+              <span class="grow"></span>
+              <span class="skills-summary" id="skillsSummary"></span>
+            </div>
+            <div class="skills-filters">
+              <input type="search" id="skillsFilter" class="settings-input" autocomplete="off" spellcheck="false" placeholder="Search name or description" data-i18n-ph="settings.skillsFilterPh" />
+              <select id="skillsScopeFilter" class="settings-select" aria-label="Scope">
+                <option value="" data-i18n="settings.skillsAllScopes">All scopes</option>
+                <option value="project" data-i18n="settings.skillsScopeProject">Project</option>
+                <option value="global" data-i18n="settings.skillsScopeGlobal">Global</option>
+                <option value="builtin" data-i18n="settings.skillsScopeBuiltin">Built-in</option>
+              </select>
+              <select id="skillsStatusFilter" class="settings-select" aria-label="Status">
+                <option value="" data-i18n="settings.skillsAllStatus">Any status</option>
+                <option value="enabled" data-i18n="settings.skillsOnlyEnabled">Enabled</option>
+                <option value="disabled" data-i18n="settings.skillsOnlyDisabled">Disabled</option>
+              </select>
+            </div>
+            <div class="skills-bulk" id="skillsBulk">
+              <label class="skills-select-all"><input type="checkbox" id="skillsSelectAll" /> <span id="skillsSelCount" data-i18n="settings.skillsSelectAll">Select all</span></label>
+              <span class="grow"></span>
+              <button type="button" class="btn sm" id="skillsBulkEnable" disabled data-i18n="settings.skillsBulkEnable">Enable</button>
+              <button type="button" class="btn sm" id="skillsBulkDisable" disabled data-i18n="settings.skillsBulkDisable">Disable</button>
+              <button type="button" class="btn sm danger-outline" id="skillsBulkDelete" disabled data-i18n="settings.skillsBulkDelete">Delete</button>
+            </div>
+            <div class="skills-list" id="skillsList"></div>
+            <div class="skills-empty skills-nomatch" id="skillsNoMatch" hidden data-i18n="settings.skillsNoMatch">No skills match the filters.</div>
+            <div class="skills-empty" id="skillsEmpty" hidden>
+              <b data-i18n="settings.skillsEmptyTitle">No skills found</b>
+              <span data-i18n="settings.skillsEmpty">Add a folder containing SKILL.md to the global or project skills folder below, then click Reload.</span>
+            </div>
+            <div class="hint skills-security" data-i18n="settings.skillsSecurityHint">Skills are local instructions. Any commands or scripts they use still go through the normal approval flow.</div>
           </div>
 
           <div class="settings-section" data-section="account">
@@ -3761,6 +4139,72 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="skillDraftModal" aria-hidden="true">
+    <div class="modal skill-draft-modal" role="dialog" aria-modal="true" aria-labelledby="skillDraftTitle" aria-describedby="skillDraftHint">
+      <div class="modal-head">
+        <h3 id="skillDraftTitle" data-i18n="skills.draftTitle">Create a skill from this conversation</h3>
+        <button class="icon-btn" id="skillDraftClose" type="button" title="Close" data-i18n-title="common.close"><svg class="ico"><use href="#icon-close"></use></svg></button>
+      </div>
+      <p class="skill-draft-hint" id="skillDraftHint" data-i18n="skills.draftHint">Review the draft, adjust the wording, then save it to the project or global skills folder. Nothing is written until you press Save.</p>
+      <div class="skill-draft-status" id="skillDraftStatus" hidden>
+        <span class="skill-draft-spinner" id="skillDraftSpinner" hidden></span>
+        <span id="skillDraftStatusText"></span>
+      </div>
+      <div class="skill-field">
+        <label for="skillName" data-i18n="skills.name">Name</label>
+        <input id="skillName" type="text" spellcheck="false" autocomplete="off" placeholder="code-review" data-i18n-ph="skills.namePh" />
+      </div>
+      <div class="skill-field">
+        <label for="skillDesc" data-i18n="skills.description">Description</label>
+        <input id="skillDesc" type="text" spellcheck="false" autocomplete="off" placeholder="Review code changes for correctness, security and tests." data-i18n-ph="skills.descPh" />
+      </div>
+      <div class="skill-field">
+        <label for="skillWhen" data-i18n="skills.whenToUse">When to use</label>
+        <input id="skillWhen" type="text" spellcheck="false" autocomplete="off" placeholder="The user asks for a code review." data-i18n-ph="skills.whenPh" />
+      </div>
+      <div class="skill-field">
+        <label for="skillBody" data-i18n="skills.instructions">Instructions</label>
+        <textarea id="skillBody" rows="10" spellcheck="false" placeholder="# Code review&#10;&#10;1. Read the diff." data-i18n-ph="skills.bodyPh"></textarea>
+      </div>
+      <div class="skill-draft-row">
+        <span class="skill-draft-row-label" data-i18n="skills.saveTo">Save to</span>
+        <label><input type="radio" name="skillScope" value="project" checked /> <span data-i18n="skills.scopeProject">Project</span></label>
+        <label><input type="radio" name="skillScope" value="global" /> <span data-i18n="skills.scopeGlobal">Global</span></label>
+        <span class="skill-draft-row-grow"></span>
+        <label class="skill-insert-after"><input type="checkbox" id="skillInsertAfter" checked /> <span data-i18n="skills.insertAfter">Insert into the prompt</span></label>
+      </div>
+      <div class="skill-draft-path" id="skillDraftPath"></div>
+      <div class="skill-draft-actions">
+        <button class="btn" id="skillDraftRegen" type="button" hidden data-i18n="skills.regenerate">Draft again</button>
+        <button class="btn" id="skillDraftCancel" type="button" data-i18n="common.cancel">Cancel</button>
+        <button class="btn primary" id="skillDraftSave" type="button" data-i18n="skills.save">Save skill</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="skillEditorModal" aria-hidden="true">
+    <div class="modal skill-editor-modal" role="dialog" aria-modal="true" aria-labelledby="skillEditorTitle">
+      <div class="modal-head">
+        <h3 id="skillEditorTitle">SKILL.md</h3>
+        <button class="icon-btn" id="skillEditorClose" type="button" title="Close" data-i18n-title="common.close"><svg class="ico"><use href="#icon-close"></use></svg></button>
+      </div>
+      <div class="skill-editor-meta">
+        <span class="skill-scope" id="skillEditorScope"></span>
+        <code id="skillEditorPath"></code>
+      </div>
+      <div class="skill-draft-status" id="skillEditorStatus" hidden><span id="skillEditorStatusText"></span></div>
+      <textarea id="skillEditorText" class="skill-editor-text" spellcheck="false" aria-label="SKILL.md"></textarea>
+      <div class="skill-editor-foot">
+        <span class="skill-editor-hint" id="skillEditorHint" data-i18n="settings.skillsEditorHint">Ctrl+S to save. Frontmatter name/description control how the skill is listed.</span>
+        <span class="grow"></span>
+        <button class="btn" id="skillEditorCopy" type="button" hidden data-i18n="settings.skillsEditorCopy">Copy to edit…</button>
+        <button class="btn" id="skillEditorCancel" type="button" data-i18n="common.cancel">Cancel</button>
+        <button class="btn primary" id="skillEditorSave" type="button" data-i18n="settings.skillsEditorSave">Save</button>
+      </div>
+    </div>
+  </div>
+  <div class="skill-row-menu" id="skillRowMenu" role="menu" hidden></div>
+
   <div class="tour-overlay" id="tourOverlay" aria-hidden="true">
     <div class="tour-spotlight" id="tourSpotlight" hidden></div>
     <section class="tour-card" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourBody" tabindex="-1">
@@ -3805,7 +4249,7 @@
         </div>
         <div class="guide-section">
           <h4 data-i18n="guide.s1Title">1 · Connect your DeepSeek API key</h4>
-          <p data-i18n="guide.s1Text">Open Settings (⚙) and paste your key; the top-bar pill shows the connection. The key stays in memory on this machine.</p>
+          <p data-i18n="guide.s1Text">Open Settings (⚙) in the left rail and paste your key; the connection pill in the top bar shows the status. The key stays in memory on this machine.</p>
         </div>
         <div class="guide-section">
           <h4 data-i18n="guide.s2Title">2 · Choose a working folder</h4>
@@ -3824,7 +4268,7 @@
           <h4 data-i18n="guide.s4Title">4 · Key features</h4>
           <ul>
             <li data-i18n="guide.s4a">Live per-second stats: time, cost, balance, tokens and speed.</li>
-            <li data-i18n="guide.s4b">Attachments and # references: images / PDF / Word / PowerPoint / text; type # to reference workspace files.</li>
+            <li data-i18n="guide.s4b">Attachments and # references: images / PDF / Word / PowerPoint / text; type # to reference workspace files and / to call a skill.</li>
             <li data-i18n="guide.s4c">Notebooks: view, edit and run .ipynb; zoom images; one-click AI fixes.</li>
             <li data-i18n="guide.s4d">Visual testing: automatic screenshots and review for web/desktop apps; screenshots stay in the chat.</li>
             <li data-i18n="guide.s4e">Checkpoints with one-click restore.</li>
@@ -3960,6 +4404,45 @@
 
   <div class="toast-host" id="toastHost" role="status" aria-live="polite"></div>
 
+  <nav class="activity-rail" id="activityRail" aria-label="Kung Fu Whale workspaces">
+    <div class="rail-brand" title="Kung Fu Whale" data-i18n-title="app.name">
+      <span class="rail-brand-tile"><img src="/whale-logo.svg" alt="" class="rail-logo"></span>
+      <span class="rail-wordmark" data-i18n="rail.brand">KFW</span>
+    </div>
+    <div class="rail-group">
+      <button type="button" class="rail-item" id="railExplorer" data-activity="explorer" data-tip="Workspace" title="Workspace" aria-label="Workspace" data-i18n-tip="rail.explorer" data-i18n-title="rail.explorer" data-i18n-label="rail.explorer">
+        <svg class="ico" aria-hidden="true"><use href="#icon-folder"></use></svg>
+      </button>
+      <button type="button" class="rail-item" id="railStudio" data-activity="studio" data-tip="Data Studio" title="Data Studio" aria-label="Data Studio" aria-controls="studioSidebar" data-i18n-tip="rail.studio" data-i18n-title="rail.studio" data-i18n-label="rail.studio">
+        <span class="rail-stack" aria-hidden="true">
+          <svg class="ico"><use href="#icon-database"></use></svg>
+          <span class="rail-badge" id="railStudioBadge" hidden>0</span>
+        </span>
+      </button>
+    </div>
+    <div class="rail-spacer"></div>
+    <div class="rail-group rail-bottom">
+      <button type="button" class="rail-item" id="railTheme" title="Theme" aria-label="Theme" data-i18n-title="theme.menu" data-i18n-label="theme.menu">
+        <svg class="ico" aria-hidden="true"><use id="railThemeIcon" href="#icon-auto"></use></svg>
+      </button>
+      <button type="button" class="rail-item rail-lang-btn" id="railLang" title="Language" aria-label="Language">
+        <span class="rail-lang-label" id="railLangLabel">EN</span>
+      </button>
+      <button type="button" class="rail-item" id="railSettings" title="Settings" aria-label="Settings" data-i18n-title="settings.title" data-i18n-label="settings.title">
+        <svg class="ico" aria-hidden="true"><use href="#icon-settings"></use></svg>
+      </button>
+      <button type="button" class="rail-item" id="railHelp" title="Help" aria-label="Help" data-i18n-title="help.title" data-i18n-label="help.title">
+        <svg class="ico" aria-hidden="true"><use href="#icon-help"></use></svg>
+      </button>
+    </div>
+  </nav>
+
+  <div class="rail-popover" id="themeMenu" role="menu" aria-label="Theme" hidden>
+    <button type="button" role="menuitemradio" data-theme-mode="system" aria-checked="false"><svg class="ico" aria-hidden="true"><use href="#icon-auto"></use></svg><span data-i18n="theme.system">System</span><span class="rail-menu-check" aria-hidden="true">✓</span></button>
+    <button type="button" role="menuitemradio" data-theme-mode="light" aria-checked="false"><svg class="ico" aria-hidden="true"><use href="#icon-sun"></use></svg><span data-i18n="theme.light">Light</span><span class="rail-menu-check" aria-hidden="true">✓</span></button>
+    <button type="button" role="menuitemradio" data-theme-mode="dark" aria-checked="false"><svg class="ico" aria-hidden="true"><use href="#icon-moon"></use></svg><span data-i18n="theme.dark">Dark</span><span class="rail-menu-check" aria-hidden="true">✓</span></button>
+  </div>
+
   <main data-min="280">
     <div class="session-bar" id="sessionBar">
       <div id="sessionList" class="session-tabs"></div>
@@ -3969,10 +4452,6 @@
       </span>
       <button class="icon-btn" id="newChat" title="New chat" data-i18n-title="header.newChat"><svg class="ico"><use href="#icon-plus"></use></svg></button>
       <button class="icon-btn" id="historyBtn" title="Manage sessions" data-i18n-title="sessions.manage"><svg class="ico"><use href="#icon-history"></use></svg></button>
-      <button class="icon-btn" id="settingsBtn" title="Settings" data-i18n-title="settings.title"><svg class="ico"><use href="#icon-settings"></use></svg></button>
-      <button class="icon-btn" id="guideBtn" title="User guide" data-i18n-title="guide.title"><svg class="ico"><use href="#icon-help"></use></svg></button>
-      <button class="icon-btn" id="themeBtn" title="Toggle theme" data-i18n-title="theme.toggle"><svg class="ico"><use id="themeIcon" href="#icon-moon"></use></svg></button>
-      <button class="icon-btn lang-btn" id="langBtn" title="Switch language" data-i18n-title="lang.toggle"><span id="langBtnLabel">EN</span></button>
     </div>
 
     <div class="context-monitor" id="contextMonitor" title="Context manager" data-i18n-title="context.title">
@@ -3996,7 +4475,7 @@
           <div class="empty-state" id="emptyState">
             <div class="ring"><img class="whale-icon" src="/whale-logo.svg" alt="Kung Fu Whale"></div>
             <h2 data-i18n="empty.title">Start a new coding task</h2>
-            <p style="max-width:420px;text-align:center;line-height:1.7;" data-i18n="empty.desc">Describe your needs below. Pick Flash / V4 Pro / Auto and a Plan / Ask / Agent mode; attach files or type # to reference workspace files. The Agent can edit, test and visually verify your app inside the working folder.</p>
+            <p style="max-width:420px;text-align:center;line-height:1.7;" data-i18n="empty.desc">Describe your needs below. Pick Flash / V4 Pro / Auto and a Plan / Ask / Agent mode; attach files or type # to reference workspace files, and type / to call a skill. The Agent can edit, test and visually verify your app inside the working folder.</p>
           </div>
         </div>
         <button class="scroll-down" id="scrollDown" title="Back to bottom" data-i18n-title="scroll.down"><svg class="ico"><use href="#icon-arrow-down"></use></svg></button>
@@ -4012,6 +4491,7 @@
 
     <div class="composer">
       <div class="attachments" id="attachments"></div>
+      <div class="attachments skill-chips" id="skillChips" hidden></div>
       <div class="voice-status" id="voiceStatus" role="status" aria-live="polite" hidden>
         <span class="voice-dot"></span>
         <span class="voice-label" id="voiceStatusText"></span>
@@ -4049,11 +4529,42 @@
           <span class="vision-indicator" id="visionIndicator" hidden></span>
           <button class="composer-tool" id="attachBtn" title="Attach files" data-i18n-title="attach.title"><svg class="ico"><use href="#icon-attach"></use></svg></button>
           <input type="file" id="fileInput" multiple style="display:none;">
+          <button class="composer-tool skill-tool" id="skillsBtn" type="button" title="Skills" data-i18n-title="skills.buttonTitle" aria-haspopup="dialog" aria-expanded="false">
+            <svg class="ico"><use href="#icon-skill"></use></svg>
+            <span class="skill-tool-label" data-i18n="skills.button">Skills</span>
+            <span class="skill-tool-count" id="skillsBtnCount" hidden></span>
+          </button>
         </div>
-          <span class="composer-hint"><kbd>#</kbd><span data-i18n="composer.refHint"> reference</span> · <kbd>Enter</kbd><span data-i18n="composer.enterAction"> Send</span> · <kbd>Shift+Enter</kbd><span data-i18n="composer.shiftAction"> new line</span></span>
+          <span class="composer-hint"><span class="hint-pair"><kbd>#</kbd><span data-i18n="composer.refHint"> reference</span></span> · <span class="hint-pair"><kbd>/</kbd><span data-i18n="composer.skillHint"> skills</span></span> · <span class="hint-pair"><kbd>Enter</kbd><span data-i18n="composer.enterAction"> Send</span></span> · <span class="hint-pair"><kbd>Shift+Enter</kbd><span data-i18n="composer.shiftAction"> new line</span></span></span>
         </div>
       </div>
       <div class="ref-popup" id="refPopup" hidden></div>
+      <div class="skill-pop" id="skillPopup" role="dialog" aria-label="Skills" data-i18n-label="skills.buttonTitle" hidden>
+        <div class="skill-pop-head">
+          <div class="skill-search">
+            <svg class="ico"><use href="#icon-search"></use></svg>
+            <input id="skillSearch" type="text" autocomplete="off" spellcheck="false" placeholder="Search skills" data-i18n-ph="skills.searchPh" />
+          </div>
+          <button class="icon-btn" id="skillClose" type="button" title="Close" data-i18n-title="common.close"><svg class="ico"><use href="#icon-close"></use></svg></button>
+        </div>
+        <div class="skill-pop-body" id="skillList" role="listbox" aria-label="Skills" data-i18n-label="skills.buttonTitle"></div>
+        <div class="skill-pop-foot">
+          <button class="skill-foot-btn primary" id="skillFromChat" type="button" title="Draft a reusable skill from this conversation" data-i18n-title="skills.fromChatHint">
+            <svg class="ico"><use href="#icon-sparkle"></use></svg>
+            <span data-i18n="skills.fromChat">From this chat</span>
+          </button>
+          <button class="skill-foot-btn" id="skillBlank" type="button">
+            <svg class="ico"><use href="#icon-plus"></use></svg>
+            <span data-i18n="skills.blank">New skill</span>
+          </button>
+          <button class="skill-foot-btn" id="skillImport" type="button" title="Copy a folder containing SKILL.md (or a folder of skills) into the project skills folder; global when no working folder is selected." data-i18n-title="settings.skillsImportHint">
+            <svg class="ico"><use href="#icon-folder-open"></use></svg>
+            <span data-i18n="skills.importFolder">Import folder</span>
+          </button>
+          <span class="skill-foot-grow"></span>
+          <button class="skill-link" id="skillOpenSettings" type="button" data-i18n="skills.openSettings">Settings</button>
+        </div>
+      </div>
 
     <div class="status-bar">
       <div class="status-metrics">
@@ -4074,14 +4585,13 @@
           <b id="uSessionTime">0s</b>
         </span>
         <span class="status-sep"></span>
-        <span class="status-item" id="liveSpeedItem" style="display:none;"><b id="uLiveSpeed">0</b> <span data-i18n="usage.live">tok/s</span></span>
-        <span class="status-sep" id="liveSpeedSep" style="display:none;"></span>
-        <span class="status-item"><b id="uAvgSpeed">0</b> <span data-i18n="usage.avg">avg tok/s</span></span>
-        <span class="status-sep"></span>
-        <span class="status-item token-observer" id="tokenObserver" title="Token usage observer" data-i18n-title="usage.observerTitle">
+        <span class="status-item token-observer" id="tokenObserver" title="Token usage & output speed" data-i18n-title="usage.observerTitle">
           <svg class="ico"><use href="#icon-chart"></use></svg>
           <b id="uObserverTotal">0</b>
           <span data-i18n="usage.totalTokens">tokens</span>
+          <span class="token-speed-sep" aria-hidden="true">·</span>
+          <b id="uObserverSpeed">0.0</b>
+          <span data-i18n="usage.speedUnit">tok/s</span>
         </span>
       </div>
       <div class="status-update" id="updateStatusWrap" hidden>
@@ -4097,18 +4607,23 @@
   <div class="resizer" id="resizerLeft"></div>
 
   <aside id="fileExplorer" data-min="160">
-    <div class="explorer-head">
-      <div class="explorer-brand"><img class="whale-icon" src="/whale-logo.svg" alt=""><span data-i18n="app.name">Kung Fu Whale</span></div>
-      <button type="button" class="icon-btn explorer-refresh" id="explorerRefreshBtn" title="Refresh working folder" aria-label="Refresh working folder" data-i18n-title="explorer.refresh" data-i18n-label="explorer.refresh" disabled>
+    <div class="workspace-head">
+      <div class="workspace-mark"><svg class="ico" aria-hidden="true"><use href="#icon-folder"></use></svg></div>
+      <div class="workspace-copy">
+        <b data-i18n="rail.explorer">Workspace</b>
+        <span class="workspace-subtitle" id="explorerPath" title="" data-i18n="explorer.notSelected">No folder selected</span>
+      </div>
+      <button type="button" class="workspace-refresh" id="explorerRefreshBtn" title="Refresh working folder" aria-label="Refresh working folder" data-i18n-title="explorer.refresh" data-i18n-label="explorer.refresh" disabled>
         <svg class="ico" aria-hidden="true"><use href="#icon-refresh"></use></svg>
       </button>
     </div>
-    <div class="explorer-toolbar">
-      <input type="text" id="folderPath" placeholder="Enter folder path…" spellcheck="false" autocomplete="off" readonly data-i18n-ph="explorer.pathPh">
-    </div>
-    <button class="btn" id="folderPickerBtn" style="width:100%;justify-content:center;" data-i18n="explorer.pick">Choose folder…</button>
-    <div class="explorer-bar">
-      <div class="explorer-path" id="explorerPath" title="" data-i18n="explorer.notSelected">No folder selected</div>
+    <button class="workspace-choose" id="folderPickerBtn">
+      <svg class="ico" aria-hidden="true"><use href="#icon-folder"></use></svg>
+      <span data-i18n="explorer.pick">Choose folder…</span>
+    </button>
+    <div class="workspace-path">
+      <svg class="ico" aria-hidden="true"><use href="#icon-folder"></use></svg>
+      <input type="text" id="folderPath" placeholder="No folder selected" spellcheck="false" autocomplete="off" readonly data-i18n-ph="explorer.notSelected">
     </div>
     <div class="explorer-list" id="explorerList">
       <div class="explorer-empty" data-i18n="explorer.hint">Choose or type a folder to browse</div>
@@ -4252,7 +4767,6 @@
             <div class="nb-cells" id="nbCells" tabindex="0"></div>
           </div>
         </div>
-        <button class="icon-btn" id="fileExplorerBtn" title="Working folder" data-i18n-title="header.files"><svg class="ico"><use href="#icon-folder"></use></svg></button>
       </div>
       <div class="term-resizer" id="termResizer"></div>
       <div class="bottom-panel" id="bottomPanel">
@@ -4338,13 +4852,20 @@
     "usage.live": { en: "live tok/s" },
     "usage.ctx": { en: "Context" },
     "usage.output": { en: "Output" },
-    "usage.observerTitle": { en: "Token usage observer" },
+    "usage.observerTitle": { en: "Token usage & output speed" },
     "usage.totalTokens": { en: "tokens" },
+    "usage.speedUnit": { en: "tok/s" },
+    "usage.outputSpeed": { en: "Output speed" },
+    "usage.avgSpeed": { en: "Session average" },
+    "usage.generationTime": { en: "Session generation time" },
+    "usage.liveShort": { en: "live" },
+    "usage.avgShort": { en: "avg" },
+    "usage.speedFormula": { en: "Output speed = output tokens ÷ generation time. Live speed covers the current reply; otherwise the session average is shown. Totals include the in-progress call as an estimate." },
     "usage.totalUsage": { en: "Total token usage" },
     "usage.cacheHit": { en: "Cache hit" },
     "usage.cacheMiss": { en: "Cache miss" },
     "usage.cacheHitRate": { en: "Cache hit rate" },
-    "usage.outputTotal": { en: "Output total" },
+    "usage.outputTotal": { en: "Output tokens" },
     "context.title": { en: "Context manager" },
     "onboard.keyTitle": { en: "Set up your API key" },
     "onboard.keyText": { en: "No valid DeepSeek API key detected. Get one from the official platform, then fill it in Settings." },
@@ -4409,9 +4930,93 @@
     "settings.apiKeyInvalid": { en: "Key rejected" },
     "settings.apiKeyRemoved": { en: "API key removed." },
     "settings.apiKeySaveFailed": { en: "Could not save the API key:" },
+    "settings.nav.general": { en: "General" },
+    "settings.theme": { en: "Theme" },
+    "settings.themeHint": { en: "Follow the operating system, or force light or dark." },
     "settings.nav.model": { en: "Model" },
     "settings.nav.generation": { en: "Generation" },
     "settings.nav.agent": { en: "Agent" },
+    "settings.nav.skills": { en: "Skills" },
+    "settings.skillsHint": { en: "Skills are reusable SKILL.md instruction packs. The agent sees their names and descriptions, and loads the full instructions only when a task matches." },
+    "settings.skillsReload": { en: "Reload" },
+    "settings.skillsCreateExample": { en: "Create example skill" },
+    "settings.skillsImport": { en: "Import skill folder…" },
+    "settings.skillsImportHint": { en: "Copy a folder containing SKILL.md (or a folder of skills) into the project skills folder; global when no working folder is selected." },
+    "settings.skillsImported": { en: "Imported {names} into {path}" },
+    "settings.skillsImportSkipped": { en: "Skipped {items}" },
+    "settings.skillsImportFailed": { en: "Could not import the skill folder: {error}" },
+    "settings.skillsImportExistsOne": { en: "A skill named “{name}” already exists. Replace its folder with the imported copy?" },
+    "settings.skillsImportExistsMany": { en: "{n} of these skills already exist. Replace their folders with the imported copies?" },
+    "settings.skillsImportReplace": { en: "Replace" },
+    "settings.skillsImportZip": { en: "Import .zip…" },
+    "settings.skillsImportZipHint": { en: "Import skills from a .zip archive (one skill or a folder of skills)." },
+    "settings.skillsFilterPh": { en: "Search name or description" },
+    "settings.skillsAllScopes": { en: "All scopes" },
+    "settings.skillsAllStatus": { en: "Any status" },
+    "settings.skillsOnlyEnabled": { en: "Enabled" },
+    "settings.skillsOnlyDisabled": { en: "Disabled" },
+    "settings.skillsSelectAll": { en: "Select all" },
+    "settings.skillsSelectOne": { en: "Select {name}" },
+    "settings.skillsSelected": { en: "{n} selected" },
+    "settings.skillsBulkEnable": { en: "Enable" },
+    "settings.skillsBulkDisable": { en: "Disable" },
+    "settings.skillsBulkDelete": { en: "Delete" },
+    "settings.skillsNoMatch": { en: "No skills match the filters." },
+    "settings.skillsShadowed": { en: "Overridden" },
+    "settings.skillsShadowedHint": { en: "A higher-priority skill with the same name is used instead." },
+    "settings.skillsEdit": { en: "Edit SKILL.md" },
+    "settings.skillsView": { en: "View SKILL.md" },
+    "settings.skillsMore": { en: "More actions" },
+    "settings.skillsReveal": { en: "Open folder" },
+    "settings.skillsCopyTo": { en: "Copy to {scope}" },
+    "settings.skillsMoveTo": { en: "Move to {scope}" },
+    "settings.skillsExport": { en: "Export .zip" },
+    "settings.skillsDelete": { en: "Delete…" },
+    "settings.skillsDeleteTitle": { en: "Delete skills?" },
+    "settings.skillsDeleteOne": { en: "Delete “{name}”? Its folder is moved to the Recycle Bin, so it can be restored." },
+    "settings.skillsDeleteMany": { en: "Delete {n} skills? Their folders are moved to the Recycle Bin, so they can be restored." },
+    "settings.skillsDeleteBuiltin": { en: "Built-in skills can't be deleted — disable them instead." },
+    "settings.skillsDeletedBin": { en: "Deleted {names} — restore from the Recycle Bin if needed." },
+    "settings.skillsDeletedTrash": { en: "Deleted {names} — moved to {path}" },
+    "settings.skillsDeleteFailed": { en: "Could not delete: {error}" },
+    "settings.skillsCopied": { en: "Copied {name} to {path}" },
+    "settings.skillsMoved": { en: "Moved {name} to {path}" },
+    "settings.skillsCopyFailed": { en: "Could not copy the skill: {error}" },
+    "settings.skillsCopyExists": { en: "A skill named “{name}” already exists in the {scope} skills folder. Replace it?" },
+    "settings.skillsRevealFailed": { en: "Could not open the folder: {error}" },
+    "settings.skillsOpenRoot": { en: "Open" },
+    "settings.skillsEditorSave": { en: "Save" },
+    "settings.skillsEditorHint": { en: "Ctrl+S to save. The frontmatter name and description control how the skill is listed." },
+    "settings.skillsEditorCopy": { en: "Make editable copy" },
+    "settings.skillsEditorReadonly": { en: "Built-in skills are read-only. Make an editable copy to customize it." },
+    "settings.skillsEditorSaved": { en: "Saved {path}" },
+    "settings.skillsEditorSaveFailed": { en: "Could not save: {error}" },
+    "settings.skillsEditorLoadFailed": { en: "Could not open SKILL.md: {error}" },
+    "settings.skillsEditorConflictTitle": { en: "File changed on disk" },
+    "settings.skillsEditorConflict": { en: "SKILL.md was changed on disk after you opened it. Overwrite it with your version?" },
+    "settings.skillsEditorDiscardTitle": { en: "Unsaved changes" },
+    "settings.skillsEditorDiscard": { en: "Discard your unsaved changes to SKILL.md?" },
+    "settings.skillsEditorDiscardOk": { en: "Discard" },
+    "settings.skillsOverwrite": { en: "Overwrite" },
+    "settings.skillsSummary": { en: "Skills: {total} · Enabled: {enabled}" },
+    "settings.skillsEmptyTitle": { en: "No skills found" },
+    "settings.skillsEmpty": { en: "Add a folder containing SKILL.md to the global or project skills folder below, then click Reload." },
+    "settings.skillsGlobal": { en: "Global skills" },
+    "settings.skillsProject": { en: "Project skills" },
+    "settings.skillsNoProject": { en: "Select a working folder to use project skills." },
+    "settings.skillsClaudeHint": { en: "Claude-compatible .claude/skills folders are also read, with project skills taking precedence." },
+    "settings.skillsSecurityHint": { en: "Skills are local instructions. Any commands or scripts they use still go through the normal approval flow." },
+    "settings.skillsEnabled": { en: "Enabled" },
+    "settings.skillsNoDescription": { en: "No description" },
+    "settings.skillsFileCount": { en: "Files: {n}" },
+    "settings.skillsLoadFailed": { en: "Could not load skills: {error}" },
+    "settings.skillsToggleFailed": { en: "Could not update the skill: {error}" },
+    "settings.skillsCreated": { en: "Created example skill at {path}" },
+    "settings.skillsCreateFailed": { en: "Could not create the example skill: {error}" },
+    "settings.skillsExists": { en: "A code-review skill already exists at {path}" },
+    "settings.skillsScopeProject": { en: "Project" },
+    "settings.skillsScopeGlobal": { en: "Global" },
+    "settings.skillsScopeBuiltin": { en: "Built-in" },
     "settings.nav.account": { en: "Account" },
     "account.balance": { en: "Balance" },
     "account.balanceLabel": { en: "Account balance" },
@@ -4458,8 +5063,10 @@
     "settings.modelHint": { en: "deepseek-flash — fast, vision-capable, 1M context. deepseek-v4-pro — higher capability, 1M context, no native vision (images are read via OCR). Auto — Pro plans the task and routes each phase to Pro or Flash, delegating images/documents to Flash. All support thinking (default) and tool calling." },
     "settings.thinkingLevelHint": { en: "How deeply the model reasons before answering. Low = fastest; High = balanced (DeepSeek also maps medium/xhigh here); Max = deepest reasoning, slowest." },
     "settings.editChunkHint": { en: "Big files are written piece by piece; the size shrinks automatically when a piece fails." },
-    "lang.toggle": { en: "Switch language" },
-    "theme.toggle": { en: "Toggle theme" },
+    "theme.menu": { en: "Theme" },
+    "theme.system": { en: "System" },
+    "theme.light": { en: "Light" },
+    "theme.dark": { en: "Dark" },
     "attach.title": { en: "Attach files" },
     "vision.on": { en: "Vision" },
     "vision.off": { en: "No vision · OCR" },
@@ -4469,11 +5076,18 @@
     "vision.autoTitle": { en: "Auto delegates images and documents to Flash, which has native vision." },
     "attach.remove": { en: "Remove" },
     "app.name": { en: "Kung Fu Whale" },
+    "rail.brand": { en: "KFW" },
+    "rail.explorer": { en: "Workspace" },
+    "rail.studio": { en: "Data Studio" },
+    "rail.lang": { en: "Language" },
+    "rail.switchToEnglish": { en: "Switch to English" },
+    "rail.switchToChinese": { en: "Switch to Chinese" },
     "guide.title": { en: "Welcome to Kung Fu Whale" },
+    "help.title": { en: "Help" },
     "guide.heroTitle": { en: "Your DeepSeek coding assistant" },
     "guide.heroText": { en: "Chat, write, debug and refactor code — with live reasoning, Auto routing, visual verification and an autonomous agent." },
     "guide.s1Title": { en: "1 · Connect your DeepSeek API key" },
-    "guide.s1Text": { en: "Open Settings (⚙) and paste your key; the top-bar pill shows the connection. The key stays in memory on this machine." },
+    "guide.s1Text": { en: "Open Settings (⚙) in the left rail and paste your key; the connection pill in the top bar shows the status. The key stays in memory on this machine." },
     "guide.s2Title": { en: "2 · Choose a working folder" },
     "guide.s2Text": { en: "Type a path or click “Choose folder…” (the browser asks for permission). The Agent works only inside this folder." },
     "guide.s3Title": { en: "3 · Pick a model and permission mode" },
@@ -4483,7 +5097,7 @@
     "guide.s3Agent": { en: "Agent — full auto-approve; runs everything." },
     "guide.s4Title": { en: "4 · Key features" },
     "guide.s4a": { en: "Live per-second stats: time, cost, balance, tokens and speed." },
-    "guide.s4b": { en: "Attachments and # references: images / PDF / Word / PowerPoint / text; type # to reference workspace files." },
+    "guide.s4b": { en: "Attachments and # references: images / PDF / Word / PowerPoint / text; type # to reference workspace files and / to call a skill." },
     "guide.s4c": { en: "Notebooks: view, edit and run .ipynb; zoom images; one-click AI fixes." },
     "guide.s4d": { en: "Visual testing: automatic screenshots and review for web/desktop apps; screenshots stay in the chat." },
     "guide.s4e": { en: "Checkpoints with one-click restore." },
@@ -4498,10 +5112,31 @@
     "tour.s2.body": { en: "Choose a working folder from the folder panel. The agent can read and write only inside it, and every file edit stays reviewable." },
     "tour.s3.title": { en: "Pick a model and mode" },
     "tour.s3.body": { en: "Flash responds fastest; V4 Pro is stronger; Auto routes phases automatically. Plan is read-only, Ask confirms changes, Agent runs end to end." },
-    "tour.s4.title": { en: "Sessions and checkpoints" },
-    "tour.s4.body": { en: "Open History to switch or fork conversations. Create a checkpoint before risky edits and restore it with one click." },
-    "tour.s5.title": { en: "Settings, keys and updates" },
-    "tour.s5.body": { en: "Add your DeepSeek API key, switch language/theme or check for releases in Settings. Reopen this tour any time from Help." },
+    "tour.s4.title": { en: "One rail for every workspace" },
+    "tour.s4.body": { en: "Workspace, Data Studio and the insurance demo live in this rail. Data Studio bundles SQL, pivots, charts, dashboards, AI reports and automations." },
+    "tour.s5.title": { en: "Theme, language and settings" },
+    "tour.s5.body": { en: "Theme follows System, Light or Dark. Switch English/中文 in one click, and open Settings or Help beside it." },
+    "tour.s6.title": { en: "Sessions and checkpoints" },
+    "tour.s6.body": { en: "Open History to switch or fork conversations. Create a checkpoint before risky edits and restore it with one click." },
+    "tour.s7.title": { en: "A complete insurance demo" },
+    "tour.s7.body": { en: "This temporary demo models a monthly insurance sales review. It ships with queries, pivots, charts, a dashboard, an AI-assisted report and a monthly automation — nothing is saved over your workspace." },
+    "tour.s8.title": { en: "Data Manager and cross-database links" },
+    "tour.s8.body": { en: "Four linked demo databases power this map. Browse tables and columns like a .db viewer, filter any column with type-aware conditions, turn the filtered view into SQL, and follow declared and inferred keys across files. Select a table to inspect its links." },
+    "tour.s9.title": { en: "Query editor" },
+    "tour.s9.body": { en: "Seven saved queries cover KPIs, product mix, regions, retention and target gaps. Run and sort results, search, export CSV, or generate and explain SQL with AI." },
+    "tour.s10.title": { en: "Pivot table" },
+    "tour.s10.body": { en: "Product × month premium with totals and a heatmap. Drag fields into rows, columns and values; change aggregation or number format." },
+    "tour.s11.title": { en: "Pivot chart" },
+    "tour.s11.body": { en: "Line, bar, area, pie, donut and scatter charts. The demo charts are linked to queries and show the monthly trend, product mix and target attainment." },
+    "tour.s12.title": { en: "Executive dashboard" },
+    "tour.s12.body": { en: "Four KPI cards, trend and mix charts, a product × month pivot and an executive note. Drag or resize widgets, edit the layout and export." },
+    "tour.s13.title": { en: "AI-assisted report" },
+    "tour.s13.body": { en: "Six drafted sections with evidence and recommendations. Redraft any section with AI, attach exhibits and export Markdown, HTML or PDF." },
+    "tour.s14.title": { en: "Monthly automation" },
+    "tour.s14.body": { en: "A monthly runbook refreshes the query, pivot and chart, exports the dashboard and report, then notifies the team. Review it and enable when ready." },
+    "tour.s15.title": { en: "Ask the copilot" },
+    "tour.s15.body": { en: "Ask about the demo in natural language. A ready prompt is waiting — press Ctrl/⌘+Enter to send. Live AI uses your DeepSeek key." },
+    "tour.loadingDemo": { en: "Preparing the insurance demo…" },
     "tour.dontShow": { en: "Don't show on next start" },
     "tour.skip": { en: "Skip tour" },
     "tour.back": { en: "Back" },
@@ -4637,18 +5272,71 @@
     "media.generatedVideo": { en: "Generated video" },
     "media.open": { en: "Open file" },
     "files.networkError": { en: "Network error while listing files" },
-    "header.files": { en: "Working folder" },
     "header.toggle": { en: "Toggle panel" },
     "header.newChat": { en: "New chat" },
     "empty.title": { en: "Start a new coding task" },
-    "empty.desc": { en: "Describe your needs below. Pick Flash / V4 Pro / Auto and a Plan / Ask / Agent mode; attach files or type # to reference workspace files. The Agent can edit, test and visually verify your app inside the working folder." },
+    "empty.desc": { en: "Describe your needs below. Pick Flash / V4 Pro / Auto and a Plan / Ask / Agent mode; attach files or type # to reference workspace files, and type / to call a skill. The Agent can edit, test and visually verify your app inside the working folder." },
     "scroll.down": { en: "Back to bottom" },
     "composer.ph": { en: "Describe your coding needs…" },
     "composer.agent": { en: "Agent" },
     "composer.enterAction": { en: " Send" },
     "composer.refHint": { en: " reference file" },
+    "composer.skillHint": { en: " skills" },
     "ref.hint": { en: "↑↓ navigate · Enter insert · Esc close" },
     "ref.noMatches": { en: "No matching files" },
+    "skills.button": { en: "Skills" },
+    "skills.buttonTitle": { en: "Skills: browse, enable and attach skills to this prompt" },
+    "skills.searchPh": { en: "Search skills" },
+    "skills.loading": { en: "Loading skills…" },
+    "skills.emptyTitle": { en: "No skills yet" },
+    "skills.emptyHint": { en: "Create one from this conversation, or add a folder containing SKILL.md to the project or global skills folder." },
+    "skills.noMatches": { en: "No skills match your search" },
+    "skills.loadFailedTitle": { en: "Could not load skills" },
+    "skills.retry": { en: "Try again" },
+    "skills.scopeProject": { en: "Project" },
+    "skills.scopeGlobal": { en: "Global" },
+    "skills.scopeBuiltin": { en: "Built-in" },
+    "skills.noDescription": { en: "No description" },
+    "skills.whenPrefix": { en: "Use when: " },
+    "skills.insertHint": { en: "Click to attach this skill to your next message" },
+    "skills.inserted": { en: "Attached skill “{name}” to this prompt" },
+    "skills.alreadyInserted": { en: "“{name}” is already attached" },
+    "skills.removeChip": { en: "Remove skill" },
+    "skills.toggleHint": { en: "Enable or disable this skill" },
+    "skills.toggleFailed": { en: "Could not update the skill: {error}" },
+    "skills.fromChat": { en: "From this chat" },
+    "skills.fromChatHint": { en: "Draft a reusable skill from this conversation" },
+    "skills.blank": { en: "New skill" },
+    "skills.importFolder": { en: "Import folder" },
+    "skills.openSettings": { en: "Settings" },
+    "skills.draftTitle": { en: "Create a skill from this conversation" },
+    "skills.blankTitle": { en: "Create a new skill" },
+    "skills.draftHint": { en: "Review the draft, adjust the wording, then save it to the project or global skills folder. Nothing is written until you press Save." },
+    "skills.name": { en: "Name" },
+    "skills.namePh": { en: "e.g. code-review" },
+    "skills.description": { en: "Description" },
+    "skills.descPh": { en: "For example: review code changes for correctness, security and tests." },
+    "skills.whenToUse": { en: "When to use" },
+    "skills.whenPh": { en: "For example: the user asks for a code review." },
+    "skills.instructions": { en: "Instructions" },
+    "skills.bodyPh": { en: "For example:\n# Code review\n\n1. Read the diff and list concrete findings." },
+    "skills.saveTo": { en: "Save to" },
+    "skills.insertAfter": { en: "Insert into the prompt" },
+    "skills.regenerate": { en: "Draft again" },
+    "skills.save": { en: "Save skill" },
+    "skills.savePath": { en: "Saves to {path}" },
+    "skills.noProjectFallback": { en: "No working folder selected, so this will be saved globally" },
+    "skills.drafting": { en: "Drafting a reusable skill from this conversation…" },
+    "skills.draftReady": { en: "Draft ready. Edit anything before saving." },
+    "skills.draftFailed": { en: "Could not draft the skill: {error}" },
+    "skills.needConversation": { en: "Send at least one message first, then create a skill from it." },
+    "skills.saving": { en: "Saving…" },
+    "skills.created": { en: "Saved skill to {path}" },
+    "skills.createFailed": { en: "Could not save the skill: {error}" },
+    "skills.overwriteTitle": { en: "Overwrite existing skill?" },
+    "skills.overwriteMessage": { en: "A skill named “{name}” already exists. Overwrite its SKILL.md?" },
+    "skills.nameRequired": { en: "Give the skill a name." },
+    "skills.bodyRequired": { en: "Add instructions for the skill." },
     "composer.shiftAction": { en: " new line" },
     "composer.chars": { en: "chars" },
     "composer.modeTitle": { en: "Mode" },
@@ -5012,13 +5700,20 @@
     "usage.live": "实时 tok/s",
     "usage.ctx": "上下文",
     "usage.output": "输出",
-    "usage.observerTitle": "Token 用量观测器",
+    "usage.observerTitle": "Token 用量与输出速度",
     "usage.totalTokens": "tokens",
+    "usage.speedUnit": "tok/s",
+    "usage.outputSpeed": "输出速度",
+    "usage.avgSpeed": "会话平均速度",
+    "usage.generationTime": "会话生成时间",
+    "usage.liveShort": "实时",
+    "usage.avgShort": "平均",
+    "usage.speedFormula": "输出速度 = 输出 tokens ÷ 生成时间。实时速度按当前回复计算，其余时间显示会话平均速度。生成中的总量包含当前请求的估算值。",
     "usage.totalUsage": "总 Token 用量",
     "usage.cacheHit": "缓存命中",
     "usage.cacheMiss": "缓存未命中",
     "usage.cacheHitRate": "缓存命中率",
-    "usage.outputTotal": "输出总量",
+    "usage.outputTotal": "输出 tokens",
     "context.title": "上下文管理",
     "onboard.keyTitle": "设置 API 密钥",
     "onboard.keyText": "未检测到有效的 DeepSeek API 密钥。请前往官方平台获取密钥后，在设置中填写。",
@@ -5083,9 +5778,93 @@
     "settings.apiKeyInvalid": "密钥无效",
     "settings.apiKeyRemoved": "API 密钥已移除。",
     "settings.apiKeySaveFailed": "无法保存 API 密钥：",
+    "settings.nav.general": "常规",
+    "settings.theme": "主题",
+    "settings.themeHint": "跟随操作系统，或强制使用浅色/深色。",
     "settings.nav.model": "模型",
     "settings.nav.generation": "生成",
     "settings.nav.agent": "Agent",
+    "settings.nav.skills": "技能",
+    "settings.skillsHint": "技能是可复用的 SKILL.md 指令包。Agent 只看到名称与描述，任务匹配时才加载完整指令。",
+    "settings.skillsReload": "刷新",
+    "settings.skillsCreateExample": "创建示例技能",
+    "settings.skillsImport": "导入技能文件夹…",
+    "settings.skillsImportHint": "将包含 SKILL.md 的文件夹（或包含多个技能的文件夹）复制到项目技能文件夹；未选择工作文件夹时复制到全局技能文件夹。",
+    "settings.skillsImported": "已导入 {names} 到 {path}",
+    "settings.skillsImportSkipped": "已跳过 {items}",
+    "settings.skillsImportFailed": "无法导入技能文件夹：{error}",
+    "settings.skillsImportExistsOne": "已存在名为「{name}」的技能，是否用导入的副本替换它的文件夹？",
+    "settings.skillsImportExistsMany": "其中 {n} 个技能已存在，是否用导入的副本替换它们的文件夹？",
+    "settings.skillsImportReplace": "替换",
+    "settings.skillsImportZip": "导入 .zip…",
+    "settings.skillsImportZipHint": "从 .zip 压缩包导入技能（单个技能或包含多个技能的文件夹）。",
+    "settings.skillsFilterPh": "搜索名称或描述",
+    "settings.skillsAllScopes": "全部范围",
+    "settings.skillsAllStatus": "全部状态",
+    "settings.skillsOnlyEnabled": "已启用",
+    "settings.skillsOnlyDisabled": "已禁用",
+    "settings.skillsSelectAll": "全选",
+    "settings.skillsSelectOne": "选择 {name}",
+    "settings.skillsSelected": "已选 {n} 个",
+    "settings.skillsBulkEnable": "启用",
+    "settings.skillsBulkDisable": "禁用",
+    "settings.skillsBulkDelete": "删除",
+    "settings.skillsNoMatch": "没有符合筛选条件的技能。",
+    "settings.skillsShadowed": "已被覆盖",
+    "settings.skillsShadowedHint": "存在同名的更高优先级技能，实际使用的是那一个。",
+    "settings.skillsEdit": "编辑 SKILL.md",
+    "settings.skillsView": "查看 SKILL.md",
+    "settings.skillsMore": "更多操作",
+    "settings.skillsReveal": "打开文件夹",
+    "settings.skillsCopyTo": "复制到{scope}",
+    "settings.skillsMoveTo": "移动到{scope}",
+    "settings.skillsExport": "导出 .zip",
+    "settings.skillsDelete": "删除…",
+    "settings.skillsDeleteTitle": "删除技能？",
+    "settings.skillsDeleteOne": "删除「{name}」？其文件夹将移到回收站，可随时恢复。",
+    "settings.skillsDeleteMany": "删除 {n} 个技能？其文件夹将移到回收站，可随时恢复。",
+    "settings.skillsDeleteBuiltin": "内置技能不能删除，可以将其禁用。",
+    "settings.skillsDeletedBin": "已删除 {names}，如需恢复请前往回收站。",
+    "settings.skillsDeletedTrash": "已删除 {names}，已移至 {path}",
+    "settings.skillsDeleteFailed": "无法删除：{error}",
+    "settings.skillsCopied": "已将 {name} 复制到 {path}",
+    "settings.skillsMoved": "已将 {name} 移动到 {path}",
+    "settings.skillsCopyFailed": "无法复制技能：{error}",
+    "settings.skillsCopyExists": "{scope}技能文件夹中已存在名为「{name}」的技能，是否替换？",
+    "settings.skillsRevealFailed": "无法打开文件夹：{error}",
+    "settings.skillsOpenRoot": "打开",
+    "settings.skillsEditorSave": "保存",
+    "settings.skillsEditorHint": "Ctrl+S 保存。frontmatter 中的 name 与 description 决定技能在列表中的显示。",
+    "settings.skillsEditorCopy": "创建可编辑副本",
+    "settings.skillsEditorReadonly": "内置技能为只读。创建可编辑副本后即可自定义。",
+    "settings.skillsEditorSaved": "已保存 {path}",
+    "settings.skillsEditorSaveFailed": "无法保存：{error}",
+    "settings.skillsEditorLoadFailed": "无法打开 SKILL.md：{error}",
+    "settings.skillsEditorConflictTitle": "文件已在磁盘上被修改",
+    "settings.skillsEditorConflict": "打开后 SKILL.md 已在磁盘上被修改。是否用你的版本覆盖？",
+    "settings.skillsEditorDiscardTitle": "有未保存的更改",
+    "settings.skillsEditorDiscard": "放弃对 SKILL.md 的未保存更改？",
+    "settings.skillsEditorDiscardOk": "放弃",
+    "settings.skillsOverwrite": "覆盖",
+    "settings.skillsSummary": "技能：{total} · 已启用：{enabled}",
+    "settings.skillsEmptyTitle": "未找到技能",
+    "settings.skillsEmpty": "在下方全局或项目技能文件夹中添加包含 SKILL.md 的文件夹，然后点击刷新。",
+    "settings.skillsGlobal": "全局技能",
+    "settings.skillsProject": "项目技能",
+    "settings.skillsNoProject": "选择工作文件夹后可使用项目技能。",
+    "settings.skillsClaudeHint": "也会读取兼容 Claude 的 .claude/skills 文件夹；项目技能优先。",
+    "settings.skillsSecurityHint": "技能是本地指令；其中使用的命令或脚本仍会经过正常的审批流程。",
+    "settings.skillsEnabled": "启用",
+    "settings.skillsNoDescription": "无描述",
+    "settings.skillsFileCount": "文件：{n}",
+    "settings.skillsLoadFailed": "无法加载技能：{error}",
+    "settings.skillsToggleFailed": "无法更新技能：{error}",
+    "settings.skillsCreated": "已创建示例技能：{path}",
+    "settings.skillsCreateFailed": "无法创建示例技能：{error}",
+    "settings.skillsExists": "已存在 code-review 技能：{path}",
+    "settings.skillsScopeProject": "项目",
+    "settings.skillsScopeGlobal": "全局",
+    "settings.skillsScopeBuiltin": "内置",
     "settings.nav.account": "账户",
     "account.balance": "余额",
     "account.balanceLabel": "账户余额",
@@ -5258,18 +6037,71 @@
     "media.generatedVideo": "生成的视频",
     "media.open": "打开文件",
     "files.networkError": "列出文件时网络错误",
-    "header.files": "工作文件夹",
     "header.toggle": "切换面板",
     "header.newChat": "新建对话",
     "empty.title": "开始一个新的编程任务",
-    "empty.desc": "在下方描述你的编程需求。可选择 Flash / V4 Pro / Auto 与 Plan / Ask / Agent 模式，拖入附件或输入 # 引用工作区文件；Agent 可在工作文件夹内编辑、测试并做视觉验证。",
+    "empty.desc": "在下方描述你的编程需求。可选择 Flash / V4 Pro / Auto 与 Plan / Ask / Agent 模式，拖入附件、输入 # 引用工作区文件或输入 / 调用技能；Agent 可在工作文件夹内编辑、测试并做视觉验证。",
     "scroll.down": "回到底部",
     "composer.ph": "描述你的编程需求…",
     "composer.agent": "Agent",
     "composer.enterAction": " 发送",
     "composer.refHint": " 引用文件",
+    "composer.skillHint": " 调用技能",
     "ref.hint": "↑↓ 选择 · Enter 插入 · Esc 关闭",
     "ref.noMatches": "没有匹配的文件",
+    "skills.button": "技能",
+    "skills.buttonTitle": "技能：浏览、启用并插入到当前提示词",
+    "skills.searchPh": "搜索技能",
+    "skills.loading": "正在加载技能…",
+    "skills.emptyTitle": "还没有技能",
+    "skills.emptyHint": "可以从当前对话创建一个，或在项目 / 全局技能文件夹中添加包含 SKILL.md 的文件夹。",
+    "skills.noMatches": "没有匹配的技能",
+    "skills.loadFailedTitle": "无法加载技能",
+    "skills.retry": "重试",
+    "skills.scopeProject": "项目",
+    "skills.scopeGlobal": "全局",
+    "skills.scopeBuiltin": "内置",
+    "skills.noDescription": "无描述",
+    "skills.whenPrefix": "使用时机：",
+    "skills.insertHint": "点击把该技能加入下一条消息",
+    "skills.inserted": "已将技能「{name}」加入当前提示词",
+    "skills.alreadyInserted": "「{name}」已经在当前提示词中",
+    "skills.removeChip": "移除技能",
+    "skills.toggleHint": "启用或停用该技能",
+    "skills.toggleFailed": "无法更新技能：{error}",
+    "skills.fromChat": "从本对话创建",
+    "skills.fromChatHint": "根据当前对话起草一个可复用技能",
+    "skills.blank": "新建技能",
+    "skills.importFolder": "导入文件夹",
+    "skills.openSettings": "设置",
+    "skills.draftTitle": "根据当前对话创建技能",
+    "skills.blankTitle": "新建技能",
+    "skills.draftHint": "检查草稿并调整措辞，然后保存到项目或全局技能文件夹。按下「保存」之前不会写入任何文件。",
+    "skills.name": "名称",
+    "skills.namePh": "例如：code-review",
+    "skills.description": "描述",
+    "skills.descPh": "例如：审查代码改动的正确性、安全性与测试覆盖。",
+    "skills.whenToUse": "使用时机",
+    "skills.whenPh": "例如：用户要求代码审查时。",
+    "skills.instructions": "指令内容",
+    "skills.bodyPh": "例如：\n# 代码审查\n\n1. 阅读改动并列出具体问题。",
+    "skills.saveTo": "保存到",
+    "skills.insertAfter": "保存后插入提示词",
+    "skills.regenerate": "重新生成",
+    "skills.save": "保存技能",
+    "skills.savePath": "将保存到 {path}",
+    "skills.noProjectFallback": "未选择工作文件夹，将保存到全局",
+    "skills.drafting": "正在根据当前对话起草技能…",
+    "skills.draftReady": "草稿已生成，可先修改再保存。",
+    "skills.draftFailed": "无法生成技能草稿：{error}",
+    "skills.needConversation": "请先发送至少一条消息，再根据它创建技能。",
+    "skills.saving": "正在保存…",
+    "skills.created": "技能已保存到 {path}",
+    "skills.createFailed": "无法保存技能：{error}",
+    "skills.overwriteTitle": "覆盖已有技能？",
+    "skills.overwriteMessage": "已存在名为「{name}」的技能，是否覆盖它的 SKILL.md？",
+    "skills.nameRequired": "请填写技能名称。",
+    "skills.bodyRequired": "请填写技能指令内容。",
     "composer.shiftAction": " 换行",
     "composer.chars": "字符",
     "composer.modeTitle": "模式",
@@ -5618,8 +6450,10 @@
     "resizer.input": "拖动调整输入区高度",
     "resizer.dbRel": "拖动调整关系区域大小",
     "resizer.dbSide": "拖动调整结构区域大小",
-    "lang.toggle": "切换语言",
-    "theme.toggle": "切换主题",
+    "theme.menu": "主题",
+    "theme.system": "跟随系统",
+    "theme.light": "浅色",
+    "theme.dark": "深色",
     "attach.title": "添加附件",
     "vision.on": "视觉",
     "vision.off": "无视觉 · OCR",
@@ -5629,11 +6463,18 @@
     "vision.autoTitle": "Auto 会把图片与文档交给具备原生视觉的 Flash 处理。",
     "attach.remove": "移除",
     "app.name": "武鲸",
+    "rail.brand": "武鲸",
+    "rail.explorer": "工作区",
+    "rail.studio": "Data Studio",
+    "rail.lang": "语言",
+    "rail.switchToEnglish": "切换到英文",
+    "rail.switchToChinese": "切换到中文",
     "guide.title": "欢迎使用武鲸",
+    "help.title": "帮助",
     "guide.heroTitle": "你的 DeepSeek 编程助手",
     "guide.heroText": "对话、编写、调试和重构代码——支持实时推理、Auto 自动路由、视觉验证和自主 Agent。",
     "guide.s1Title": "1 · 连接你的 DeepSeek API 密钥",
-    "guide.s1Text": "打开顶栏「设置」(⚙) 粘贴密钥；状态灯显示连接，密钥仅保存在本机内存。",
+    "guide.s1Text": "打开左侧「设置」(⚙) 粘贴密钥；顶栏状态灯显示连接，密钥仅保存在本机内存。",
     "guide.s2Title": "2 · 选择工作文件夹",
     "guide.s2Text": "在文件夹栏输入路径或点击「选择文件夹…」（浏览器会询问权限）。Agent 只在此文件夹内工作。",
     "guide.s3Title": "3 · 选择模型与权限模式",
@@ -5643,7 +6484,7 @@
     "guide.s3Agent": "Agent —— 全部自动批准并执行。",
     "guide.s4Title": "4 · 主要功能",
     "guide.s4a": "每秒实时统计：用时、费用、余额、tokens 与速度。",
-    "guide.s4b": "附件与引用：图片、PDF、Word、PowerPoint、文本；输入 # 引用工作区文件。",
+    "guide.s4b": "附件与引用：图片、PDF、Word、PowerPoint、文本；输入 # 引用工作区文件，输入 / 调用技能。",
     "guide.s4c": "Notebook：查看/编辑/运行 .ipynb，图片放大与一键 AI 修复。",
     "guide.s4d": "视觉测试：自动截图审查 Web/桌面应用，截图保留在对话中。",
     "guide.s4e": "检查点一键恢复。",
@@ -5658,10 +6499,31 @@
     "tour.s2.body": "在文件夹面板中选择工作文件夹。Agent 只能在该文件夹内读写，所有文件修改都可审查。",
     "tour.s3.title": "选择模型与模式",
     "tour.s3.body": "Flash 响应最快，V4 Pro 更强，Auto 会自动规划阶段。Plan 只读，Ask 修改前确认，Agent 全自动执行。",
-    "tour.s4.title": "会话与检查点",
-    "tour.s4.body": "打开历史记录可切换或分叉会话。进行高风险修改前创建检查点，即可一键恢复。",
-    "tour.s5.title": "设置、密钥与更新",
-    "tour.s5.body": "在设置中添加 DeepSeek API Key、切换语言/主题或检查新版本。随时可从帮助重新播放本导览。",
+    "tour.s4.title": "一个侧边栏，切换所有工作区",
+    "tour.s4.body": "工作区、Data Studio 和保险销售演示都在这里。Data Studio 集成查询、透视表、图表、仪表板、AI 报告和自动化。",
+    "tour.s5.title": "主题、语言与设置",
+    "tour.s5.body": "主题可跟随系统、浅色或深色。一键切换 English/中文，旁边是设置和帮助。",
+    "tour.s6.title": "会话与检查点",
+    "tour.s6.body": "打开历史记录可切换或分叉会话。进行高风险修改前创建检查点，即可一键恢复。",
+    "tour.s7.title": "完整的保险销售演示",
+    "tour.s7.body": "这个临时演示模拟月度保险销售复盘：包含查询、透视表、图表、仪表板、AI 辅助报告和月度自动化。所有更改都不会保存到你的工作区。",
+    "tour.s8.title": "数据管理与跨库关系",
+    "tour.s8.body": "演示包含 4 个相互关联的数据库。这里像 .db 查看器一样浏览表与字段，可按字段类型筛选条件、将筛选视图转为 SQL，并沿已声明和外键推断的关联跨库追踪。选择任意表即可查看它的关系。",
+    "tour.s9.title": "查询编辑器",
+    "tour.s9.body": "7 个已保存查询覆盖 KPI、产品结构、区域、续保和目标缺口。可运行、排序、搜索、导出 CSV，或用 AI 生成/解释 SQL。",
+    "tour.s10.title": "透视表",
+    "tour.s10.body": "产品 × 月份保费，支持总计和热力图。将字段拖入行、列和值，调整聚合方式和数字格式。",
+    "tour.s11.title": "透视图",
+    "tour.s11.body": "支持折线、柱状、面积、饼图、环形和散点图。演示中的图表已关联查询，展示月度趋势、产品结构和目标达成。",
+    "tour.s12.title": "经营仪表板",
+    "tour.s12.body": "4 个 KPI 卡片、趋势与结构图、产品 × 月份透视表和管理摘要。可拖拽/调整组件、编辑布局并导出。",
+    "tour.s13.title": "AI 辅助分析报告",
+    "tour.s13.body": "6 个已起草章节，包含证据和建议。可用 AI 重写任意章节、附加展品，并导出 Markdown、HTML 或 PDF。",
+    "tour.s14.title": "月度自动化",
+    "tour.s14.body": "月度运行手册会刷新查询、透视表和图表，导出仪表板与报告，然后通知团队。审阅后可启用。",
+    "tour.s15.title": "询问 Copilot",
+    "tour.s15.body": "用自然语言询问演示数据。已准备好提示词，按 Ctrl/⌘+Enter 发送；实时 AI 使用你的 DeepSeek 密钥。",
+    "tour.loadingDemo": "正在准备保险销售演示…",
     "tour.dontShow": "下次启动不再显示",
     "tour.skip": "跳过导览",
     "tour.back": "上一步",
@@ -5684,29 +6546,119 @@
     if (!I18N[key]) return key;
     return (lang === "zh" && I18N_ZH[key]) || I18N[key].en || key;
   }
-  function toggleLang() {
-    lang = (lang === "zh") ? "en" : "zh";
+  function setLang(next) {
+    if (next !== "en" && next !== "zh") return;
+    if (next === lang) { syncLangUI(); return; }
+    lang = next;
     try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
     applyLang();
   }
-  // ---------- Theme (light / dark) ----------
-  const THEME_KEY = "llm-chat-theme";
-  let theme = "light"; // default: light mode
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === "light" || saved === "dark") theme = saved;
-  } catch (e) {}
-  function applyTheme() {
-    document.documentElement.setAttribute("data-theme", theme);
-    const icon = $("themeIcon");
-    if (icon) icon.setAttribute("href", theme === "light" ? "#icon-moon" : "#icon-sun");
+  function syncLangUI() {
+    const label = $("railLangLabel");
+    if (label) label.textContent = lang === "zh" ? "EN" : "中";
+    const btn = $("railLang");
+    if (btn) {
+      const title = t(lang === "zh" ? "rail.switchToEnglish" : "rail.switchToChinese");
+      btn.title = title;
+      btn.setAttribute("aria-label", title);
+    }
   }
-  function toggleTheme() {
-    theme = (theme === "light") ? "dark" : "light";
-    try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+  // ---------- Theme (follow system / light / dark) ----------
+  const THEME_MODE_KEY = "llm-chat-theme-mode";
+  const THEME_KEY = "llm-chat-theme"; // legacy mode + resolved theme cache
+  const themeMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  let themeMode = (function () {
+    try {
+      const saved = localStorage.getItem(THEME_MODE_KEY);
+      if (saved === "system" || saved === "light" || saved === "dark") return saved;
+      const legacy = localStorage.getItem(THEME_KEY);
+      if (legacy === "light" || legacy === "dark") return legacy;
+    } catch (e) {}
+    return "system";
+  })();
+  let theme = "light";
+  function resolveTheme(mode) {
+    if (mode === "system") return themeMedia && themeMedia.matches ? "dark" : "light";
+    return mode === "dark" ? "dark" : "light";
+  }
+  function applyTheme() {
+    theme = resolveTheme(themeMode);
+    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute("data-theme-mode", themeMode);
+    const icon = $("railThemeIcon");
+    if (icon) {
+      icon.setAttribute("href", themeMode === "system" ? "#icon-auto" : themeMode === "light" ? "#icon-sun" : "#icon-moon");
+    }
+    document.querySelectorAll("#themeChoice [data-theme-mode], #themeMenu [data-theme-mode]").forEach((btn) => {
+      const active = btn.dataset.themeMode === themeMode;
+      btn.classList.toggle("active", active);
+      if (btn.getAttribute("role") === "menuitemradio") btn.setAttribute("aria-checked", active ? "true" : "false");
+      else btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+  function setThemeMode(mode) {
+    if (mode !== "system" && mode !== "light" && mode !== "dark") return;
+    themeMode = mode;
+    try {
+      localStorage.setItem(THEME_MODE_KEY, mode);
+      localStorage.setItem(THEME_KEY, resolveTheme(mode));
+    } catch (e) {}
     applyTheme();
   }
-  $("themeBtn").addEventListener("click", toggleTheme);
+  const themeMenu = $("themeMenu");
+  function closeThemeMenu() {
+    if (!themeMenu || themeMenu.hidden) return;
+    themeMenu.hidden = true;
+    $("railTheme").setAttribute("aria-expanded", "false");
+  }
+  function openThemeMenu() {
+    if (!themeMenu) return;
+    themeMenu.hidden = false;
+    themeMenu.style.left = "0px";
+    themeMenu.style.top = "0px";
+    const anchor = $("railTheme").getBoundingClientRect();
+    const mw = themeMenu.offsetWidth || 168;
+    const mh = themeMenu.offsetHeight || 132;
+    const left = Math.max(8, anchor.right + 10);
+    const top = Math.min(Math.max(8, anchor.bottom - mh), window.innerHeight - mh - 8);
+    themeMenu.style.left = left + "px";
+    themeMenu.style.top = top + "px";
+    themeMenu.style.minWidth = Math.max(154, mw) + "px";
+    $("railTheme").setAttribute("aria-expanded", "true");
+  }
+  $("railTheme").setAttribute("aria-haspopup", "menu");
+  $("railTheme").setAttribute("aria-expanded", "false");
+  $("railTheme").addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (themeMenu && !themeMenu.hidden) closeThemeMenu();
+    else openThemeMenu();
+  });
+  themeMenu.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-theme-mode]");
+    if (!btn) return;
+    setThemeMode(btn.dataset.themeMode);
+    closeThemeMenu();
+  });
+  document.addEventListener("click", (e) => {
+    if (themeMenu && !themeMenu.hidden && !e.target.closest("#themeMenu") && !e.target.closest("#railTheme")) closeThemeMenu();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && themeMenu && !themeMenu.hidden) closeThemeMenu();
+  });
+  window.addEventListener("resize", closeThemeMenu);
+  const themeChoice = $("themeChoice");
+  if (themeChoice) {
+    themeChoice.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-theme-mode]");
+      if (btn) setThemeMode(btn.dataset.themeMode);
+    });
+  }
+  if (themeMedia) {
+    const onSystemThemeChange = () => { if (themeMode === "system") applyTheme(); };
+    if (themeMedia.addEventListener) themeMedia.addEventListener("change", onSystemThemeChange);
+    else if (themeMedia.addListener) themeMedia.addListener(onSystemThemeChange);
+  }
+  $("railLang").addEventListener("click", () => setLang(lang === "zh" ? "en" : "zh"));
   applyTheme();
   function renderBackendOptions() {
     [backendSelect, $("modelQuick")].forEach((sel) => {
@@ -5735,6 +6687,7 @@
     (root || document).querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
     (root || document).querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
     (root || document).querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+    (root || document).querySelectorAll("[data-i18n-tip]").forEach((el) => { el.setAttribute("data-tip", t(el.dataset.i18nTip)); });
     (root || document).querySelectorAll("[data-i18n-label]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nLabel)); });
   }
   let apiStatusData = null;    // last /api/health response (connection pill)
@@ -5742,8 +6695,7 @@
   function applyLang() {
     document.documentElement.lang = lang;
     document.title = t("app.name");
-    const btnLabel = $("langBtnLabel");
-    if (btnLabel) btnLabel.textContent = (lang === "zh") ? "EN" : "中文";
+    syncLangUI();
     applyI18n(document);
     renderBackendOptions();
     refreshSummary();
@@ -5754,12 +6706,18 @@
     refreshEditorLabels();
     updateDbSortBtn();
     renderMessages(true);
-    if (lastExplorerEntries) { setExplorerPath(lastExplorerPath); renderExplorer(lastExplorerEntries); }
+    setExplorerPath(lastExplorerPath || "");
+    if (lastExplorerEntries) renderExplorer(lastExplorerEntries);
     renderCheckpoints(checkpoints);
     renderApiStatus(apiStatusData, false);
     renderUpdateUI();
     updateExplorerRefreshButton();
     if (tourOpen) showTourStep(tourIndex);
+    // Dynamic labels that carry state (selection count, read-only hint) must be re-applied
+    // after applyI18n() restores the static text.
+    updateSkillsBulk();
+    refreshSkillEditorHint();
+    document.dispatchEvent(new CustomEvent("kf:langchange", { detail: { lang } }));
   }
 
   // ---------- Default parameters and limits for each DeepSeek model ----------
@@ -5953,6 +6911,8 @@
     resetApiKeyResult();
     settingsModal.classList.add("open");
     fetchBalance(); // refresh the Account section when Settings opens
+    const activeSection = document.querySelector(".settings-nav-item.active");
+    if (activeSection && activeSection.dataset.section === "skills") loadSkillsPanel();
   }
   async function closeSettings() {
     saveCurrentModelParams();
@@ -5974,10 +6934,732 @@
     document.querySelectorAll(".settings-nav-item").forEach((b) => b.classList.toggle("active", b.dataset.section === id));
     document.querySelectorAll(".settings-section").forEach((s) => s.classList.toggle("active", s.dataset.section === id));
     if (id === "files") loadFilesManager(false);
+    if (id === "skills") loadSkillsPanel();
     if (id === "about") renderUpdateUI();
   }
   document.querySelectorAll(".settings-nav-item").forEach((btn) => {
     btn.addEventListener("click", () => showSettingsSection(btn.dataset.section));
+  });
+
+  // ---------- Skills panel (Settings → Skills) ----------
+  // Lists every discovered skill (project, global, Claude-compatible and built-in) with search and
+  // filters, per-skill actions (edit SKILL.md, open folder, copy/move between scopes, export .zip,
+  // delete to the Recycle Bin) and bulk enable/disable/delete.
+  const skillsListEl = $("skillsList");
+  const skillsEmptyEl = $("skillsEmpty");
+  const skillsNoMatchEl = $("skillsNoMatch");
+  const skillsPathsEl = $("skillsPaths");
+  const skillsSummaryEl = $("skillsSummary");
+  const skillsReloadBtn = $("skillsReload");
+  const skillsCreateBtn = $("skillsCreateExample");
+  const skillsFilterEl = $("skillsFilter");
+  const skillsScopeFilterEl = $("skillsScopeFilter");
+  const skillsStatusFilterEl = $("skillsStatusFilter");
+  const skillsSelectAllEl = $("skillsSelectAll");
+  const skillsSelCountEl = $("skillsSelCount");
+  const skillsBulkEnableBtn = $("skillsBulkEnable");
+  const skillsBulkDisableBtn = $("skillsBulkDisable");
+  const skillsBulkDeleteBtn = $("skillsBulkDelete");
+  const skillRowMenuEl = $("skillRowMenu");
+  let skillsLoading = false;
+  let skillsData = null;             // last /api/skills response rendered in the panel
+  let skillsVisible = [];            // skills currently shown after filtering
+  const skillsSelected = new Set();  // keys (folder path, or id for built-ins) of selected rows
+
+  function skillsFolderArg() {
+    return (typeof serverPath === "string" && serverPath) ? serverPath : "";
+  }
+
+  function skillKey(skill) {
+    return (skill && (skill.path || skill.id)) || "";
+  }
+
+  function skillRef(skill) {
+    return { id: skill.id, path: skill.path || "", name: skill.name || "" };
+  }
+
+  function skillsScopeLabel(scope) {
+    if (scope === "builtin") return t("settings.skillsScopeBuiltin");
+    return scope === "project" ? t("settings.skillsScopeProject") : t("settings.skillsScopeGlobal");
+  }
+
+  async function skillsPost(body) {
+    const res = await fetch("/api/skills", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({ folder: skillsFolderArg() }, body || {})),
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) { data = { ok: false, error: "HTTP " + res.status }; }
+    data.httpStatus = res.status;
+    return data;
+  }
+
+  // Keep the settings panel and the composer skill picker in sync after any change.
+  function applySkillsResponse(data) {
+    if (!data || !Array.isArray(data.skills)) return;
+    renderSkills(data);
+    applySkillCatalog(data);
+    if (skillPopupOpen) renderSkillPopup();
+  }
+
+  function renderSkillsPaths(roots) {
+    if (!skillsPathsEl) return;
+    skillsPathsEl.innerHTML = "";
+    const addRow = (label, path, rootName) => {
+      const row = document.createElement("div");
+      row.className = "skills-path-row" + (path ? "" : " muted");
+      const name = document.createElement("span");
+      name.className = "skills-path-label";
+      name.textContent = label;
+      const value = document.createElement("code");
+      value.textContent = path || t("settings.skillsNoProject");
+      value.title = path || "";
+      row.append(name, value);
+      if (path) {
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "btn sm";
+        open.textContent = t("settings.skillsOpenRoot");
+        open.title = t("settings.skillsReveal");
+        open.addEventListener("click", () => revealSkillTarget({ root: rootName }));
+        row.appendChild(open);
+      }
+      skillsPathsEl.appendChild(row);
+    };
+    addRow(t("settings.skillsGlobal"), roots.global || "", "global");
+    addRow(t("settings.skillsProject"), roots.project || "", "project");
+    const hint = document.createElement("div");
+    hint.className = "skills-claude-hint";
+    hint.textContent = t("settings.skillsClaudeHint");
+    skillsPathsEl.appendChild(hint);
+  }
+
+  function renderSkills(data) {
+    skillsData = data || { skills: [] };
+    renderSkillsPaths(skillsData.roots || {});
+    const skills = Array.isArray(skillsData.skills) ? skillsData.skills : [];
+    const enabled = (skillsData.summary && typeof skillsData.summary.enabled === "number")
+      ? skillsData.summary.enabled
+      : skills.filter((skill) => skill.enabled && !skill.shadowed).length;
+    if (skillsSummaryEl) {
+      skillsSummaryEl.textContent = t("settings.skillsSummary")
+        .replace("{total}", String(skills.length))
+        .replace("{enabled}", String(enabled));
+    }
+    renderSkillsList();
+  }
+
+  function filteredSkills() {
+    const skills = (skillsData && Array.isArray(skillsData.skills)) ? skillsData.skills : [];
+    const q = ((skillsFilterEl && skillsFilterEl.value) || "").trim().toLowerCase();
+    const scope = (skillsScopeFilterEl && skillsScopeFilterEl.value) || "";
+    const status = (skillsStatusFilterEl && skillsStatusFilterEl.value) || "";
+    return skills.filter((skill) => {
+      if (scope && skill.scope !== scope) return false;
+      if (status === "enabled" && !skill.enabled) return false;
+      if (status === "disabled" && skill.enabled) return false;
+      if (!q) return true;
+      return [skill.name, skill.description, skill.whenToUse, skill.path]
+        .some((v) => String(v || "").toLowerCase().includes(q));
+    });
+  }
+
+  function renderSkillsList() {
+    if (!skillsListEl) return;
+    closeSkillRowMenu();
+    const all = (skillsData && Array.isArray(skillsData.skills)) ? skillsData.skills : [];
+    skillsVisible = filteredSkills();
+    const visibleKeys = new Set(skillsVisible.map(skillKey));
+    // Selection only ever covers rows the user can see, so bulk actions never hit hidden skills.
+    Array.from(skillsSelected).forEach((key) => { if (!visibleKeys.has(key)) skillsSelected.delete(key); });
+    skillsListEl.innerHTML = "";
+    if (skillsEmptyEl) skillsEmptyEl.hidden = all.length > 0;
+    if (skillsNoMatchEl) skillsNoMatchEl.hidden = !(all.length && !skillsVisible.length);
+    skillsVisible.forEach((skill) => skillsListEl.appendChild(buildSkillRow(skill)));
+    updateSkillsBulk();
+  }
+
+  function buildSkillRow(skill) {
+    const key = skillKey(skill);
+    const row = document.createElement("div");
+    row.className = "skill-row" + (skill.enabled ? "" : " off") + (skillsSelected.has(key) ? " selected" : "");
+
+    const select = document.createElement("label");
+    select.className = "skill-select";
+    const selectBox = document.createElement("input");
+    selectBox.type = "checkbox";
+    selectBox.checked = skillsSelected.has(key);
+    selectBox.setAttribute("aria-label", t("settings.skillsSelectOne").replace("{name}", skill.name || ""));
+    selectBox.addEventListener("change", () => {
+      if (selectBox.checked) skillsSelected.add(key); else skillsSelected.delete(key);
+      row.classList.toggle("selected", selectBox.checked);
+      updateSkillsBulk();
+    });
+    select.appendChild(selectBox);
+
+    const main = document.createElement("div");
+    main.className = "skill-main";
+    const head = document.createElement("div");
+    head.className = "skill-head";
+    const name = document.createElement("b");
+    name.textContent = skill.name || "(unnamed)";
+    const scope = document.createElement("span");
+    scope.className = "skill-scope";
+    scope.textContent = skillsScopeLabel(skill.scope) + (skill.source === "claude" ? " · Claude" : "");
+    head.append(name, scope);
+    if (skill.shadowed) {
+      const tag = document.createElement("span");
+      tag.className = "skill-tag";
+      tag.textContent = t("settings.skillsShadowed");
+      tag.title = t("settings.skillsShadowedHint");
+      head.appendChild(tag);
+    }
+    const files = document.createElement("span");
+    files.className = "skill-files";
+    files.textContent = t("settings.skillsFileCount").replace("{n}", String(skill.fileCount || 0));
+    head.appendChild(files);
+    const desc = document.createElement("div");
+    desc.className = "skill-desc";
+    desc.textContent = skill.description || t("settings.skillsNoDescription");
+    main.append(head, desc);
+    if (skill.path) {
+      const path = document.createElement("code");
+      path.className = "skill-path";
+      path.textContent = skill.path;
+      path.title = skill.path;
+      main.appendChild(path);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "skill-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "skill-act";
+    edit.title = skill.builtin ? t("settings.skillsView") : t("settings.skillsEdit");
+    edit.setAttribute("aria-label", edit.title + " " + (skill.name || ""));
+    edit.innerHTML = '<svg class="ico"><use href="#icon-' + (skill.builtin ? "eye" : "pencil") + '"></use></svg>';
+    edit.addEventListener("click", () => openSkillEditor(skill));
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "skill-act";
+    more.title = t("settings.skillsMore");
+    more.setAttribute("aria-label", t("settings.skillsMore") + " " + (skill.name || ""));
+    more.setAttribute("aria-haspopup", "menu");
+    more.innerHTML = '<svg class="ico"><use href="#icon-dots"></use></svg>';
+    more.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!skillRowMenuEl.hidden && skillRowMenuEl.dataset.key === key) closeSkillRowMenu();
+      else openSkillRowMenu(skill, more);
+    });
+    actions.append(edit, more);
+
+    const toggle = document.createElement("label");
+    toggle.className = "skill-toggle";
+    toggle.title = t("settings.skillsEnabled");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = !!skill.enabled;
+    checkbox.setAttribute("aria-label", t("settings.skillsEnabled") + " " + (skill.name || ""));
+    checkbox.addEventListener("change", () => toggleSkill(skill, checkbox));
+    toggle.appendChild(checkbox);
+
+    row.append(select, main, actions, toggle);
+    return row;
+  }
+
+  function selectedSkills() {
+    return skillsVisible.filter((skill) => skillsSelected.has(skillKey(skill)));
+  }
+
+  function updateSkillsBulk() {
+    const selected = selectedSkills();
+    const n = selected.length;
+    if (skillsSelCountEl) {
+      skillsSelCountEl.textContent = n ? t("settings.skillsSelected").replace("{n}", String(n)) : t("settings.skillsSelectAll");
+    }
+    if (skillsSelectAllEl) {
+      skillsSelectAllEl.checked = n > 0 && n === skillsVisible.length;
+      skillsSelectAllEl.indeterminate = n > 0 && n < skillsVisible.length;
+      skillsSelectAllEl.disabled = !skillsVisible.length;
+    }
+    if (skillsBulkEnableBtn) skillsBulkEnableBtn.disabled = !selected.some((s) => !s.enabled);
+    if (skillsBulkDisableBtn) skillsBulkDisableBtn.disabled = !selected.some((s) => s.enabled);
+    if (skillsBulkDeleteBtn) skillsBulkDeleteBtn.disabled = !selected.some((s) => !s.builtin);
+  }
+
+  async function loadSkillsPanel() {
+    if (skillsLoading) return;
+    skillsLoading = true;
+    if (skillsReloadBtn) skillsReloadBtn.disabled = true;
+    if (skillsSummaryEl) skillsSummaryEl.textContent = "";
+    try {
+      const folder = skillsFolderArg();
+      const res = await fetch("/api/skills" + (folder ? "?folder=" + encodeURIComponent(folder) : ""));
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "request failed");
+      applySkillsResponse(data);
+    } catch (e) {
+      skillsData = { skills: [] };
+      if (skillsListEl) skillsListEl.innerHTML = "";
+      if (skillsEmptyEl) skillsEmptyEl.hidden = false;
+      if (skillsNoMatchEl) skillsNoMatchEl.hidden = true;
+      if (skillsPathsEl) skillsPathsEl.innerHTML = "";
+      if (skillsSummaryEl) skillsSummaryEl.textContent = "";
+      showToast(t("settings.skillsLoadFailed").replace("{error}", e.message || e), "error", 5000);
+    } finally {
+      skillsLoading = false;
+      if (skillsReloadBtn) skillsReloadBtn.disabled = false;
+    }
+  }
+
+  async function toggleSkill(skill, checkbox) {
+    const next = checkbox.checked;
+    checkbox.disabled = true;
+    try {
+      const data = await skillsPost({ action: "toggle", id: skill.id, enabled: next });
+      if (!data.ok) throw new Error(data.error || "request failed");
+      applySkillsResponse(data);
+    } catch (e) {
+      checkbox.checked = !next;
+      checkbox.disabled = false;
+      showToast(t("settings.skillsToggleFailed").replace("{error}", e.message || e), "error", 5000);
+    }
+  }
+
+  async function bulkToggleSkills(enabled) {
+    const ids = Array.from(new Set(selectedSkills().filter((s) => !!s.enabled !== enabled).map((s) => s.id)));
+    if (!ids.length) return;
+    try {
+      const data = await skillsPost({ action: "bulk-toggle", ids, enabled });
+      if (!data.ok) throw new Error(data.error || "request failed");
+      applySkillsResponse(data);
+    } catch (e) {
+      showToast(t("settings.skillsToggleFailed").replace("{error}", e.message || e), "error", 5000);
+    }
+  }
+
+  async function deleteSkillsWithConfirm(list) {
+    const deletable = list.filter((s) => !s.builtin);
+    if (!deletable.length) {
+      showToast(t("settings.skillsDeleteBuiltin"), "error", 5000);
+      return;
+    }
+    const message = deletable.length === 1
+      ? t("settings.skillsDeleteOne").replace("{name}", deletable[0].name || "")
+      : t("settings.skillsDeleteMany").replace("{n}", String(deletable.length));
+    const skippedBuiltin = deletable.length < list.length ? "\n" + t("settings.skillsDeleteBuiltin") : "";
+    const ok = await askConfirm({
+      title: t("settings.skillsDeleteTitle"),
+      message: message + skippedBuiltin,
+      detail: deletable.length === 1 ? deletable[0].path : deletable.map((s) => s.name).join(", "),
+      okLabel: t("settings.skillsBulkDelete"),
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const data = await skillsPost({ action: "delete", items: deletable.map(skillRef) });
+      applySkillsResponse(data);
+      const deleted = Array.isArray(data.deleted) ? data.deleted : [];
+      if (deleted.length) {
+        const names = deleted.map((d) => d.name).join(", ");
+        const inBin = deleted.every((d) => d.trash === "recycle-bin");
+        showToast(inBin
+          ? t("settings.skillsDeletedBin").replace("{names}", names)
+          : t("settings.skillsDeletedTrash").replace("{names}", names).replace("{path}", (deleted.find((d) => d.trash !== "recycle-bin") || {}).trash || ""),
+        "ok", 6000);
+      }
+      if (data.failed && data.failed.length) {
+        showToast(t("settings.skillsDeleteFailed").replace("{error}", data.error || ""), "error", 7000);
+      }
+    } catch (e) {
+      showToast(t("settings.skillsDeleteFailed").replace("{error}", e.message || e), "error", 7000);
+    }
+  }
+
+  // Copy or move a skill into the project/global scope; asks before replacing a same-named skill.
+  async function copySkillTo(skill, scope, move) {
+    const action = move ? "move" : "copy";
+    try {
+      let data = await skillsPost(Object.assign({ action, scope }, skillRef(skill)));
+      if (!data.ok && data.exists) {
+        const ok = await askConfirm({
+          title: t("skills.overwriteTitle"),
+          message: t("settings.skillsCopyExists").replace("{name}", skill.name || "").replace("{scope}", skillsScopeLabel(scope)),
+          detail: data.path || "",
+          okLabel: t("settings.skillsImportReplace"),
+          danger: true,
+        });
+        if (!ok) return null;
+        data = await skillsPost(Object.assign({ action, scope, overwrite: true }, skillRef(skill)));
+      }
+      if (!data.ok) throw new Error(data.error || "request failed");
+      applySkillsResponse(data);
+      showToast(t(move ? "settings.skillsMoved" : "settings.skillsCopied")
+        .replace("{name}", data.name || skill.name || "").replace("{path}", data.path || ""), "ok", 5000);
+      return data;
+    } catch (e) {
+      showToast(t("settings.skillsCopyFailed").replace("{error}", e.message || e), "error", 7000);
+      return null;
+    }
+  }
+
+  async function revealSkillTarget(target) {
+    try {
+      const data = await skillsPost(Object.assign({ action: "reveal" }, target));
+      if (!data.ok) throw new Error(data.error || "request failed");
+    } catch (e) {
+      showToast(t("settings.skillsRevealFailed").replace("{error}", e.message || e), "error", 6000);
+    }
+  }
+
+  function exportSkill(skill) {
+    const params = new URLSearchParams({ id: skill.id || "", path: skill.path || "", folder: skillsFolderArg() });
+    const a = document.createElement("a");
+    a.href = "/api/skills/export?" + params.toString();
+    a.download = "";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // ----- Row "more" menu -----
+  function openSkillRowMenu(skill, anchor) {
+    if (!skillRowMenuEl) return;
+    const projectAvailable = !!(skillsData && skillsData.projectAvailable);
+    const items = [];
+    const add = (icon, label, fn, cls) => items.push({ icon, label, fn, cls });
+    add(skill.builtin ? "eye" : "pencil", skill.builtin ? t("settings.skillsView") : t("settings.skillsEdit"), () => openSkillEditor(skill));
+    if (!skill.builtin) add("folder-open", t("settings.skillsReveal"), () => revealSkillTarget(skillRef(skill)));
+    items.push("-");
+    if (projectAvailable && skill.scope !== "project") {
+      add("copy", t("settings.skillsCopyTo").replace("{scope}", t("settings.skillsScopeProject")), () => copySkillTo(skill, "project", false));
+    }
+    if (skill.scope !== "global") {
+      add("copy", t("settings.skillsCopyTo").replace("{scope}", t("settings.skillsScopeGlobal")), () => copySkillTo(skill, "global", false));
+    }
+    if (!skill.builtin && skill.scope === "global" && projectAvailable) {
+      add("move", t("settings.skillsMoveTo").replace("{scope}", t("settings.skillsScopeProject")), () => copySkillTo(skill, "project", true));
+    }
+    if (!skill.builtin && skill.scope === "project") {
+      add("move", t("settings.skillsMoveTo").replace("{scope}", t("settings.skillsScopeGlobal")), () => copySkillTo(skill, "global", true));
+    }
+    add("download", t("settings.skillsExport"), () => exportSkill(skill));
+    if (!skill.builtin) {
+      items.push("-");
+      add("trash", t("settings.skillsDelete"), () => deleteSkillsWithConfirm([skill]), "danger");
+    }
+
+    skillRowMenuEl.innerHTML = "";
+    items.forEach((item) => {
+      if (item === "-") { skillRowMenuEl.appendChild(document.createElement("hr")); return; }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.setAttribute("role", "menuitem");
+      if (item.cls) btn.className = item.cls;
+      btn.innerHTML = '<svg class="ico"><use href="#icon-' + item.icon + '"></use></svg>';
+      const span = document.createElement("span");
+      span.textContent = item.label;
+      btn.appendChild(span);
+      btn.addEventListener("click", () => { closeSkillRowMenu(); item.fn(); });
+      skillRowMenuEl.appendChild(btn);
+    });
+    skillRowMenuEl.dataset.key = skillKey(skill);
+    skillRowMenuEl.hidden = false;
+    const rect = anchor.getBoundingClientRect();
+    const menuRect = skillRowMenuEl.getBoundingClientRect();
+    let top = rect.bottom + 4;
+    if (top + menuRect.height > window.innerHeight - 8) top = Math.max(8, rect.top - menuRect.height - 4);
+    const left = Math.max(8, Math.min(rect.right - menuRect.width, window.innerWidth - menuRect.width - 8));
+    skillRowMenuEl.style.top = top + "px";
+    skillRowMenuEl.style.left = left + "px";
+    skillRowMenuEl._anchor = anchor;
+    const first = skillRowMenuEl.querySelector("button");
+    if (first) first.focus();
+  }
+
+  function closeSkillRowMenu() {
+    if (!skillRowMenuEl || skillRowMenuEl.hidden) return;
+    skillRowMenuEl.hidden = true;
+    skillRowMenuEl.dataset.key = "";
+    skillRowMenuEl._anchor = null;
+  }
+
+  if (skillRowMenuEl) {
+    document.addEventListener("mousedown", (e) => {
+      if (!skillRowMenuEl.hidden && !skillRowMenuEl.contains(e.target)
+          && !(skillRowMenuEl._anchor && skillRowMenuEl._anchor.contains(e.target))) {
+        closeSkillRowMenu();
+      }
+    });
+    // Capture phase so Esc closes only the menu, not the Settings dialog behind it.
+    document.addEventListener("keydown", (e) => {
+      if (skillRowMenuEl.hidden) return;
+      const buttons = Array.from(skillRowMenuEl.querySelectorAll("button"));
+      const idx = buttons.indexOf(document.activeElement);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        const anchor = skillRowMenuEl._anchor;
+        closeSkillRowMenu();
+        if (anchor) anchor.focus();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const step = e.key === "ArrowDown" ? 1 : -1;
+        const next = buttons[(idx + step + buttons.length) % buttons.length];
+        if (next) next.focus();
+      } else if (e.key === "Tab") {
+        closeSkillRowMenu();
+      }
+    }, true);
+    window.addEventListener("resize", closeSkillRowMenu);
+    document.addEventListener("scroll", closeSkillRowMenu, true);
+  }
+
+  // ----- SKILL.md editor -----
+  const skillEditorModal = $("skillEditorModal");
+  const skillEditorText = $("skillEditorText");
+  let skillEditorState = null;  // { skill, mtime, original, readonly }
+  let skillEditorBusy = false;
+  let skillEditorLastFocus = null;
+
+  function setSkillEditorStatus(text, kind) {
+    const box = $("skillEditorStatus");
+    const label = $("skillEditorStatusText");
+    if (!box || !label) return;
+    box.hidden = !text;
+    box.classList.toggle("error", kind === "error");
+    label.textContent = text || "";
+  }
+
+  function skillEditorDirty() {
+    return !!(skillEditorState && !skillEditorState.readonly && skillEditorText
+      && skillEditorText.value !== skillEditorState.original);
+  }
+
+  function refreshSkillEditorHint() {
+    const el = $("skillEditorHint");
+    if (!el || !skillEditorState) return;
+    el.textContent = skillEditorState.readonly
+      ? t("settings.skillsEditorReadonly")
+      : t("settings.skillsEditorHint");
+  }
+
+  async function openSkillEditor(skill) {
+    if (!skillEditorModal || !skillEditorText) return;
+    closeSkillRowMenu();
+    try {
+      const params = new URLSearchParams({ id: skill.id || "", path: skill.path || "", folder: skillsFolderArg() });
+      const res = await fetch("/api/skills/file?" + params.toString());
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "request failed");
+      const readonly = !data.editable;
+      // Textareas always use "\n"; normalize so CRLF files are not reported as modified.
+      const content = String(data.content || "").replace(/\r\n?/g, "\n");
+      skillEditorLastFocus = document.activeElement;
+      skillEditorState = { skill, mtime: data.mtime || 0, original: content, readonly };
+      $("skillEditorTitle").textContent = (data.name || skill.name || "SKILL.md") + " — SKILL.md";
+      $("skillEditorScope").textContent = skillsScopeLabel(data.scope || skill.scope);
+      $("skillEditorPath").textContent = data.file || t("settings.skillsScopeBuiltin");
+      $("skillEditorPath").title = data.file || "";
+      skillEditorText.value = content;
+      skillEditorText.readOnly = readonly;
+      $("skillEditorSave").hidden = readonly;
+      $("skillEditorCopy").hidden = !skill.builtin;
+      $("skillEditorHint").textContent = readonly ? t("settings.skillsEditorReadonly") : t("settings.skillsEditorHint");
+      setSkillEditorStatus("", "");
+      skillEditorModal.classList.add("open");
+      skillEditorModal.setAttribute("aria-hidden", "false");
+      requestAnimationFrame(() => {
+        try { skillEditorText.focus(); skillEditorText.setSelectionRange(0, 0); skillEditorText.scrollTop = 0; } catch (e) {}
+      });
+    } catch (e) {
+      showToast(t("settings.skillsEditorLoadFailed").replace("{error}", e.message || e), "error", 6000);
+    }
+  }
+
+  function hideSkillEditor() {
+    if (!skillEditorModal) return;
+    // Move focus out before hiding so it never stays inside an aria-hidden dialog.
+    const back = skillEditorLastFocus;
+    skillEditorLastFocus = null;
+    if (back && back !== document.body && document.contains(back) && typeof back.focus === "function") {
+      try { back.focus(); } catch (e) {}
+    }
+    if (skillEditorModal.contains(document.activeElement)) document.activeElement.blur();
+    skillEditorModal.classList.remove("open");
+    skillEditorModal.setAttribute("aria-hidden", "true");
+    skillEditorState = null;
+  }
+
+  async function closeSkillEditor() {
+    if (skillEditorDirty()) {
+      const ok = await askConfirm({
+        title: t("settings.skillsEditorDiscardTitle"),
+        message: t("settings.skillsEditorDiscard"),
+        okLabel: t("settings.skillsEditorDiscardOk"),
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    hideSkillEditor();
+  }
+
+  async function saveSkillEditor(force) {
+    if (!skillEditorState || skillEditorState.readonly || skillEditorBusy) return;
+    skillEditorBusy = true;
+    const saveBtn = $("skillEditorSave");
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const skill = skillEditorState.skill;
+      const content = skillEditorText.value;
+      const data = await skillsPost({
+        action: "save", id: skill.id, path: skill.path, content,
+        mtime: skillEditorState.mtime, force: !!force,
+      });
+      if (!data.ok && data.conflict) {
+        skillEditorBusy = false;
+        const ok = await askConfirm({
+          title: t("settings.skillsEditorConflictTitle"),
+          message: t("settings.skillsEditorConflict"),
+          detail: data.path || "",
+          okLabel: t("settings.skillsOverwrite"),
+          danger: true,
+        });
+        if (ok) await saveSkillEditor(true);
+        return;
+      }
+      if (!data.ok) throw new Error(data.error || "request failed");
+      if (skillEditorState) {
+        skillEditorState.original = content;
+        skillEditorState.mtime = data.mtime || 0;
+      }
+      setSkillEditorStatus(t("settings.skillsEditorSaved").replace("{path}", data.file || ""), "ok");
+      applySkillsResponse(data);
+    } catch (e) {
+      setSkillEditorStatus(t("settings.skillsEditorSaveFailed").replace("{error}", e.message || e), "error");
+    } finally {
+      skillEditorBusy = false;
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  }
+
+  // Built-in skills are read-only: copy them to the project (or global) scope and edit the copy.
+  async function copyBuiltinFromEditor() {
+    if (!skillEditorState) return;
+    const skill = skillEditorState.skill;
+    const scope = (skillsData && skillsData.projectAvailable) ? "project" : "global";
+    const data = await copySkillTo(skill, scope, false);
+    if (!data || !Array.isArray(data.skills)) return;
+    const copy = data.skills.find((s) => s.path && data.path && s.path.toLowerCase() === data.path.toLowerCase());
+    hideSkillEditor();
+    if (copy) openSkillEditor(copy);
+  }
+
+  if (skillEditorModal) {
+    $("skillEditorClose").addEventListener("click", closeSkillEditor);
+    $("skillEditorCancel").addEventListener("click", closeSkillEditor);
+    $("skillEditorSave").addEventListener("click", () => saveSkillEditor(false));
+    $("skillEditorCopy").addEventListener("click", copyBuiltinFromEditor);
+    skillEditorModal.addEventListener("click", (e) => { if (e.target === skillEditorModal) closeSkillEditor(); });
+    skillEditorText.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "s" || e.key === "S")) {
+        e.preventDefault();
+        saveSkillEditor(false);
+      }
+    });
+    skillEditorText.addEventListener("input", () => {
+      const box = $("skillEditorStatus");
+      if (box && !box.hidden && !box.classList.contains("error")) setSkillEditorStatus("", "");
+    });
+  }
+
+  async function createExampleSkill() {
+    if (!skillsCreateBtn) return;
+    skillsCreateBtn.disabled = true;
+    try {
+      const data = await skillsPost({ action: "create-example" });
+      if (!data.ok) {
+        if (data.exists) {
+          showToast(t("settings.skillsExists").replace("{path}", data.path || ""), "error", 6000);
+        } else {
+          showToast(t("settings.skillsCreateFailed").replace("{error}", data.error || "request failed"), "error", 6000);
+        }
+        return;
+      }
+      applySkillsResponse(data);
+      showToast(t("settings.skillsCreated").replace("{path}", data.path || ""), "ok", 5000);
+    } catch (e) {
+      showToast(t("settings.skillsCreateFailed").replace("{error}", e.message || e), "error", 6000);
+    } finally {
+      skillsCreateBtn.disabled = false;
+    }
+  }
+
+  let skillImportBusy = false;
+  // Opens the native folder (or .zip file) picker on the server, copies the chosen skill(s) into
+  // the project/global skills root, and refreshes both skill lists.
+  async function importSkillFolder(kind) {
+    if (skillImportBusy) return;
+    skillImportBusy = true;
+    const action = kind === "zip" ? "import-zip" : "import";
+    const buttons = [$("skillsImport"), $("skillsImportZip"), $("skillImport")].filter(Boolean);
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      let data = await skillsPost({ action });
+      if (data.cancelled) return;
+      if (!data.ok && data.exists) {
+        const skipped = Array.isArray(data.skipped) ? data.skipped : [];
+        const message = skipped.length > 1
+          ? t("settings.skillsImportExistsMany").replace("{n}", String(skipped.length))
+          : t("settings.skillsImportExistsOne").replace("{name}", (skipped[0] && skipped[0].name) || "");
+        const ok = await askConfirm({
+          title: t("skills.overwriteTitle"),
+          message,
+          detail: data.path || "",
+          okLabel: t("settings.skillsImportReplace"),
+          danger: true,
+        });
+        if (!ok) return;
+        data = await skillsPost({ action, source: data.source, overwrite: true });
+      }
+      if (!data.ok) throw new Error(data.error || "request failed");
+      applySkillsResponse(data);
+      const names = (data.imported || []).map((item) => item.name).join(", ");
+      let msg = t("settings.skillsImported").replace("{names}", names).replace("{path}", data.root || "");
+      const skipped = (data.skipped || []).map((item) => item.name + " (" + item.reason + ")");
+      if (skipped.length) msg += " · " + t("settings.skillsImportSkipped").replace("{items}", skipped.join(", "));
+      showToast(msg, skipped.length ? "error" : "ok", skipped.length ? 8000 : 5000);
+    } catch (e) {
+      showToast(t("settings.skillsImportFailed").replace("{error}", e.message || e), "error", 7000);
+    } finally {
+      skillImportBusy = false;
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  if (skillsReloadBtn) skillsReloadBtn.addEventListener("click", loadSkillsPanel);
+  if (skillsCreateBtn) skillsCreateBtn.addEventListener("click", createExampleSkill);
+  if ($("skillsImport")) $("skillsImport").addEventListener("click", () => importSkillFolder("folder"));
+  if ($("skillsImportZip")) $("skillsImportZip").addEventListener("click", () => importSkillFolder("zip"));
+  [skillsFilterEl, skillsScopeFilterEl, skillsStatusFilterEl].forEach((el) => {
+    if (el) el.addEventListener(el.tagName === "SELECT" ? "change" : "input", renderSkillsList);
+  });
+  if (skillsSelectAllEl) {
+    skillsSelectAllEl.addEventListener("change", () => {
+      if (skillsSelectAllEl.checked) skillsVisible.forEach((s) => skillsSelected.add(skillKey(s)));
+      else skillsSelected.clear();
+      renderSkillsList();
+    });
+  }
+  if (skillsBulkEnableBtn) skillsBulkEnableBtn.addEventListener("click", () => bulkToggleSkills(true));
+  if (skillsBulkDisableBtn) skillsBulkDisableBtn.addEventListener("click", () => bulkToggleSkills(false));
+  if (skillsBulkDeleteBtn) skillsBulkDeleteBtn.addEventListener("click", () => deleteSkillsWithConfirm(selectedSkills()));
+  document.addEventListener("kf:langchange", () => {
+    if (settingsModal.classList.contains("open")
+        && (document.querySelector(".settings-nav-item.active") || {}).dataset?.section === "skills") {
+      loadSkillsPanel();
+    }
   });
 
   // ---------- Files manager (DeepSeek Files API) ----------
@@ -6759,9 +8441,8 @@
   reasoningEffort.addEventListener("change", saveSettings);
   modeSelect.addEventListener("change", onModeChange);
 
-  // Top-right settings button + model selector below the input box
-  $("settingsBtn").addEventListener("click", openSettings);
-  $("langBtn").addEventListener("click", toggleLang);
+  // Settings button (left activity rail) + model selector below the input box
+  $("railSettings").addEventListener("click", openSettings);
   $("modelQuick").addEventListener("change", () => {
     backendSelect.value = $("modelQuick").value;
     backendSelect.dispatchEvent(new Event("change"));
@@ -6775,7 +8456,7 @@
   const guideModal = $("guideModal");
   function openGuide() { guideModal.classList.add("open"); }
   function closeGuide() { guideModal.classList.remove("open"); }
-  $("guideBtn").addEventListener("click", openGuide);
+  $("railHelp").addEventListener("click", openGuide);
   $("guideClose").addEventListener("click", closeGuide);
   guideModal.addEventListener("click", (e) => { if (e.target === guideModal) closeGuide(); });
   $("guideStart").addEventListener("click", closeGuide);
@@ -6806,12 +8487,71 @@
     {
       title: "tour.s4.title",
       body: "tour.s4.body",
-      targets: ["#historyBtn"],
+      targets: ["#railStudio", "#railExplorer"],
     },
     {
       title: "tour.s5.title",
       body: "tour.s5.body",
-      targets: ["#settingsBtn", "#guideBtn"],
+      targets: [".rail-bottom"],
+    },
+    {
+      title: "tour.s6.title",
+      body: "tour.s6.body",
+      targets: ["#historyBtn"],
+    },
+    {
+      title: "tour.s7.title",
+      body: "tour.s7.body",
+      targets: ["#studioDemoBanner"],
+      studio: { tab: "sql" },
+    },
+    {
+      title: "tour.s8.title",
+      body: "tour.s8.body",
+      targets: ["#dataRelCanvas", "#dataRel"],
+      studio: { tab: "data", dataView: "relationships" },
+    },
+    {
+      title: "tour.s9.title",
+      body: "tour.s9.body",
+      targets: [".sql-toolbar", "#sqlEditorSection"],
+      studio: { tab: "sql" },
+    },
+    {
+      title: "tour.s10.title",
+      body: "tour.s10.body",
+      targets: [".pivot-config", "#pivotTableShell"],
+      studio: { tab: "pivot" },
+    },
+    {
+      title: "tour.s11.title",
+      body: "tour.s11.body",
+      targets: [".chart-config", "#chartStage"],
+      studio: { tab: "chart" },
+    },
+    {
+      title: "tour.s12.title",
+      body: "tour.s12.body",
+      targets: ["#dashCanvas"],
+      studio: { tab: "dashboard" },
+    },
+    {
+      title: "tour.s13.title",
+      body: "tour.s13.body",
+      targets: [".analysis-outline", "#analysisDoc"],
+      studio: { tab: "analysis" },
+    },
+    {
+      title: "tour.s14.title",
+      body: "tour.s14.body",
+      targets: ["#automationDoc .automation-card", "#automationDoc"],
+      studio: { tab: "automation" },
+    },
+    {
+      title: "tour.s15.title",
+      body: "tour.s15.body",
+      targets: ["#studioAiPanel", "#aiInput"],
+      studio: { tab: "analysis", ai: true },
     },
   ];
   const tourOverlay = $("tourOverlay");
@@ -6834,6 +8574,10 @@
   let tourPositionTimer = null;
   let tourAutoTimer = null;
   let tourAutoAttempts = 0;
+  let tourStudioOpened = false;
+  let tourDemoOpened = false;
+  let tourAiOpened = false;
+  let tourNavToken = 0;
 
   function tourIsDisabled() {
     try { return localStorage.getItem(TOUR_DISABLED_KEY) === "1"; } catch (e) { return false; }
@@ -6858,13 +8602,66 @@
     if (explorer) explorer.classList.add("hidden");
     tourSidebarWasHidden = false;
   }
-  function prepareTourStep(index) {
+  async function prepareTourStep(index) {
+    if (!tourOpen) return;
     const explorer = $("fileExplorer");
     if (index === 1 && explorer && explorer.classList.contains("hidden") && window.innerWidth >= 640) {
       explorer.classList.remove("hidden");
       tourSidebarWasHidden = true;
     } else if (index !== 1) {
       restoreTourSidebar();
+    }
+    const step = TOUR_STEPS[index];
+    if (step && step.studio) {
+      if (!window.KFStudio) return;
+      if (!window.KFStudio.isOpen()) {
+        window.KFStudio.open();
+        tourStudioOpened = true;
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        if (!tourOpen) {
+          window.KFStudio.close();
+          tourStudioOpened = false;
+          return;
+        }
+      }
+      if (!window.KFStudio.isDemo()) {
+        const loaded = await window.KFStudio.demo({ quiet: true });
+        if (!tourOpen) {
+          if (tourStudioOpened) window.KFStudio.close();
+          else if (loaded) window.KFStudio.exitDemo({ silent: true });
+          tourStudioOpened = false;
+          tourDemoOpened = false;
+          return;
+        }
+        if (loaded) tourDemoOpened = true;
+      }
+      if (step.studio.tab) window.KFStudio.showTab(step.studio.tab);
+      if (step.studio.dataView && window.KFStudio.showDataView) {
+        window.KFStudio.showDataView(step.studio.dataView);
+        await new Promise((resolve) => setTimeout(resolve, 650));
+      }
+      const body = $("studioMainBody");
+      const aiBtn = $("studioAIHeaderBtn");
+      if (step.studio.ai) {
+        if (body && body.classList.contains("ai-collapsed") && aiBtn) {
+          aiBtn.click();
+          tourAiOpened = true;
+        }
+      } else if (body && !body.classList.contains("ai-collapsed") && aiBtn) {
+        aiBtn.click();
+        tourAiOpened = false;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 450));
+    } else if (tourStudioOpened || tourDemoOpened) {
+      if (tourStudioOpened) {
+        if (window.KFStudio) window.KFStudio.close();
+      } else if (tourDemoOpened) {
+        if (window.KFStudio) window.KFStudio.exitDemo({ silent: true });
+      }
+      tourStudioOpened = false;
+      tourDemoOpened = false;
+      tourAiOpened = false;
+      await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }
   function visibleTourTarget(step) {
@@ -6959,11 +8756,12 @@
       positionTour(tourTarget);
     }, 80);
   }
-  function showTourStep(index) {
+  async function showTourStep(index) {
     if (!tourOpen) return;
+    const token = ++tourNavToken;
     tourIndex = Math.max(0, Math.min(TOUR_STEPS.length - 1, index));
     const step = TOUR_STEPS[tourIndex];
-    prepareTourStep(tourIndex);
+    const stepIndex = tourIndex;
     tourStepLabel.textContent = tourStepText("tour.stepOf", tourIndex);
     tourTitle.textContent = t(step.title);
     tourBody.textContent = t(step.body);
@@ -6973,7 +8771,15 @@
     tourNext.textContent = tourIndex === TOUR_STEPS.length - 1 ? t("tour.finish") : t("tour.next");
     renderTourDots();
 
-    const stepIndex = tourIndex;
+    const waitingForDemo = !!(step.studio && window.KFStudio && !window.KFStudio.isDemo());
+    if (waitingForDemo) {
+      tourBody.textContent = t("tour.loadingDemo");
+      tourSpotlight.hidden = true;
+    }
+    await prepareTourStep(stepIndex);
+    if (!tourOpen || tourIndex !== stepIndex || token !== tourNavToken) return;
+    tourBody.textContent = t(step.body);
+
     tourTarget = visibleTourTarget(step);
     if (!tourTarget) {
       tourSpotlight.hidden = true;
@@ -6982,7 +8788,7 @@
       // The folder sidebar has a short width transition; re-measure after it settles.
       if (tourIndex === 1 && window.innerWidth >= 640) {
         setTimeout(() => {
-          if (!tourOpen || tourIndex !== stepIndex) return;
+          if (!tourOpen || tourIndex !== stepIndex || token !== tourNavToken) return;
           tourTarget = visibleTourTarget(step);
           if (tourTarget) positionTour(tourTarget);
         }, 320);
@@ -6995,15 +8801,25 @@
     }
     tourSpotlight.hidden = true;
     setTimeout(() => {
-      if (!tourOpen || tourIndex !== stepIndex) return;
+      if (!tourOpen || tourIndex !== stepIndex || token !== tourNavToken) return;
       tourTarget = visibleTourTarget(step) || tourTarget;
       positionTour(tourTarget);
     }, 280);
+    if (step.studio) {
+      setTimeout(() => {
+        if (!tourOpen || tourIndex !== stepIndex || token !== tourNavToken) return;
+        tourTarget = visibleTourTarget(step) || tourTarget;
+        if (tourTarget) positionTour(tourTarget);
+      }, 900);
+    }
   }
   function startTour(force) {
     if (tourOpen) return;
     if (!force && tourIsDisabled()) return;
     if (document.querySelector(".modal-overlay.open")) return;
+    // The tour spotlights chat/rail elements that are hidden behind Data Studio; close it
+    // (and any studio dialogs) first so the first steps are visible.
+    if (window.KFStudio && window.KFStudio.isOpen()) window.KFStudio.close();
     tourOpen = true;
     tourAutoAttempts = 0;
     if (tourAutoTimer) { clearTimeout(tourAutoTimer); tourAutoTimer = null; }
@@ -7019,6 +8835,7 @@
   }
   function closeTour() {
     if (!tourOpen) return;
+    tourNavToken++;
     setTourDisabled(tourDontShow.checked);
     tourOpen = false;
     tourTarget = null;
@@ -7030,6 +8847,14 @@
     tourCard.style.left = "";
     tourCard.style.top = "";
     tourCard.style.transform = "";
+    if (tourStudioOpened) {
+      if (window.KFStudio) window.KFStudio.close();
+    } else if (tourDemoOpened) {
+      if (window.KFStudio) window.KFStudio.exitDemo({ silent: true });
+    }
+    tourStudioOpened = false;
+    tourDemoOpened = false;
+    tourAiOpened = false;
     restoreTourSidebar();
     document.removeEventListener("keydown", onTourKeyDown, true);
     window.removeEventListener("resize", scheduleTourPosition);
@@ -7285,6 +9110,7 @@
   const ESC_CLOSE_BUTTONS = {
     settingsModal: "settingsClose", historyModal: "historyClose", folderIntroModal: "folderIntroClose",
     guideModal: "guideClose", keyModal: "keyModalClose", welcomeModal: "welcomeStart", visualTestModal: "vtClose",
+    skillDraftModal: "skillDraftClose", skillEditorModal: "skillEditorClose",
   };
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -7711,10 +9537,10 @@
   let vtCloseTimer = null;
   function testShotUrl(shot) {
     if (!shot) return "";
-    if (shot.url) return shot.url;
+    // Prefer the saved file: some shots carry the tested page's URL, which is not an image.
     const path = shot.path || shot.rel || "";
-    if (!path) return "";
-    return "/api/file/image?path=" + encodeURIComponent(path);
+    if (path) return "/api/file/image?path=" + encodeURIComponent(path);
+    return shot.url || "";
   }
   function renderTestShots(container, shots, opts) {
     if (!container || !Array.isArray(shots) || !shots.length) return null;
@@ -8708,12 +10534,12 @@
     // adding the live wall clock on top double-counts the current planning/build time.
     return (s.messages || []).reduce((n, m) => n + ((m && m.elapsedMs) || 0), 0);
   }
+  // The token monitor always shows output-token speed. While a call is streaming this snapshot
+  // holds the live estimate; when idle, `updateTokenObserver` falls back to the session average.
+  let liveUsageSnapshot = null;
   function updateSessionUsage() {
     const s = currentSession();
-    const completion = (s && s.usageTokens) || 0;
     const ms = sessionGenerationMs(s);
-    const avg = ms > 0 ? completion / (ms / 1000) : 0;
-    $("uAvgSpeed").textContent = avg.toFixed(1);
     // Total conversation cost + generation time (professional status-bar totals).
     const cost = (s && s.usageCost) || 0;
     const costEl = $("uSessionCost");
@@ -8758,13 +10584,12 @@
     if (balEl && lastBalance) balEl.textContent = balanceBoth(lastBalance);
   }
   // One-second tick while a reply is generating: keeps the badges under the answer and the blue
-  // status-bar values (cost / time / avg tok/s / tokens / live tok/s) moving continuously instead
-  // of only updating when a model call finishes.
+  // status-bar values (cost / time / tokens / output speed) moving continuously instead of only
+  // updating when a model call finishes.
   function tickLiveUsage(st) {
     if (!st || !st.assistantMsg || st.sessionId !== currentSessionId) return;
     const s = currentSession();
     if (!s) return;
-    const liveOutput = liveOutputTokens(st);
     const liveMs = st.startedAt ? Math.max(0, performance.now() - st.startedAt) : 0;
     const liveCost = liveUsageCostCny(st);
     // Per-reply generation time and estimated cost (shown from the first second).
@@ -8789,12 +10614,6 @@
     const totalCost = (s.usageCost || 0) + liveCost;
     const costEl = $("uSessionCost");
     if (costEl) costEl.textContent = formatCostPair(totalCost);
-    const completion = (s.usageTokens || 0) + liveOutput;
-    const avgEl = $("uAvgSpeed");
-    if (avgEl) avgEl.textContent = totalMs > 0 ? (completion / (totalMs / 1000)).toFixed(1) : "0";
-    const totalTokens = (s.usagePrompt || 0) + completion + (st.lastPromptTokens || 0);
-    const totalEl = $("uObserverTotal");
-    if (totalEl) totalEl.textContent = fmtTokens(totalTokens);
     // Keep the blue account-balance number live as well (estimated remaining, corrected by the
     // periodic real balance fetch).
     if (liveCost > 0) {
@@ -8802,7 +10621,10 @@
       const liveBal = liveBalanceText(liveCost);
       if (balEl && liveBal) balEl.textContent = liveBal;
     }
+    // Publish the live in-progress estimate (total tokens + output-token speed) to the monitor.
     updateLiveSpeed(st);
+    const panel = $("tokenObserverPanel");
+    if (panel && !panel.hidden) updateTokenObserver();
   }
 
   // ---------- Token usage observer (hover/click popover) ----------
@@ -8812,22 +10634,38 @@
     const completion = (s && s.usageTokens) || 0;
     const hit = (s && s.usageCacheHit) || 0;
     const miss = (s && s.usageCacheMiss) || 0;
-    const total = prompt + completion;
+    // While generating, use the live snapshot so the totals and speed agree with the stream.
+    const live = liveUsageSnapshot && liveUsageSnapshot.sessionId === currentSessionId
+      ? liveUsageSnapshot : null;
+    const total = live ? live.total : prompt + completion;
+    const output = live ? live.output : completion;
+    const ms = live ? live.elapsedMs : sessionGenerationMs(s);
+    const avg = ms > 0 ? output / (ms / 1000) : 0;
+    const speed = live ? live.speed : avg;
+    const speedState = live ? t("usage.liveShort") : t("usage.avgShort");
     const cacheTotal = hit + miss;
     const rate = cacheTotal > 0 ? Math.round((hit / cacheTotal) * 100) : 0;
     const el = $("uObserverTotal");
     if (el) el.textContent = fmtTokens(total);
+    const speedEl = $("uObserverSpeed");
+    if (speedEl) speedEl.textContent = speed.toFixed(1);
     const panel = $("tokenObserverPanel");
     if (panel) {
       const rows = [
+        [t("usage.outputSpeed"), speed.toFixed(1) + " " + t("usage.speedUnit") + " (" + speedState + ")"],
         [t("usage.totalUsage"), fmtTokens(total)],
+        [t("usage.outputTotal"), fmtTokens(output)],
+      ];
+      if (live) rows.push([t("usage.avgSpeed"), avg.toFixed(1) + " " + t("usage.speedUnit")]);
+      rows.push(
+        [t("usage.generationTime"), fmtDuration(ms)],
         [t("usage.cacheHit"), fmtTokens(hit)],
         [t("usage.cacheMiss"), fmtTokens(miss)],
-        [t("usage.cacheHitRate"), rate + "%"],
-        [t("usage.outputTotal"), fmtTokens(completion)],
-      ];
+        [t("usage.cacheHitRate"), rate + "%"]
+      );
       panel.innerHTML = '<div class="obs-title">' + escapeHtml(t("usage.observerTitle")) + '</div>' +
-        rows.map((r) => '<div class="obs-row"><span class="obs-label">' + escapeHtml(r[0]) + '</span><span class="obs-val">' + escapeHtml(r[1]) + '</span></div>').join("");
+        rows.map((r) => '<div class="obs-row"><span class="obs-label">' + escapeHtml(r[0]) + '</span><span class="obs-val">' + escapeHtml(r[1]) + '</span></div>').join("") +
+        '<div class="obs-note">' + escapeHtml(t("usage.speedFormula")) + '</div>';
     }
   }
   function showTokenObserver() {
@@ -8836,10 +10674,11 @@
     if (!anchor || !panel) return;
     const r = anchor.getBoundingClientRect();
     panel.hidden = false;
-    const pw = panel.offsetWidth || 240, ph = panel.offsetHeight || 180;
+    const pw = panel.offsetWidth || 280, ph = panel.offsetHeight || 180;
     let left = Math.max(8, Math.min(window.innerWidth - pw - 8, r.right - pw));
     let top = r.top - ph - 10;
     if (top < 8) top = r.bottom + 10;
+    if (top + ph > window.innerHeight - 8) top = Math.max(8, window.innerHeight - ph - 8);
     panel.style.left = left + "px";
     panel.style.top = top + "px";
   }
@@ -8856,7 +10695,7 @@
     });
   })();
 
-  // ---------- Real-time generation speed (live tok/s) ----------
+  // ---------- Output-token speed (always visible in the token monitor) ----------
   function liveOutputTokens(st) {
     let n = estimateTokens(st.full) + estimateTokens(st.reasoningFull);
     for (const k in st.tools) {
@@ -8866,16 +10705,27 @@
     return n;
   }
   function updateLiveSpeed(st) {
-    const item = $("liveSpeedItem"), sep = $("liveSpeedSep");
-    if (!item) return;
     if (!st || !st.startedAt) { hideLiveSpeed(); return; }
-    const elapsed = (performance.now() - st.startedAt) / 1000;
-    if (elapsed < 0.3) { item.style.display = ""; if (sep) sep.style.display = ""; return; }
-    const spd = liveOutputTokens(st) / elapsed;
-    item.style.display = "";
-    if (sep) sep.style.display = "";
-    $("uLiveSpeed").textContent = spd.toFixed(1);
-    refreshOutputBar(liveOutputTokens(st));
+    const s = currentSession();
+    if (!s || st.sessionId !== currentSessionId) return;
+    const live = liveOutputTokens(st);
+    const output = (s.usageTokens || 0) + live;
+    const total = (s.usagePrompt || 0) + output + (st.lastPromptTokens || 0);
+    const callMs = Math.max(0, performance.now() - st.startedAt);
+    const totalMs = sessionGenerationMs(s) + callMs;
+    const speed = callMs >= 300 ? live / (callMs / 1000) : 0;
+    liveUsageSnapshot = {
+      sessionId: st.sessionId,
+      total,
+      output,
+      elapsedMs: totalMs,
+      speed,
+    };
+    const totalEl = $("uObserverTotal");
+    if (totalEl) totalEl.textContent = fmtTokens(total);
+    const speedEl = $("uObserverSpeed");
+    if (speedEl) speedEl.textContent = speed.toFixed(1);
+    refreshOutputBar(live);
   }
   function maybeUpdateLiveSpeed(st) {
     if (!st.startedAt) return;
@@ -8885,9 +10735,8 @@
     updateLiveSpeed(st);
   }
   function hideLiveSpeed() {
-    const item = $("liveSpeedItem"), sep = $("liveSpeedSep");
-    if (item) item.style.display = "none";
-    if (sep) sep.style.display = "none";
+    liveUsageSnapshot = null;
+    updateTokenObserver();
   }
 
   // ---------- Session history (multi-session persistence) ----------
@@ -10218,7 +12067,7 @@
 
     const ta = document.createElement("textarea");
     ta.className = "msg-edit-input";
-    ta.value = messageText(msg.content);
+    ta.value = stripSkillDirective(messageText(msg.content));
     ta.spellcheck = false;
 
     const actions = document.createElement("div");
@@ -10536,6 +12385,7 @@
   // ---------- File attachments (drag & drop / paste / pick) ----------
   let attachments = [];  // { id, name, type, size, file, kind, dataUrl }
   let workspaceRefs = [];  // { id, path, name, rel, isDir } — files referenced as context with "#"
+  let skillChips = [];  // { id, name, scope, description } — skills attached to the next prompt
   const TEXT_EXT = /\.(txt|md|markdown|py|js|ts|jsx|tsx|html|css|json|yaml|yml|csv|log|sh|bat|ps1|java|c|cpp|h|hpp|go|rs|rb|php|sql|xml|ini|toml|vue|svelte)$/i;
   function fileKind(file) {
     const t = (file.type || "").toLowerCase();
@@ -10837,6 +12687,8 @@
   }
   async function updateRefPopup() {
     if (!serverPath) { hideRefPopup(); return; }
+    // The "/" skill menu owns the composer while it is open; do not stack the "#" picker on it.
+    if (skillPopupOpen && skillPopupMode === "slash") { hideRefPopup(); return; }
     const tok = refTokenAtCaret();
     if (!tok) { hideRefPopup(); return; }
     refTokenStart = tok.start;
@@ -10885,7 +12737,783 @@
   window.addEventListener("resize", () => {
     const pop = $("refPopup");
     if (pop && !pop.hidden) positionRefPopup();
+    if (skillPopupOpen) positionSkillPopup();
   });
+
+  // ---------- Skills: composer button, picker, prompt chips and draft-from-conversation ----------
+  // The backend discovers skills from the project/global roots and gives each run a compact
+  // name+description catalog; load_skill reads the full file when a task matches. This UI lets
+  // the user browse and toggle skills, attach one to the next prompt, and turn the current
+  // conversation into a new SKILL.md draft.
+  let skillCatalog = [];          // last /api/skills listing (enabled + disabled)
+  let skillRoots = {};            // { project, global } from the same response
+  let skillSummary = null;        // { total, enabled }
+  let skillPopupOpen = false;
+  let skillPopupMode = "button";  // "button" (anchored picker) | "slash" (typed "/" menu)
+  let skillPopupItems = [];
+  let skillPopupIndex = 0;
+  let skillSlash = null;          // { start, query } for the "/" token being typed
+  let skillLoading = false;
+  let skillDraftMode = "chat";
+  let skillDraftBusy = false;
+  let skillDraftLastFocus = null;
+
+  function skillsFolderQuery() {
+    const folder = (typeof serverPath === "string" && serverPath) ? serverPath : "";
+    return folder ? "?folder=" + encodeURIComponent(folder) : "";
+  }
+
+  function applySkillCatalog(data) {
+    if (!data) return;
+    if (Array.isArray(data.skills)) skillCatalog = data.skills;
+    if (data.roots) skillRoots = data.roots;
+    if (data.summary) skillSummary = data.summary;
+    renderSkillBadge();
+  }
+
+  function renderSkillBadge() {
+    const el = $("skillsBtnCount");
+    if (!el) return;
+    const enabled = skillSummary
+      ? Number(skillSummary.enabled) || 0
+      : skillCatalog.filter((s) => s && s.enabled).length;
+    el.hidden = enabled <= 0;
+    el.textContent = String(enabled);
+  }
+
+  async function loadSkillCatalog() {
+    const res = await fetch("/api/skills" + skillsFolderQuery());
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "request failed");
+    applySkillCatalog(data);
+    return data;
+  }
+
+  function sortSkillsForPicker(items) {
+    return items.slice().sort((a, b) => {
+      if (!!a.enabled !== !!b.enabled) return a.enabled ? -1 : 1;
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    });
+  }
+
+  function filterSkillsForPicker() {
+    const q = (($("skillSearch") || {}).value || "").trim().toLowerCase();
+    const items = sortSkillsForPicker(skillCatalog);
+    if (!q) return items;
+    return items.filter((s) =>
+      String(s.name || "").toLowerCase().includes(q)
+      || String(s.description || "").toLowerCase().includes(q)
+      || String(s.whenToUse || "").toLowerCase().includes(q));
+  }
+
+  function skillScopeLabel(scope) {
+    if (scope === "builtin") return t("skills.scopeBuiltin");
+    return t(scope === "project" ? "skills.scopeProject" : "skills.scopeGlobal");
+  }
+
+  function renderSkillPopup() {
+    const list = $("skillList");
+    if (!list || !skillPopupOpen) return;
+    const items = filterSkillsForPicker();
+    skillPopupItems = items;
+    if (skillPopupIndex >= items.length) skillPopupIndex = Math.max(0, items.length - 1);
+    list.innerHTML = "";
+
+    if (!skillCatalog.length) {
+      if (skillLoading) {
+        const loading = document.createElement("div");
+        loading.className = "skill-loading";
+        loading.textContent = t("skills.loading");
+        list.appendChild(loading);
+        return;
+      }
+      const empty = document.createElement("div");
+      empty.className = "skill-empty";
+      const title = document.createElement("b");
+      title.textContent = t("skills.emptyTitle");
+      const hint = document.createElement("span");
+      hint.textContent = t("skills.emptyHint");
+      const actions = document.createElement("div");
+      actions.className = "skill-empty-actions";
+      const fromChat = document.createElement("button");
+      fromChat.type = "button";
+      fromChat.className = "btn primary";
+      fromChat.textContent = t("skills.fromChat");
+      fromChat.addEventListener("click", () => { closeSkillPopup(); openSkillDraft("chat"); });
+      const blank = document.createElement("button");
+      blank.type = "button";
+      blank.className = "btn";
+      blank.textContent = t("skills.blank");
+      blank.addEventListener("click", () => { closeSkillPopup(); openSkillDraft("blank"); });
+      actions.append(fromChat, blank);
+      empty.append(title, hint, actions);
+      list.appendChild(empty);
+      return;
+    }
+
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "skill-empty";
+      empty.textContent = t("skills.noMatches");
+      list.appendChild(empty);
+      return;
+    }
+
+    items.forEach((skill, idx) => {
+      const row = document.createElement("div");
+      row.className = "skill-item" + (skill.enabled ? "" : " off") + (idx === skillPopupIndex ? " active" : "");
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", idx === skillPopupIndex ? "true" : "false");
+      row.title = t("skills.insertHint");
+
+      const main = document.createElement("div");
+      main.className = "skill-item-main";
+      const head = document.createElement("div");
+      head.className = "skill-item-head";
+      const name = document.createElement("span");
+      name.className = "skill-item-name";
+      name.textContent = skill.name || "(unnamed)";
+      const badge = document.createElement("span");
+      badge.className = "skill-badge " + (skill.scope === "project" ? "project" : "global");
+      badge.textContent = skillScopeLabel(skill.scope);
+      head.append(name, badge);
+      main.appendChild(head);
+      const desc = document.createElement("div");
+      desc.className = "skill-item-desc";
+      desc.textContent = skill.description || t("skills.noDescription");
+      main.appendChild(desc);
+      if (skill.whenToUse) {
+        const when = document.createElement("div");
+        when.className = "skill-item-when";
+        when.textContent = t("skills.whenPrefix") + skill.whenToUse;
+        when.title = skill.whenToUse;
+        main.appendChild(when);
+      }
+      row.appendChild(main);
+
+      const toggleWrap = document.createElement("label");
+      toggleWrap.className = "skill-item-toggle";
+      toggleWrap.title = t("skills.toggleHint");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = !!skill.enabled;
+      checkbox.setAttribute("aria-label", t("skills.toggleHint") + " " + (skill.name || ""));
+      toggleWrap.appendChild(checkbox);
+      toggleWrap.addEventListener("mousedown", (e) => e.stopPropagation());
+      checkbox.addEventListener("click", (e) => e.stopPropagation());
+      checkbox.addEventListener("change", (e) => {
+        e.stopPropagation();
+        setSkillEnabled(skill, checkbox.checked, checkbox);
+      });
+      row.appendChild(toggleWrap);
+
+      row.addEventListener("mousedown", (e) => { e.preventDefault(); insertSkill(skill); });
+      list.appendChild(row);
+    });
+  }
+
+  function renderSkillPopupError(error) {
+    const list = $("skillList");
+    if (!list) return;
+    list.innerHTML = "";
+    const box = document.createElement("div");
+    box.className = "skill-empty";
+    const title = document.createElement("b");
+    title.textContent = t("skills.loadFailedTitle");
+    const hint = document.createElement("span");
+    hint.textContent = String((error && error.message) || error || "");
+    const actions = document.createElement("div");
+    actions.className = "skill-empty-actions";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "btn";
+    retry.textContent = t("skills.retry");
+    retry.addEventListener("click", () => {
+      const query = (($("skillSearch") || {}).value || "");
+      openSkillPopup({ mode: skillPopupMode, slash: skillSlash, query: query });
+    });
+    actions.appendChild(retry);
+    box.append(title, hint, actions);
+    list.appendChild(box);
+  }
+
+  function positionSkillPopup() {
+    const pop = $("skillPopup");
+    const box = $("composerBox");
+    if (!pop || !box || pop.hidden) return;
+    const r = box.getBoundingClientRect();
+    const width = Math.min(400, Math.max(300, Math.round(r.width)));
+    const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - width - 8));
+    pop.style.width = width + "px";
+    pop.style.left = left + "px";
+    pop.style.bottom = (window.innerHeight - r.top + 8) + "px";
+    pop.style.top = "auto";
+  }
+
+  function openSkillPopup(opts) {
+    const pop = $("skillPopup");
+    if (!pop) return;
+    opts = opts || {};
+    skillPopupMode = opts.mode === "slash" ? "slash" : "button";
+    skillSlash = opts.slash || null;
+    skillPopupOpen = true;
+    skillPopupIndex = 0;
+    const btn = $("skillsBtn");
+    if (btn) btn.setAttribute("aria-expanded", "true");
+    const search = $("skillSearch");
+    if (search) {
+      search.value = opts.query || "";
+      search.readOnly = skillPopupMode === "slash";
+    }
+    pop.hidden = false;
+    if (!skillCatalog.length) skillLoading = true;
+    renderSkillPopup();
+    positionSkillPopup();
+    if (skillPopupMode === "button" && search) {
+      try { search.focus(); search.select(); } catch (e) {}
+    }
+    loadSkillCatalog()
+      .then(() => {
+        skillLoading = false;
+        if (!skillPopupOpen) return;
+        renderSkillPopup();
+        positionSkillPopup();
+      })
+      .catch((e) => {
+        skillLoading = false;
+        if (!skillPopupOpen) return;
+        renderSkillPopupError(e);
+      });
+  }
+
+  function closeSkillPopup() {
+    const pop = $("skillPopup");
+    skillPopupOpen = false;
+    skillSlash = null;
+    if (pop) pop.hidden = true;
+    const btn = $("skillsBtn");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+    const search = $("skillSearch");
+    if (search) search.readOnly = false;
+  }
+
+  function moveSkillPopup(delta) {
+    const n = skillPopupItems.length || 1;
+    skillPopupIndex = (skillPopupIndex + delta + n) % n;
+    renderSkillPopup();
+    const list = $("skillList");
+    const active = list && list.querySelector(".skill-item.active");
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: "nearest" });
+  }
+
+  async function setSkillEnabled(skill, enabled, checkbox) {
+    if (!skill || !skill.id) return null;
+    if (checkbox) checkbox.disabled = true;
+    try {
+      const res = await fetch("/api/skills", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle",
+          id: skill.id,
+          enabled: !!enabled,
+          folder: (typeof serverPath === "string" && serverPath) ? serverPath : "",
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "request failed");
+      skill.enabled = !!enabled;
+      applySkillCatalog(data);
+      if (skillPopupOpen) renderSkillPopup();
+      return data;
+    } catch (e) {
+      if (checkbox) checkbox.checked = !enabled;
+      showToast(t("skills.toggleFailed").replace("{error}", e.message || e), "error", 4500);
+      return null;
+    } finally {
+      if (checkbox && checkbox.isConnected) checkbox.disabled = false;
+    }
+  }
+
+  function renderSkillChips() {
+    const wrap = $("skillChips");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+    wrap.hidden = !skillChips.length;
+    skillChips.forEach((chip) => {
+      const el = document.createElement("div");
+      el.className = "attachment-chip skill-chip";
+      el.title = chip.description || chip.name;
+      const icon = document.createElement("div");
+      icon.className = "a-icon";
+      icon.innerHTML = '<svg class="ico"><use href="#icon-skill"></use></svg>';
+      const name = document.createElement("span");
+      name.className = "a-name";
+      name.textContent = chip.name;
+      const scope = document.createElement("span");
+      scope.className = "a-scope";
+      scope.textContent = skillScopeLabel(chip.scope);
+      const rm = document.createElement("button");
+      rm.className = "a-remove";
+      rm.type = "button";
+      rm.textContent = "✕";
+      rm.title = t("skills.removeChip");
+      rm.addEventListener("click", () => {
+        skillChips = skillChips.filter((c) => c.id !== chip.id);
+        renderSkillChips();
+        input.focus();
+      });
+      el.append(icon, name, scope, rm);
+      wrap.appendChild(el);
+    });
+  }
+
+  function clearSkillChips() {
+    if (!skillChips.length) return;
+    skillChips = [];
+    renderSkillChips();
+  }
+
+  function removeSkillSlashToken() {
+    if (!skillSlash) return;
+    const start = Math.max(0, skillSlash.start);
+    const pos = input.selectionStart == null ? input.value.length : input.selectionStart;
+    if (pos >= start) {
+      input.value = input.value.slice(0, start) + input.value.slice(pos);
+      const caret = Math.min(start, input.value.length);
+      input.setSelectionRange(caret, caret);
+      updateCharCount();
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 160) + "px";
+    }
+    skillSlash = null;
+  }
+
+  async function insertSkill(skill) {
+    if (!skill) return;
+    const wasSlash = skillPopupMode === "slash";
+    if (!skill.enabled) {
+      const enabled = await setSkillEnabled(skill, true);
+      if (!enabled) return;
+    }
+    if (wasSlash) removeSkillSlashToken();
+    const exists = skillChips.some(
+      (c) => String(c.name).toLowerCase() === String(skill.name || "").toLowerCase());
+    if (!exists && skill.name) {
+      skillChips.push({
+        id: skill.id || skill.name,
+        name: skill.name,
+        scope: skill.scope || "global",
+        description: skill.description || "",
+      });
+      renderSkillChips();
+      showToast(t("skills.inserted").replace("{name}", skill.name), "ok", 2200);
+    } else if (exists) {
+      showToast(t("skills.alreadyInserted").replace("{name}", skill.name), "", 2200);
+    }
+    closeSkillPopup();
+    input.focus();
+  }
+
+  function skillTokenAtCaret() {
+    const pos = input.selectionStart == null ? input.value.length : input.selectionStart;
+    const before = input.value.slice(0, pos);
+    const m = before.match(/(^|[\s(（])\/([^\s/]*)$/);
+    if (!m) return null;
+    const query = m[2] || "";
+    if (query.length > 32) return null;
+    return { start: pos - query.length - 1, query: query };
+  }
+
+  function updateSkillSlash() {
+    if (skillPopupOpen && skillPopupMode === "button") return;
+    const tok = skillTokenAtCaret();
+    if (!tok) {
+      if (skillPopupOpen && skillPopupMode === "slash") closeSkillPopup();
+      return;
+    }
+    if (!skillPopupOpen || skillPopupMode !== "slash") {
+      const refPop = $("refPopup");
+      if (refPop && !refPop.hidden) hideRefPopup();
+      openSkillPopup({ mode: "slash", slash: tok, query: tok.query });
+      return;
+    }
+    skillSlash = tok;
+    const search = $("skillSearch");
+    if (search && search.value !== tok.query) search.value = tok.query;
+    renderSkillPopup();
+    positionSkillPopup();
+  }
+
+  // Skill directives are appended to the outgoing prompt (the chips themselves are transient):
+  // the system catalog still carries the names/descriptions, so this only makes the intent
+  // explicit and points the model at load_skill before it acts.
+  function skillDirectiveText(chips) {
+    const names = (chips || []).map((c) => String(c.name || "")).filter(Boolean);
+    if (!names.length) return "";
+    if (lang === "zh") {
+      return names.length === 1
+        ? "本次请求请使用技能「" + names[0] + "」（先用 load_skill 读取）。"
+        : "本次请求请使用以下技能（先用 load_skill 读取）："
+          + names.map((n) => "「" + n + "」").join("、") + "。";
+    }
+    return names.length === 1
+      ? 'Use the "' + names[0] + '" skill for this request (read it with load_skill first).'
+      : "Use these skills for this request (read them with load_skill first): "
+        + names.map((n) => '"' + n + '"').join(", ") + ".";
+  }
+
+  function applySkillDirective(text, chips) {
+    const directive = skillDirectiveText(chips);
+    if (!directive) return text;
+    return text ? text + "\n\n" + directive : directive;
+  }
+
+  // The load_skill directive is an internal instruction, not part of what the user typed.
+  // Hide it when the message is shown for editing.
+  function stripSkillDirective(text) {
+    return String(text == null ? "" : text)
+      .replace(/\n\nUse (?:the "[^"]+" skill|these skills) for this request \(read (?:it|them) with load_skill first\)[^\n]*$/, "")
+      .trimEnd();
+  }
+
+  // --- Draft a new skill from the current conversation ---
+  function currentSkillScope() {
+    const checked = document.querySelector('#skillDraftModal input[name="skillScope"]:checked');
+    return checked && checked.value === "global" ? "global" : "project";
+  }
+
+  function skillSlugPreview(name) {
+    let value = String(name || "").toLowerCase()
+      .replace(/[^\p{L}\p{N}._-]+/gu, "-")
+      .replace(/-{2,}/g, "-")
+      .replace(/^[-._]+|[-._]+$/g, "");
+    value = value.slice(0, 48);
+    return value.replace(/[-._]+$/, "");
+  }
+
+  function updateSkillDraftPath() {
+    const el = $("skillDraftPath");
+    if (!el) return;
+    const scope = currentSkillScope();
+    let root = scope === "project" ? (skillRoots.project || "") : (skillRoots.global || "");
+    let fallback = false;
+    if (scope === "project" && !root) {
+      root = skillRoots.global || "";
+      fallback = !!root;
+    }
+    if (!root) { el.textContent = ""; return; }
+    const sep = root.includes("\\") ? "\\" : "/";
+    const slug = skillSlugPreview(($("skillName") || {}).value || "") || "…";
+    let text = t("skills.savePath").replace("{path}", root + sep + slug + sep + "SKILL.md");
+    if (fallback) text += " · " + t("skills.noProjectFallback");
+    el.textContent = text;
+  }
+
+  function setSkillDraftStatus(text, kind) {
+    const box = $("skillDraftStatus");
+    const textEl = $("skillDraftStatusText");
+    const spinner = $("skillDraftSpinner");
+    if (!box || !textEl) return;
+    box.hidden = !text;
+    box.classList.toggle("error", kind === "error");
+    textEl.textContent = text || "";
+    if (spinner) spinner.hidden = kind !== "busy";
+  }
+
+  function setSkillDraftSaveDisabled(disabled) {
+    const save = $("skillDraftSave");
+    if (save) save.disabled = !!disabled;
+    const regen = $("skillDraftRegen");
+    if (regen) regen.disabled = !!disabled;
+  }
+
+  function setSkillDraftBusy(busy) {
+    skillDraftBusy = !!busy;
+    setSkillDraftSaveDisabled(!!busy);
+  }
+
+  function draftTranscript() {
+    const out = [];
+    for (let i = messages.length - 1; i >= 0 && out.length < 30; i--) {
+      const m = messages[i];
+      if (!m || (m.role !== "user" && m.role !== "assistant")) continue;
+      const text = messageText(m.content).trim();
+      if (!text) continue;
+      out.push({ role: m.role, content: text.slice(0, 6000) });
+    }
+    return out.reverse();
+  }
+
+  function openSkillDraft(mode) {
+    const modal = $("skillDraftModal");
+    if (!modal) return;
+    skillDraftMode = mode === "blank" ? "blank" : "chat";
+    skillDraftBusy = false;
+    const title = $("skillDraftTitle");
+    if (title) {
+      const key = skillDraftMode === "chat" ? "skills.draftTitle" : "skills.blankTitle";
+      title.dataset.i18n = key;
+      title.textContent = t(key);
+    }
+    const inserts = { skillName: "", skillDesc: "", skillWhen: "", skillBody: "" };
+    Object.keys(inserts).forEach((id) => { const el = $(id); if (el) el.value = ""; });
+    const insertAfter = $("skillInsertAfter");
+    if (insertAfter) insertAfter.checked = true;
+    const projectRadio = modal.querySelector('input[name="skillScope"][value="project"]');
+    if (projectRadio) projectRadio.checked = true;
+    const regen = $("skillDraftRegen");
+    if (regen) regen.hidden = skillDraftMode !== "chat";
+    setSkillDraftStatus("", "");
+    setSkillDraftBusy(false);
+    updateSkillDraftPath();
+    skillDraftLastFocus = document.activeElement;
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    // The dialog shows the real skills roots, so refresh them for the current folder.
+    loadSkillCatalog().then(updateSkillDraftPath).catch(() => {});
+    if (skillDraftMode === "chat") {
+      generateSkillDraft();
+    } else {
+      const nameInput = $("skillName");
+      if (nameInput) nameInput.focus();
+    }
+  }
+
+  function closeSkillDraftModal() {
+    const modal = $("skillDraftModal");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+    if (skillDraftLastFocus && document.contains(skillDraftLastFocus) && typeof skillDraftLastFocus.focus === "function") {
+      try { skillDraftLastFocus.focus(); } catch (e) {}
+    }
+    if (modal.contains(document.activeElement)) document.activeElement.blur();
+    skillDraftLastFocus = null;
+  }
+
+  async function generateSkillDraft() {
+    if (skillDraftBusy) return;
+    const msgs = draftTranscript();
+    if (!msgs.length) {
+      setSkillDraftStatus(t("skills.needConversation"), "error");
+      return;
+    }
+    skillDraftBusy = true;
+    setSkillDraftStatus(t("skills.drafting"), "busy");
+    setSkillDraftSaveDisabled(true);
+    try {
+      const res = await fetch("/api/skills/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: msgs, lang: lang }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "request failed");
+      const draft = data.draft || {};
+      const values = {
+        skillName: draft.name || "",
+        skillDesc: draft.description || "",
+        skillWhen: draft.whenToUse || "",
+        skillBody: draft.instructions || "",
+      };
+      Object.keys(values).forEach((id) => { const el = $(id); if (el) el.value = values[id]; });
+      setSkillDraftStatus(t("skills.draftReady"), "ok");
+      updateSkillDraftPath();
+    } catch (e) {
+      setSkillDraftStatus(t("skills.draftFailed").replace("{error}", e.message || e), "error");
+    } finally {
+      skillDraftBusy = false;
+      setSkillDraftSaveDisabled(false);
+    }
+  }
+
+  async function saveSkillDraft(overwrite) {
+    if (skillDraftBusy) return;
+    const nameEl = $("skillName");
+    const bodyEl = $("skillBody");
+    const name = (nameEl && nameEl.value || "").trim();
+    const description = (($("skillDesc") || {}).value || "").trim();
+    const when = (($("skillWhen") || {}).value || "").trim();
+    const instructions = (bodyEl && bodyEl.value || "").trim();
+    if (!name) { showToast(t("skills.nameRequired"), "error", 3200); if (nameEl) nameEl.focus(); return; }
+    if (!instructions) { showToast(t("skills.bodyRequired"), "error", 3200); if (bodyEl) bodyEl.focus(); return; }
+    const insertAfter = !!($("skillInsertAfter") || {}).checked;
+    const scope = currentSkillScope();
+    setSkillDraftBusy(true);
+    setSkillDraftStatus(t("skills.saving"), "busy");
+    try {
+      const res = await fetch("/api/skills", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create",
+          name: name,
+          description: description,
+          whenToUse: when,
+          instructions: instructions,
+          scope: scope,
+          folder: (typeof serverPath === "string" && serverPath) ? serverPath : "",
+          overwrite: !!overwrite,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        if (data.exists && !overwrite) {
+          const confirmed = await askConfirm({
+            title: t("skills.overwriteTitle"),
+            message: t("skills.overwriteMessage").replace("{name}", name),
+            detail: data.path || "",
+            danger: true,
+          });
+          setSkillDraftBusy(false);
+          if (confirmed) return saveSkillDraft(true);
+          setSkillDraftStatus("", "");
+          return;
+        }
+        throw new Error(data.error || "request failed");
+      }
+      applySkillCatalog(data);
+      closeSkillDraftModal();
+      showToast(t("skills.created").replace("{path}", data.path || ""), "ok", 6000);
+      if (insertAfter) {
+        const created = skillCatalog.find((s) => s.path === data.path)
+          || { id: data.path || name, name: data.name || name, scope: data.scope || scope, enabled: true };
+        insertSkill(created);
+      }
+    } catch (e) {
+      setSkillDraftStatus(t("skills.createFailed").replace("{error}", e.message || e), "error");
+    } finally {
+      skillDraftBusy = false;
+      setSkillDraftSaveDisabled(false);
+    }
+  }
+
+  // Wiring: button, picker, chips and the draft dialog.
+  (() => {
+    const btn = $("skillsBtn");
+    if (btn) {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (skillPopupOpen && skillPopupMode === "button") closeSkillPopup();
+        else openSkillPopup({ mode: "button" });
+      });
+    }
+    const closeBtn = $("skillClose");
+    if (closeBtn) closeBtn.addEventListener("click", closeSkillPopup);
+    const fromChat = $("skillFromChat");
+    if (fromChat) fromChat.addEventListener("click", () => { closeSkillPopup(); openSkillDraft("chat"); });
+    const blank = $("skillBlank");
+    if (blank) blank.addEventListener("click", () => { closeSkillPopup(); openSkillDraft("blank"); });
+    const importBtn = $("skillImport");
+    if (importBtn) importBtn.addEventListener("click", (e) => { e.stopPropagation(); importSkillFolder(); });
+    const settingsBtn = $("skillOpenSettings");
+    if (settingsBtn) settingsBtn.addEventListener("click", () => {
+      closeSkillPopup();
+      openSettings();
+      showSettingsSection("skills");
+    });
+
+    const search = $("skillSearch");
+    if (search) {
+      search.addEventListener("input", () => { skillPopupIndex = 0; renderSkillPopup(); });
+      search.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") { e.preventDefault(); moveSkillPopup(1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); moveSkillPopup(-1); }
+        else if (e.key === "Enter") {
+          e.preventDefault();
+          const skill = skillPopupItems[skillPopupIndex];
+          if (skill) insertSkill(skill);
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          closeSkillPopup();
+          input.focus();
+        }
+      });
+    }
+
+    input.addEventListener("input", () => { updateSkillSlash(); });
+    input.addEventListener("keydown", (e) => {
+      if (!skillPopupOpen || skillPopupMode !== "slash") return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        moveSkillPopup(e.key === "ArrowDown" ? 1 : -1);
+      } else if (e.key === "Enter" || e.key === "Tab") {
+        const skill = skillPopupItems[skillPopupIndex];
+        if (skill) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          insertSkill(skill);
+        } else if (e.key === "Enter") {
+          // An open picker with no match must swallow Enter, otherwise the raw "/query"
+          // would be sent as a message instead of letting the user keep typing.
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          closeSkillPopup();
+        }
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closeSkillPopup();
+      }
+    });
+
+    document.addEventListener("mousedown", (e) => {
+      if (!skillPopupOpen) return;
+      const pop = $("skillPopup");
+      const trigger = $("skillsBtn");
+      if (pop && pop.contains(e.target)) return;
+      if (trigger && trigger.contains(e.target)) return;
+      closeSkillPopup();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (!skillPopupOpen) return;
+      if (document.querySelector(".modal-overlay.open")) return;
+      closeSkillPopup();
+    });
+
+    const draftModal = $("skillDraftModal");
+    const draftClose = $("skillDraftClose");
+    if (draftClose) draftClose.addEventListener("click", closeSkillDraftModal);
+    const draftCancel = $("skillDraftCancel");
+    if (draftCancel) draftCancel.addEventListener("click", closeSkillDraftModal);
+    if (draftModal) {
+      draftModal.addEventListener("click", (e) => {
+        if (e.target === draftModal) closeSkillDraftModal();
+      });
+      // Keep keyboard focus inside the dialog while it is open.
+      draftModal.addEventListener("keydown", (e) => {
+        if (e.key !== "Tab") return;
+        const focusables = Array.prototype.slice.call(
+          draftModal.querySelectorAll('button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')
+        ).filter((el) => el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+    }
+    const draftSave = $("skillDraftSave");
+    if (draftSave) draftSave.addEventListener("click", () => saveSkillDraft(false));
+    const draftRegen = $("skillDraftRegen");
+    if (draftRegen) draftRegen.addEventListener("click", generateSkillDraft);
+    const nameInput = $("skillName");
+    if (nameInput) nameInput.addEventListener("input", updateSkillDraftPath);
+    document.querySelectorAll('#skillDraftModal input[name="skillScope"]').forEach((el) => {
+      el.addEventListener("change", updateSkillDraftPath);
+    });
+
+    document.addEventListener("kf:langchange", () => {
+      renderSkillChips();
+      renderSkillBadge();
+      if (skillPopupOpen) renderSkillPopup();
+      updateSkillDraftPath();
+    });
+  })();
+
   function addFiles(fileList) {
     const files = Array.from(fileList || []);
     for (const file of files) {
@@ -11308,23 +13936,26 @@
     if (voiceBusy || voiceStarting) { showToast(t("voice.processingWait")); return; }
     const text = input.value.trim();
     mergeHashRefs(text);
-    if (!text && !attachments.length && !workspaceRefs.length) return;
+    const sentSkills = skillChips.slice();
+    if (!text && !attachments.length && !workspaceRefs.length && !sentSkills.length) return;
     if (needsFolder() && !currentAgentFolder()) {
       alert(t("explorer.agentNeedFolder"));
       return;
     }
 
     const attNames = attachments.map((a) => a.name).concat(workspaceRefs.map((r) => "#" + r.rel));
+    // Attached skills become an explicit line in the prompt so the model knows to load them.
+    const promptText = applySkillDirective(text, sentSkills);
     // Build the user message: plain text, or a multimodal part list (native images / file_id
     // documents) with an OCR fallback for models without vision / document support.
-    let content = text;
+    let content = promptText;
     if (attachments.length || workspaceRefs.length) {
       // Parsing/uploading an attachment can take a while (large PDFs, OCR); prevent double sends.
       sendBtn.disabled = true;
-      try { content = await buildUserContent(text); }
+      try { content = await buildUserContent(promptText); }
       finally { sendBtn.disabled = false; }
     }
-    const display = text || ("📎 " + attNames.join(", "));
+    const display = text || (attNames.length ? "📎 " + attNames.join(", ") : "");
 
     input.value = "";
     if (voiceRec) stopVoiceRecording(true);
@@ -11333,7 +13964,9 @@
     updateCharCount();
     input.style.height = "auto";
     hideRefPopup();
+    closeSkillPopup();
     clearAttachments();
+    clearSkillChips();
 
     messages.push({ role: "user", content: content });
     // Append the user bubble (with edit button), then start the completion
@@ -11440,7 +14073,7 @@
     appendCostEl(st);
     appendTimeEl(st);
 
-    // Bottom status bar: refresh cost / timer / avg tok/s / token usage every second while the
+    // Bottom status bar: refresh cost / timer / token usage / output speed every second while the
     // run is in progress (including the currently streaming call). The `usage` SSE event replaces
     // live estimates with exact numbers at each model-call boundary.
     st.statusTimer = setInterval(() => tickLiveUsage(st), 1000);
@@ -11981,6 +14614,7 @@
     if (st.changes && st.changes.length) st.assistantMsg.changes = st.changes.slice();
     s.context = buildSessionContext(s);
     delete streams[st.sessionId];
+    if (liveUsageSnapshot && liveUsageSnapshot.sessionId === st.sessionId) liveUsageSnapshot = null;
     persistSessions();
     renderSessionList();
     if (st.sessionId === currentSessionId) {
@@ -12204,10 +14838,19 @@
     explorerListEl.appendChild(div);
   }
 
+  function explorerFolderLabel(text) {
+    const raw = String(text || "").replace(/[\\/]+$/, "");
+    if (!raw) return "";
+    const parts = raw.split(/[\\/]/);
+    return parts[parts.length - 1] || raw;
+  }
+
   function setExplorerPath(text) {
-    lastExplorerPath = text || "";
-    explorerPathEl.textContent = text || t("explorer.notSelected");
-    explorerPathEl.title = text || "";
+    const full = text || "";
+    lastExplorerPath = full;
+    const label = full ? (explorerFolderLabel(full) || full) : t("explorer.notSelected");
+    explorerPathEl.textContent = label;
+    explorerPathEl.title = full;
   }
 
   // Read the entries of a subfolder (by absolute path in server mode, by directory handle in client mode),
@@ -12799,8 +15442,6 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && askUserModal.classList.contains("open")) submitAskUser("");
   });
-
-  $("fileExplorerBtn").addEventListener("click", () => fileExplorer.classList.toggle("hidden"));
 
   // The working directory can only be changed via the "Choose folder…" button; the path input is read-only display
   folderPickerBtn.addEventListener("click", openFolderPicker);
@@ -18116,5 +20757,10 @@
   setTimeout(runOnboarding, 600);
 })();
 </script>
+<script src="/studio_zh.js" defer></script>
+<script src="/studio_i18n.js" defer></script>
+<script src="/studio_layout.js" defer></script>
+<script src="/studio_charts.js" defer></script>
+<script src="/studio.js" defer></script>
 </body>
 </html>

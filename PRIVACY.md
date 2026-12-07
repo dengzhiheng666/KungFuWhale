@@ -1,6 +1,6 @@
 # Privacy Policy — Kung Fu Whale
 
-**Effective date:** 2026-11-29
+**Effective date:** 2026-12-07
 
 Kung Fu Whale (武鲸) is a local-first desktop AI coding assistant. This policy describes how the
 application handles data. It is provided by the Kung Fu Whale project maintainers.
@@ -26,7 +26,8 @@ application handles data. It is provided by the Kung Fu Whale project maintainer
 When you use the corresponding features, relevant content may be transmitted to:
 
 - **DeepSeek API** — chat, reasoning, vision/OCR (including `visual_test` screenshots), file,
-  speech-to-text and text-to-speech requests.
+  speech-to-text and text-to-speech requests. Data Studio's copilot sends the selected source
+  schema, a small sample of rows and the prompt — not the full result set.
 - **Search, media, voice or file services configured by the user** — only when those tools are used.
 
 Those services process data under their own privacy policies. Do not submit confidential data to a
@@ -48,6 +49,10 @@ Depending on the features used, the installation folder may contain:
 - `.checkpoints/` — workspace checkpoints
 - `.memory.json` — remembered working folder
 - `.chat-history.json` — local chat-history backup
+- `.kungfu-studio/` — Data Studio workspace (`studio.json`), exports, uploads and demo databases
+- `.kungfu/skills/`, `~/.kungfu/skills/` and `~/.kungfu/skills.json` — local skills and their
+  enable/disable state
+- `.visual_tests/` — screenshots and logs produced by visual tests
 - `logs/` — launcher and server logs
 - `.app.pid`, `shutdown.token` — local process control files
 
@@ -68,9 +73,10 @@ does not install services, drivers or browser extensions.
 
 ## 7. Security
 
-The local service binds to loopback only and uses a per-process shutdown token. No security measure
-is absolute; keep your API keys private, use a trusted network, and review commands before running
-them in Agent mode.
+The local service binds to loopback only and uses a per-process shutdown token. State-changing
+requests from a different origin are rejected, and JSON endpoints require a JSON content type.
+No security measure is absolute; keep your API keys private, use a trusted network, and review
+commands before running them in Agent mode.
 
 ## 8. Children
 

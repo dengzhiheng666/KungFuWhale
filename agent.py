@@ -11,6 +11,7 @@ from pathlib import Path
 import config
 import checkpoints
 import session
+import skills
 from common import (
     APIStatusError,
     APITimeoutError,
@@ -448,22 +449,59 @@ AGENT_TOOLS = [
             "name": "visual_test",
             "description": (
                 "MANDATORY for any task that builds, modifies or tests a web app/website or a "
-                "desktop GUI. Launches the app/server (optional `command`), captures screenshots "
-                "of each `url` (or of the desktop with `desktop=true`), has them reviewed visually, "
-                "and shows them live in the app; the screenshots are saved in the conversation. "
-                "Call it at the END of every UI/app task, review the returned descriptions for "
-                "functionality, professional appearance and usability, fix issues, then run it "
-                "again until the result is clean. Do not claim a UI task is complete without it."
+                "desktop GUI. Launches the app/server (optional `command`) and drives each `url` "
+                "in a real headless browser: scrolls the page (or its main scroll container) "
+                "segment by segment, runs optional `steps` (click/hover/type/select/press/scroll/"
+                "wait/goto/screenshot) for the flows that matter in this task, and auto-explores "
+                "menus, tabs and dialog triggers (only controls with an opening intent are "
+                "clicked; destructive-looking controls are skipped). It reports "
+                "load timing, UI response times, controls that did nothing, console errors and "
+                "failed requests, and has every screenshot reviewed visually; `desktop=true` "
+                "captures the desktop instead. Screenshots are shown live and saved in the "
+                "conversation. Call it at the END of every UI/app task, fix the reported issues, "
+                "then run it again until the result is clean. Do not claim a UI task is complete "
+                "without it."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "title": {"type": "string", "description": "Short title shown in the test window"},
                     "command": {"type": "string", "description": "Optional command to start the app or web server in the working folder (e.g. 'python -m http.server 8000')"},
-                    "urls": {"type": "array", "items": {"type": "string"}, "description": "Web page URLs to screenshot"},
+                    "urls": {"type": "array", "items": {"type": "string"}, "description": "Web page URLs to test (http/https, or a local file inside the working folder)"},
                     "url": {"type": "string", "description": "Single URL shorthand"},
+                    "steps": {
+                        "type": "array",
+                        "description": (
+                            "Optional interaction script run on the first URL after its scroll "
+                            "capture, in order. Target elements by CSS `selector` or visible "
+                            "`text`/label. A screenshot follows click/hover/scroll/goto by "
+                            "default; set `screenshot` to override. Example: [{\"action\":\"click\","
+                            "\"text\":\"Settings\"},{\"action\":\"type\",\"selector\":\"#email\","
+                            "\"value\":\"a@b.co\"},{\"action\":\"press\",\"key\":\"Enter\"}]"
+                        ),
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "action": {"type": "string", "enum": ["click", "hover", "type", "select", "press", "scroll", "wait", "goto", "screenshot"]},
+                                "selector": {"type": "string", "description": "CSS selector of the target element"},
+                                "text": {"type": "string", "description": "Visible text, aria-label, title or placeholder of the target"},
+                                "value": {"type": "string", "description": "Text to type (type) or option value/label (select)"},
+                                "key": {"type": "string", "description": "Key for press: Enter, Escape, Tab, ArrowDown, ... or a combination such as Control+Enter or Shift+Tab"},
+                                "to": {"type": "string", "description": "scroll without a target: 'top', 'bottom' or a pixel offset"},
+                                "url": {"type": "string", "description": "goto: absolute or relative URL"},
+                                "seconds": {"type": "number", "description": "wait: seconds to wait"},
+                                "full": {"type": "boolean", "description": "screenshot: capture the whole page in scroll segments"},
+                                "caption": {"type": "string", "description": "screenshot: caption"},
+                                "screenshot": {"type": "boolean", "description": "Take a screenshot after this step"}
+                            },
+                            "required": ["action"],
+                        },
+                    },
+                    "explore": {"type": "boolean", "description": "Auto-click detected menus, tabs and dialog triggers on every URL and check each opens correctly (default: true when no steps are given)"},
+                    "explore_limit": {"type": "integer", "description": "Maximum controls to auto-explore per page (default 12; 0 = all)"},
+                    "max_scroll_shots": {"type": "integer", "description": "Maximum scroll-segment screenshots per page (default 12; 0 = until the end of the page, capped at 50 for safety)"},
                     "desktop": {"type": "boolean", "description": "Capture the whole desktop after starting a desktop GUI app"},
-                    "wait_seconds": {"type": "number", "description": "Seconds to wait after starting the command before capturing (default 2)"}
+                    "wait_seconds": {"type": "number", "description": "Seconds to wait after starting the command, and the maximum wait for a page to settle after loading (default 2, max 60)"}
                 },
             },
         },
@@ -731,7 +769,7 @@ def _agent_progress_write(args, wfile, run_id):
 PLAN_READ_ONLY_TOOLS = frozenset({
     "list_files", "read_file", "grep", "glob", "db_schema", "lint", "test_result",
     "ask_user", "progress_write", "web_search", "web_fetch", "ocr", "vision_read",
-    "speech_to_text",
+    "speech_to_text", "load_skill",
 })
 # db_query is additionally offered in plan mode, but only read-only SQL is allowed at runtime.
 _PLAN_TOOL_NAMES = PLAN_READ_ONLY_TOOLS | {"db_query"}
@@ -816,15 +854,17 @@ def _visual_test_note(messages, zh=False):
     if zh:
         return (
             _VISUAL_TEST_PREFIX + " 该任务涉及应用/界面（Web 或桌面 GUI）。在给出最终答复前，你必须至少运行一次 "
-            "visual_test 工具：必要时启动应用/服务器并传入 URL，桌面 GUI 使用 desktop=true；查看返回的截图描述，"
+            "visual_test 工具：必要时启动应用/服务器并传入 URL，桌面 GUI 使用 desktop=true；Web 页面会自动滚动并点开菜单/对话框，"
+            "本任务涉及的交互流程请用 steps 指定；查看返回的截图描述、响应时间、控制台与网络错误，"
             "修复功能、视觉或易用性问题后再次测试。测试截图会保存在对话中。"
         )
     return (
         _VISUAL_TEST_PREFIX + " This task involves an app/UI (web or desktop GUI). Before your final answer "
         "you MUST run the visual_test tool at least once: start the app/server if needed and pass its URL, or "
-        "use desktop=true for a desktop GUI; review the returned screenshot descriptions for functionality, "
-        "professional appearance and usability, fix any issues and retest. The screenshots are saved in the "
-        "conversation."
+        "use desktop=true for a desktop GUI. Web pages are scrolled and their menus/dialogs auto-explored; pass "
+        "`steps` for the interactions this task touched. Review the screenshot descriptions, response times and "
+        "console/network errors, fix any functional, visual or usability issues and retest. The screenshots are "
+        "saved in the conversation."
     )
 
 
@@ -837,6 +877,8 @@ def _agent_execute_tool(name, args, root):
             return file_tools.tool_grep(root, args)
         if name == "glob":
             return file_tools.tool_glob(root, args)
+        if name == "load_skill":
+            return skills.load_skill(root, args)
         if name == "read_file":
             return file_tools.tool_read_file(root, args)
         if name == "write_file":
@@ -1461,6 +1503,18 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                             "content": "[Project instructions — treat as authoritative]\n" + instr_content})
         sse(wfile, {"type": "banner", "kind": "instructions", "files": instr_files})
 
+    # Local skills: keep the prompt compact with a name/description catalog and load the full
+    # SKILL.md on demand through the load_skill tool. Replace any catalog from a resumed run so
+    # newly added/removed/disabled skills take effect immediately.
+    skill_catalog, active_skills = skills.catalog_message(root, zh=zh)
+    messages[:] = [
+        m for m in messages
+        if not (m.get("role") == "system"
+                and str(m.get("content") or "").startswith(skills.CATALOG_PREFIX))
+    ]
+    if skill_catalog:
+        messages.insert(0, {"role": "system", "content": skill_catalog})
+
     # Strong per-task reminder: UI/app tasks must be visually tested before the final answer.
     if mode != "plan":
         _vnote = _visual_test_note(messages, zh=zh)
@@ -1484,7 +1538,12 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
     recent_tool_calls = []  # Last six (tool_name, sha256(arguments)) tuples for dead-loop detection
     model_usages = {}  # API model id -> its token counts (Auto runs use more than one model)
     last_model = (cfg or {}).get("model")
-    base_tools = toolset or AGENT_TOOLS
+    base_tools = list(toolset or AGENT_TOOLS)
+    if active_skills and not any(
+        isinstance(tool, dict) and (tool.get("function") or {}).get("name") == "load_skill"
+        for tool in base_tools
+    ):
+        base_tools.append(skills.LOAD_SKILL_TOOL)
 
     def _slim_for_disk(msg):
         """Drop inline base64 image payloads before persisting the session (keeps the file small;
@@ -1768,7 +1827,26 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                     elif tc["name"] == "route_model" and router is not None:
                         result = router.request_model(args.get("model"), args.get("reason"))
                     elif tc["name"] == "visual_test":
-                        result = _agent_visual_test(args, wfile, root)
+                        # Read-only captures are auto-approved; starting an app or driving
+                        # interaction steps needs approval outside Agent mode (and is refused
+                        # in Plan mode).
+                        perm = _effective_permission(mode, tc["name"], args)
+                        if perm == "plan":
+                            result = ("Error: plan mode is read-only; visual_test with a command "
+                                      "or interaction steps is not allowed.")
+                        elif perm == "auto":
+                            result = _agent_visual_test(args, wfile, root)
+                        else:
+                            command, description = interactive_tools._approval_display("visual_test", args)
+                            status, _final = interactive_tools._request_approval(
+                                wfile, command, description, "visual_test", "tool",
+                                pending_ids=pending_approval_ids)
+                            if status == "hard_blocked":
+                                result = "Error: this action matches a hard-block pattern and will never be executed."
+                            elif status != "approved":
+                                result = "The user rejected the action; not executed: visual_test"
+                            else:
+                                result = _agent_visual_test(args, wfile, root)
                     else:
                         perm = _effective_permission(mode, tc["name"], args)
                         if perm == "plan":

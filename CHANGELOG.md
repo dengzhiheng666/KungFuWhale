@@ -6,6 +6,127 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ## [Unreleased]
 
+### Added
+
+- **Data Studio chart engine and visual refresh** — a new dependency-free SVG engine
+  (`studio_charts.js`) now draws every chart in the SQL Visual, Pivot Chart, Dashboard, Analysis
+  exhibits and exports. Twenty chart types: column, bar, stacked, 100% stacked, combo (dual axis),
+  line, area, **waterfall**, pie, donut, treemap, funnel, histogram, box plot, heatmap, scatter,
+  bubble, radar, gauge and Sankey. Charts gain crosshair tooltips with per-series values,
+  hover highlighting, drag-to-zoom (with *Reset zoom*), click-to-hide legends, number formats,
+  sorting, smooth lines, nine palettes, conditional formatting (threshold / gradient), PNG and SVG
+  export, and one consistent empty / loading / error state. The SQL Visual gains series split,
+  palette, labels and export controls, numeric result headers align with their cells, and a shared
+  "modern BI" style layer (radius, elevation, focus rings, card surfaces) unifies every tab in
+  light and dark themes. AI chart and insight prompts know the new types.
+- **Interactive visual tests** — `visual_test` now drives web pages in a real headless browser
+  instead of taking one static screenshot: it scrolls each page segment by segment (the window or
+  the app's main scroll container), auto-explores menus, tabs and dialog triggers (only controls
+  with an opening intent are clicked; destructive-looking controls are skipped), and runs optional
+  agent `steps` (click/hover/type/select/press/scroll/
+  wait/goto/screenshot). The report adds load timing, UI response times, controls with no visible
+  change, console errors/uncaught exceptions and failed requests; screenshots are reviewed by the
+  vision model in parallel with per-shot context. Uses Playwright when installed, otherwise a
+  built-in, dependency-free Chrome DevTools client (`tools/browser_driver.py`); falls back to the
+  previous static capture if neither can start. New parameters: `steps`, `explore`,
+  `explore_limit`, `max_scroll_shots`.
+
+- **Skills** — reusable local `SKILL.md` instruction packs for the agent. Project
+  (`.kungfu/skills`, `.claude/skills`) and global (`~/.kungfu/skills`, `~/.claude/skills`) skills are
+  discovered automatically; the agent receives a compact catalog and loads full instructions or
+  bundled text resources on demand through the new read-only `load_skill` tool. Settings → Skills
+  lists, enables/disables and creates a starter `code-review` skill. State is stored in
+  `~/.kungfu/skills.json`. Built-in skills are available by default (lowest precedence; each can
+  be disabled or shadowed by a user skill of the same name): `skill-creator` (first), plus the
+  web/app programming set `web-feature-delivery`, `ui-ux-polish`, `web-ui-testing`,
+  `code-review`, `safe-file-operations` and `app-troubleshooting`. Their texts live in the new
+  `builtin_skills.py` module. **Import skill
+  folder…** (Settings → Skills, and **Import folder** in the composer picker) copies an existing
+  skill folder — or a folder of skills — with its bundled files into the project/global skills
+  root.
+- **Skill management** — Settings → Skills adds search and scope/status filters, an in-app
+  SKILL.md editor (conflict-safe saves), per-skill Open folder / Copy / Move between project and
+  global / Export .zip / Delete (to the Recycle Bin), bulk enable/disable/delete, **Import .zip…**,
+  and an "Overridden" tag for skills shadowed by a same-named higher-priority skill.
+- **Composer skills** — a Skills button in the chat composer (badge = enabled skills) opens a
+  searchable picker to enable/disable skills and attach them to the next message; attached skills
+  become removable chips and add an explicit `load_skill` directive to the prompt. Typing `/` in
+  the composer opens the same picker, and the composer's keyboard hint advertises `/` for skills
+  next to `#` for file references. **From this chat** drafts a new skill from the current
+  conversation with the configured model, shows it as an editable form (name, description, when
+  to use, instructions, project/global scope) and saves the reviewed `SKILL.md`; nothing is
+  written until Save, and an existing skill prompts before overwrite.
+- **Data Studio** — a VS Code-style activity rail now opens an integrated analytics workspace with
+  seven linked surfaces: Data Manager, SQL editor, pivot tables, pivot charts, dashboards,
+  AI-written analyses and automations. Includes schema-aware SQL editing, query history, automatic
+  visuals, drag-and-resize dashboards, analysis templates, CSV/HTML/print exports and workspace
+  autosave under `.kungfu-studio/`.
+- **Data Manager** — a database-tool style browser for every source: expandable database/table/
+  column tree, read-only row grid with sort, paging, CSV export and schema/key details; a
+  cross-database relationship map (declared keys solid, inferred keys dashed, with confidence and
+  evidence); type-aware per-column filters with contains/equals/comparisons/between/empty
+  operators, match all/any, removable filter chips and searchable distinct-value dropdowns; and
+  one-click conversion of the filtered view to a new SQL query (preview, copy, optional paging and
+  explicit columns).
+- Unified sources for SQLite, CSV/TSV/TXT, JSON/JSONL and XLSX, plus optional SQL Server, Oracle,
+  Access, Trino, PostgreSQL and MySQL drivers detected with in-app install guidance.
+- Whale Copilot for SQL generation/fixes/explanations, pivot and chart configuration, dashboard
+  planning, section-by-section report drafting and natural-language automation runbooks.
+- **Insurance demo** — a one-click, temporary Data Studio workspace for a monthly insurance sales
+  review. It generates four linked SQLite databases (sales, customer 360, distribution master and
+  service operations) with 11 tables and 16 key links (13 across databases), and ships seven
+  queries, three pivots, five charts, an executive dashboard, a six-section AI-assisted report
+  and a monthly automation. The demo workspace is held in memory (autosave disabled) and never
+  overwrites the user's workspace; its generated databases live under `.kungfu-studio/demo/`.
+- Server-enforced read-only SQL guard, memory-only database credentials and bounded AI context
+  (schema plus small samples only).
+
+### Changed
+
+- **Language in the rail + theme modes** — the language toggle now sits directly above Settings in
+  the activity rail and still applies to the whole application, including Data Studio. Data Studio
+  gains a complete English → Simplified Chinese layer (`studio_i18n.js` + `studio_zh.js`) with live
+  switching; user data (asset, dataset and field names) is deliberately left untranslated.
+- **Follow-system theme** — System / Light / Dark are available in **Settings → General** and in a
+  three-option menu on the rail theme button; System reacts to OS theme changes.
+- **Dashboard canvas** — the Data Studio dashboard is now a fully customisable canvas. Snap to 12,
+  16 or 24 columns or switch to freeform; drag cards from the header and resize them from all eight
+  edges; collisions push cards down and can be tidied or auto-arranged; undo/redo covers every
+  layout change; and the toolbar previews 1440 / 1200 / 1024 / 768 / 420 px widths or presents the
+  dashboard full screen. Dashboard settings add density presets, row height, gap, padding,
+  background, accent, corner radius, shadows, headers and fixed/fluid width. Each widget gains its
+  own settings — KPI format, decimals, prefix/suffix, comparison delta and sparkline; chart type,
+  palette, legend, labels and stacking; pivot row limit; note Markdown, text size and alignment —
+  plus accent, fill, alignment, padding, radius, header visibility and exact size fields. HTML and
+  print exports now reproduce the saved geometry and widget styling.
+- **Guided tour** — the tour now covers the rail controls, language and theme placement, and walks
+  through the full Data Studio demo: the cross-database relationship map, SQL, pivot, chart,
+  dashboard, AI report, automation and the copilot. Opening the demo during the tour is cleaned up
+  when the tour ends.
+
+### Fixed
+
+- **Data Studio reliability** — workspace saves are serialised and cannot overwrite a workspace
+  before it has loaded or while the demo is being restored. Imports handle Windows-encoded CSVs,
+  blank cells and leading-zero IDs correctly, and warn when the 200,000-row import cap is hit.
+  Generated Browse/export SQL and CSV exports follow the connector dialect instead of hard-coding
+  `LIMIT` and double-quoted identifiers.
+- **Skills safety** — replacing a skill is recoverable, the SKILL.md editor's conflict check works
+  through the browser, and hostile ZIP names, symlinked resources and junctioned skill folders are
+  refused or removed without touching their targets.
+- **Visual tests** — only controls with an opening intent are auto-clicked, local `file:` URLs are
+  restricted to the working folder, and the browser process and temporary profile are cleaned up
+  when the app exits or the run is interrupted.
+- **SQL editor background** — the editor, gutter, header and status bar now follow the app theme
+  (light editor on the light theme, dark editor on the dark theme) instead of staying dark in a
+  light workspace. Syntax colours are tuned for both surfaces.
+
+### Removed
+
+- Duplicate chrome: the theme, settings and help buttons exist only in the activity rail, the
+  redundant "AI Chat" rail item is gone, the Explorer header no longer repeats the app logo, and
+  the floating editor folder button was removed in favour of the rail Explorer toggle.
+
 ### Documentation
 
 - Tighten the Chinese and English READMEs, installer guide, policies and release notes.

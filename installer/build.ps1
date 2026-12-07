@@ -261,10 +261,13 @@ $payload = Join-Path $buildDir 'payload'
 New-Item -ItemType Directory -Force -Path $payload | Out-Null
 
 $rootFiles = @(
-    'agent.py', 'api_template.py', 'app.py', 'asr_api.py', 'checkpoints.py', 'common.py',
+    'agent.py', 'api_template.py', 'app.py', 'asr_api.py', 'builtin_skills.py', 'checkpoints.py', 'common.py',
     'config.py', 'files_api.py', 'notebook.py', 'notebook_driver.py', 'notebook_langs.py',
-    'notebook_magics.py', 'python_env.py', 'server.py', 'session.py', 'tts_api.py', 'updates.py',
-    'index.html', 'whale-logo.svg', 'requirements.txt', 'pyproject.toml',
+    'notebook_magics.py', 'python_env.py', 'server.py', 'session.py', 'skills.py',
+    'studio_ai.py', 'studio_catalog.py', 'studio_data.py', 'studio_demo.py',
+    'tts_api.py', 'updates.py', 'index.html', 'studio.css', 'studio.js',
+    'studio_layout.js', 'studio_charts.js', 'studio_i18n.js', 'studio_zh.js',
+    'whale-logo.svg', 'requirements.txt', 'requirements-data.txt', 'pyproject.toml',
     'LICENSE', 'NOTICE', 'CHANGELOG.md', 'README.md', 'README_en.md', '.env.example'
 )
 foreach ($name in $rootFiles) {

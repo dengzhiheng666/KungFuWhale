@@ -1,0 +1,630 @@
+# -*- coding: utf-8 -*-
+"""Built-in skills shipped with the app (available to every user by default).
+
+Each entry is the full ``SKILL.md`` text (frontmatter + instructions). The mapping order is the
+display/catalog order of built-in skills. Built-ins have the lowest precedence: a project or
+global skill with the same name shadows them, and users can disable any of them in
+Settings → Skills. The guidance is generic for web/app projects, and each skill has a
+"**Tools in this app:**" line naming the agent tools it relies on (``visual_test``,
+``run_command``, ``ask_user``, ``progress_write``, ``run_tests``...); a test keeps those names in
+sync with the agent's tool list.
+"""
+
+CODE_REVIEW_SKILL = """---
+name: code-review
+description: Review code changes for correctness, security, edge cases and test coverage, and report concrete, prioritized findings.
+when_to_use: The user asks for a code review, to check a diff/PR/commit, or before finalizing risky changes.
+---
+
+# Code review
+
+**Tools in this app:** `run_command` (for `git diff` / `git log`; each command needs approval),
+`read_file`, `grep`, `glob`, `lint`, `run_tests`.
+
+## 1. Establish the scope
+- Review exactly what the user asked for: specific files, the working-tree diff
+  (`git diff`, `git diff --staged`), a branch (`git diff <base>...HEAD`) or a commit.
+- If nothing is specified, review the uncommitted changes; if there are none, ask.
+- Read enough surrounding code (callers, tests, config) to judge the change in context.
+
+## 2. Check
+- **Correctness:** logic errors, off-by-one, wrong conditions, unhandled edge cases
+  (empty/None, large inputs, unicode, concurrency), broken error paths, resource leaks.
+- **Security:** injection (SQL/shell/HTML), path traversal, secrets in code or logs,
+  unsafe deserialization, missing authorization or input validation.
+- **Compatibility:** public API and data/schema contracts, migrations, platform
+  differences (Windows vs. POSIX paths, encodings, line endings).
+- **Tests:** what the change covers, what is missing, and the exact command to run.
+  Run existing tests when it is cheap and safe to do so (`run_tests` with a `path`/`keyword`;
+  `lint` for Python syntax and lint errors).
+- **Maintainability:** only flag issues that matter (duplication, misleading names,
+  dead code); skip pure style nits that a formatter or linter would catch.
+
+## 3. Report
+- Group findings by severity: **Must fix**, **Should fix**, **Suggestions**.
+- For each finding give `file:line`, what is wrong, why it matters, and a concrete fix.
+- Only report issues you are confident about; say so explicitly when you are unsure.
+- If the change looks good, say so briefly instead of inventing problems.
+- Do not modify files during a review unless the user asks you to apply fixes.
+"""
+
+SKILL_CREATOR_SKILL = """---
+name: skill-creator
+description: Design, write and validate a new reusable skill (a folder with SKILL.md plus optional references, scripts and assets) that follows best practices for triggering, structure and progressive disclosure.
+when_to_use: The user wants to create, scaffold, improve or review a skill, or turn a repeated workflow or conversation into a reusable SKILL.md.
+---
+
+# Skill creator
+
+A skill is a folder with a `SKILL.md` file. The agent only sees each skill's **name and description**
+in its catalog, and calls `load_skill` to read the full instructions when a task matches. So the
+description decides *whether* a skill is used, and the body decides *how well* the work gets done.
+
+**Tools in this app:** `ask_user`, `load_skill`, `create_directory`, `write_file`, `edit_file`,
+`read_file`, `glob`, `run_command`. The file tools can only write inside the working folder.
+
+## 1. Understand the job (before writing anything)
+Collect the essentials. Infer what you can from the conversation and the working folder. Ask only
+about the gaps, in one short round of `ask_user` (one question per call, with 2-4 click options
+when the answer is a choice):
+- **Goal:** what repeated task does this skill handle, and what does "done" look like?
+- **Triggers:** 2-3 example requests that should load it, and one that should *not*.
+- **Inputs / outputs:** files, data or parameters it receives, and the exact deliverable (file type,
+  format, location, report structure).
+- **Constraints:** tools, languages, platforms (Windows/macOS/Linux), quality bar, things to avoid.
+- **Scope:** project skill (this working folder only) or global (every project).
+- **Assets:** existing scripts, templates, checklists or docs worth bundling.
+
+Before you start writing, read any existing skills with a similar name (`load_skill`) so you don't
+create a duplicate.
+
+## 2. Name and frontmatter
+`SKILL.md` must start on line 1 with this block:
+
+```markdown
+---
+name: kebab-case-name
+description: <What it does> + <when to use it>, in one or two concrete sentences.
+when_to_use: <Optional trigger hint, e.g. "The user asks for X or attaches Y.">
+---
+```
+- **name:** lowercase kebab-case, verb-noun or domain-noun (`release-notes`, `pdf-table-extract`),
+  at most 64 characters, unique among existing skills. Name the folder after it.
+- **description:** at most ~400 characters. Lead with the capability, then the trigger context. Use
+  the words users actually type (file types, tool names, domain terms). Avoid vague phrases like
+  "helps with stuff".
+- **when_to_use:** at most ~240 characters. Optional, but recommended when triggers are subtle.
+
+## 3. Folder layout (progressive disclosure)
+```
+<name>/
+├── SKILL.md            # required: overview + workflow (keep it lean)
+├── references/         # optional: long docs, schemas, checklists, loaded on demand
+├── scripts/            # optional: deterministic helpers (python/powershell/bash)
+├── assets/             # optional: templates and static files used in the output
+└── examples/           # optional: sample inputs and expected outputs
+```
+- Keep `SKILL.md` focused: about 50-300 lines, and well under the 128 KB / 48K-character load limit.
+  Move bulky material into `references/` and say *when* to read it, e.g.
+  `load_skill(name="<name>", file="references/schema.md")`.
+- Bundled files must be text and at most 256 KB each to be readable through `load_skill`.
+  Binaries are fine as assets that a script uses directly.
+- Reference files by relative path from the skill folder, and never by absolute paths.
+
+## 4. Write the SKILL.md body
+Use this skeleton and drop any section that adds nothing:
+
+```markdown
+# <Title>
+
+<One paragraph: what this skill produces and the approach it takes.>
+
+## When not to use
+- <Nearby tasks this skill should not handle.>
+
+## Inputs
+- <What is needed and how to obtain it when missing.>
+
+## Workflow
+1. <Imperative step with the concrete command, file or decision.>
+2. <...>
+
+## Output
+- <Exact deliverable: format, file name/location, structure.>
+
+## Quality checklist
+- [ ] <Verifiable criterion, e.g. "every number cites its source URL".>
+
+## Pitfalls
+- <Known failure mode> → <how to avoid it>.
+
+## Resources
+- `references/<file>.md` — <read when ...>
+- `scripts/<file>.py` — <what it does>; run `python scripts/<file>.py --help`.
+```
+
+Writing rules:
+- Write in the imperative ("Run", "Check", "Write"). Be specific about files, commands, formats and
+  thresholds.
+- Explain *why* a rule exists when it isn't obvious, so the model can handle edge cases sensibly.
+- Encode only domain-specific knowledge. Don't restate general programming advice.
+- Give one short example of tricky input and output, rather than long prose.
+- Define done criteria that can actually be checked, and list the commands that prove them.
+- Never embed secrets, tokens or personal data. Read them from environment variables or ask the user.
+
+## 5. Scripts (when steps must be exact or repeatable)
+- Prefer a script over long manual instructions for parsing, conversion, validation or rendering.
+- Make scripts deterministic and parameterized (`--input`, `--out`), with a `--help` message and
+  clear errors. Use only the standard library unless a dependency is truly needed; if one is,
+  document the install command.
+- Make them cross-platform: use `pathlib`, UTF-8 I/O and no hard-coded drive letters. Print short
+  summaries, not huge dumps.
+- Remember that scripts run through the normal command-approval flow, so tell the user what will run.
+
+## 6. Save the skill
+- **Project scope:** create `.kungfu/skills/<name>/` with `create_directory`, then write
+  `SKILL.md` (and any bundled files) with `write_file`.
+- **Global scope:** the file tools can't write outside the working folder. Create the skill in the
+  project first. Then tell the user to use **Settings → Skills → ⋯ → Move to Global** (or
+  **Copy to Global**), or to paste it into **Skills → New skill** with scope *Global*.
+- If a skill with that name already exists, ask before overwriting it.
+
+## 7. Validate
+- Re-read `SKILL.md`: the frontmatter is on line 1, it opens and closes with `---`, and it has
+  `name` and `description`.
+- Call `load_skill(name="<name>")` and confirm the body and bundled-file list look right. Then load
+  each referenced resource once, which checks the relative paths.
+- Run every bundled script once on a sample input with `run_command` (the user approves it) and
+  check the output.
+- Dry-run the triggers: for each example request from step 1, would the description clearly win
+  over the other skills in the catalog? Tighten the wording if not.
+- Ask the user to click **Reload** in Settings → Skills and try one real request.
+
+## 8. Report back
+Summarize: skill name, scope and path, the trigger description, files created, how to test it,
+and suggested next improvements. Keep it short.
+
+## Improving an existing skill
+Load it first. Keep its name unless the user wants a rename. Fix triggering through the
+description, move bloat into `references/`, add missing checklists and pitfalls, then validate
+again (step 7).
+"""
+
+WEB_FEATURE_DELIVERY_SKILL = """---
+name: web-feature-delivery
+description: Plan and ship a complete feature in a web or app codebase (backend API, frontend UI, i18n, tests and docs) following the project's existing conventions, then verify it end to end.
+when_to_use: The user asks to add or change a user-facing feature, endpoint, settings panel or workflow that spans backend and frontend.
+---
+
+# Web feature delivery
+
+Deliver a feature the way a careful senior engineer would. Understand the codebase first, agree
+on scope, build each layer on top of the existing patterns, prove it works, then report honestly.
+
+**Tools in this app:** `grep`, `glob`, `read_file`, `edit_file`, `write_file`, `ask_user`,
+`progress_write`, `run_tests`, `lint`, `run_command`, `visual_test`, `load_skill`.
+
+## 1. Explore before deciding
+- Locate every layer the feature touches: routes/handlers, domain modules, UI section/component,
+  client state, i18n dictionaries, tests, user docs, changelog and **packaging lists** (explicit
+  file lists in build scripts, `py-modules`, `files`/`exports` in package.json, Dockerfiles).
+- Reuse what exists: request helpers, dialog/confirm components, toasts, pickers, icons, error
+  shapes, test fixtures. Search before inventing a new one.
+- Find out how the app runs (dev server, port, PID file, launcher), because you will need it to verify.
+
+## 2. Clarify and plan
+- For broad requests ("make it professional"), propose a concrete feature list with recommended
+  defaults and ask **once** with `ask_user`. `ask_user` takes one question plus 2-4 click options
+  and also accepts a typed answer, so put the numbered proposal in the question and offer options
+  such as "All recommended", "Core only" and "I'll list the numbers". Ask about decisions that
+  change the design: storage/packaging, destructive behaviour, audience, project vs global scope.
+- Do not ask about things you can discover in the code.
+- Record the plan with `progress_write`, keep exactly one phase in progress, and update it as you go:
+  domain logic → API → UI → i18n → tests → docs → verification.
+
+## 3. Backend
+- Put domain logic in a module of small functions that return plain results
+  (`{"ok": false, "error": "..."}`). Keep HTTP handlers thin: parse, call, map to a status.
+- Validate every input. Resolve resources from a server-side list (discovered items, DB rows)
+  instead of trusting client-supplied paths or IDs. Prefer unique keys (e.g. resolved path) over
+  display names, which can collide.
+- Use status codes the UI can act on: 400 invalid input, 404 not found, 409 stale edit/conflict.
+  For "already exists: overwrite?", return `{ok: false, exists: true}` so the client can ask the
+  user and retry with `overwrite: true`.
+- After a mutation, return the refreshed listing, so the UI re-renders from a single source of truth.
+- Follow the `safe-file-operations` skill for anything that touches the file system.
+
+## 4. Frontend
+- Use one request helper per feature area, and render from the last server response.
+- Every action needs a busy state (disable the trigger), a success toast, an error toast that
+  shows the server message, and a confirmation for destructive or overwriting actions.
+- Keep related UI in sync after changes (badges, pickers, other panels showing the same data).
+- Follow the `ui-ux-polish` skill for states, accessibility, i18n and list ergonomics.
+
+## 5. Tests
+- Add focused tests for the new behaviour and its edge cases: duplicates, conflicts, invalid
+  input, limits, path traversal. When an existing test's assumption changes, update the test
+  rather than deleting it.
+- Isolate user state in tests (temp HOME/config directories via fixtures or monkeypatch).
+- Run `lint` on the changed Python files. Then use `run_tests` with a `path`/`keyword` for the
+  targeted tests, and finally `run_tests` with no arguments for the whole suite.
+- When inline scripts have no build step, at least parse-check them (e.g. a small Node script that
+  runs `new Function(code)` on the extracted code, run through `run_command`).
+
+## 6. Verify like a user
+- For UI work, `visual_test` is required: start the app in a sandbox, screenshot the changed
+  pages, fix what the review finds and run it again. Load the `web-ui-testing` skill for the
+  sandbox setup and for optional interactive checks.
+- Exercise the HTTP endpoints against a temporary project with a script run through `run_command`
+  (start the server, send requests, stop it). `web_fetch` cannot reach `localhost`.
+  Never run destructive flows against the user's real data.
+- A running server keeps the old code. Restart it, or tell the user to, and hard-refresh the page.
+
+## 7. Docs and report
+- Update user docs, the changelog and the packaging lists for any new module or asset.
+- Report by layer: what changed, how it was verified, what was *not* verified, and the exact
+  next step for the user (for example "restart the app").
+
+## Pitfalls
+- A new UI string is added in one language only → grep for every new i18n key in each dictionary.
+- A new module is missing from the installer/package list → it works in dev but is missing in the release.
+- Leftover or unused lines after a refactor → re-read every edited region.
+- Feature creep → implement what was agreed and list further ideas as suggestions.
+"""
+
+UI_UX_POLISH_SKILL = """---
+name: ui-ux-polish
+description: Quality checklist for web/app UI work. Match the design system, cover empty/loading/error states, keep destructive actions safe, make it work with keyboard and screen readers, translate fully, and add search, filters and bulk actions where lists grow.
+when_to_use: Building or reviewing a screen, panel, dialog, menu or list in a web or desktop-web app, or when the user asks to make a UI professional or polished.
+---
+
+# UI/UX polish
+
+"Professional" UI means predictable, safe, fast to operate and consistent with the rest of the
+app. Work through these checks while building, not after.
+
+**Tools in this app:** `grep` and `read_file` (to find the existing components, classes and i18n
+dictionaries), `visual_test` (required to see the result; load the `web-ui-testing` skill for the
+full procedure).
+
+## Consistency
+- Reuse existing components and classes (buttons, inputs, selects, modals, menus, badges, toasts,
+  icons) and the existing CSS variables for colours, spacing and radii. Do not hard-code new colours.
+- Match the existing tone and wording. Use the same verb for the same action everywhere.
+- Primary action: one per area, visually primary. Secondary actions go in compact buttons or an
+  overflow (⋯) menu.
+
+## States
+- **Empty:** explain what is missing and offer the next action ("No skills yet. Import a folder").
+- **No results:** say so separately from empty ("No items match the filters").
+- **Loading/busy:** disable the trigger and show progress for anything slower than ~300 ms.
+- **Error:** show the server's message in plain words, with a way to retry. Never fail silently.
+- **Success:** brief toast naming what happened and where (path, count).
+
+## Actions and safety
+- Destructive actions need a confirmation dialog that names the item(s) and says whether the
+  action can be undone. Prefer recoverable deletes (Recycle Bin/trash) and say so.
+- Overwrites: detect them and ask ("Replace existing …?"), never overwrite silently.
+- Read-only items (built-ins, locked records) should explain why they are read-only and offer an
+  alternative, such as "Make an editable copy".
+- Unsaved edits: ask before discarding them on close/Esc/backdrop click. Ctrl/Cmd+S saves in editors.
+
+## Lists that grow
+- Add a search box (name, description, path) and filters for the main dimensions (scope, status, type).
+- Bulk actions: per-row checkboxes plus "Select all" (with an indeterminate state). Bulk actions
+  only act on visible, selected rows, and are disabled when they would do nothing.
+- Show counts ("12 items · 9 enabled"), and badges for important state (scope, disabled, overridden).
+- Long paths and text: truncate with an ellipsis and show the full value in a `title` tooltip.
+
+## Dialogs and menus
+- Esc closes the topmost layer only (menu before dialog before the panel underneath).
+- Menus: open next to their trigger, stay inside the viewport, support Arrow keys, close on an
+  outside click, scroll or resize, and return focus to the trigger.
+- Dialogs: focus the first useful control when they open. When they close, move focus back
+  before hiding, so focus never stays inside an `aria-hidden` element (browsers warn about this).
+- Layering: confirmations sit above editors, and editors sit above settings (z-index order).
+
+## Accessibility
+- Every icon-only button needs an `aria-label` and a `title`. Make labels specific
+  ("Delete alpha-review", not just "Delete").
+- Use native elements (`button`, `label` + `input`, `select`). Use `role="menu"`/`menuitem` for menus.
+- Everything must work by keyboard. Focus must be visible. Never remove outlines without a replacement.
+- Never rely on colour alone. Pair it with text or an icon.
+
+## Internationalization
+- Every visible string, placeholder, tooltip and aria-label goes through the i18n function.
+- Add each new key to **every** language dictionary in the same change, and grep to confirm.
+- Use placeholders (`{name}`, `{n}`) instead of concatenation, and allow for longer translations.
+
+## Layout
+- Toolbars wrap gracefully. Use compact button sizes in dense panels. Inputs flex while selects
+  stay their natural width.
+- Check narrow widths and long names. Nothing should overflow its container.
+
+## Review checklist
+- [ ] Reuses the existing components and theme variables
+- [ ] Empty, no-results, loading, error and success states are covered
+- [ ] Destructive and overwrite actions are confirmed, and deletes are recoverable where possible
+- [ ] Keyboard: Tab order, Esc layering, Arrow keys in menus, focus is returned
+- [ ] Icon buttons have labels, and there are no aria-hidden focus warnings in the console
+- [ ] All new strings exist in every language
+- [ ] Verified with `visual_test` (normal and narrow widths) and, for interactive states, the
+      checks in `web-ui-testing`
+"""
+
+WEB_UI_TESTING_SKILL = """---
+name: web-ui-testing
+description: Verify web UI changes without touching the user's data. Run an isolated sandbox copy, drive and review it with visual_test (scrolling, menus, dialogs, scripted steps, console and network checks), optionally add a Playwright script for assertions, then clean up.
+when_to_use: After changing a web page, dialog, panel or client-side script, or when the user asks to test or verify a UI or reproduce a UI bug.
+---
+
+# Web UI testing
+
+Prove the UI works the way a user would use it, without risking the user's real files, settings
+or running instance.
+
+**Tools in this app:** `visual_test` (required final check for UI work), `run_command`, `grep`,
+`read_file`, `write_file`, `lint`, `install_packages`, `ask_user`. `run_command` blocks until the
+command exits and asks the user for approval each time, so batch the checks into one script.
+`web_fetch` goes through a remote service and cannot reach `localhost`.
+
+## 1. Static checks first (cheap, no approval needed)
+- Use `grep` to confirm every new element id exists exactly once, and every new i18n key exists in
+  every language dictionary.
+- Run `lint` on the changed Python files.
+- Parse-check client scripts. For inline `<script>` blocks, write a tiny checker that extracts the
+  code and runs `new Function(code)` in Node (or uses a JS parser), then run it with
+  `run_command`. Match on ASCII-only markers, because shell pipes can mangle non-ASCII text.
+
+## 2. Build an isolated sandbox
+- Never run destructive flows against the user's real data or running instance.
+- Put the sandbox inside the working folder, e.g. `.kungfu/sandbox/`, because the file tools can
+  only write there. Keep it out of version control.
+- Copy the app's runtime files with a single command that skips the heavy and stateful folders:
+  `python -c "import shutil; shutil.copytree('.', '.kungfu/sandbox/app', ignore=shutil.ignore_patterns('.git', '.kungfu', 'node_modules', '.venv', '__pycache__', '*.pid'))"`
+- Point the user-level folders at the sandbox for the sandbox process only. `run_command` uses
+  `cmd.exe` on Windows: `set "USERPROFILE=%CD%\\.kungfu\\sandbox\\home" && set "HOME=%CD%\\.kungfu\\sandbox\\home" && <start command>`.
+  On macOS/Linux: `HOME="$PWD/.kungfu/sandbox/home" <start command>`. Also redirect
+  `APPDATA`/`XDG_CONFIG_HOME` if the app uses them.
+- Seed demo data with `write_file`: a demo project with a few realistic items, and state/config
+  JSON pointing at it. `write_file` writes UTF-8 without a BOM. Don't use Windows PowerShell 5.1
+  `Set-Content -Encoding utf8` for this, because it adds a BOM that breaks some parsers.
+- Use a different port from the user's instance and turn off auto-opening a browser.
+- Neutralise side effects that would escape the sandbox (Recycle Bin, e-mail, payments, cloud
+  uploads), either with a test/env flag or by patching the **sandbox copy only**.
+- Don't copy secrets (`.env`) unless the test truly needs them.
+
+## 3. Visual check with visual_test (required for every UI change)
+- Call `visual_test` with `command` set to the sandbox start command (it runs in the background
+  from the working folder and is stopped afterwards). Pass `urls` for every page or state that
+  changed, and set `wait_seconds` high enough for startup (5-10).
+- Each page is scrolled segment by segment (the window, or the app's main scroll container), and
+  menus, tabs and dialog triggers are auto-explored (destructive controls such as delete/logout/
+  submit are skipped). Pass `steps` to drive the flows that matter for this change, e.g.
+  `[{"action":"click","text":"Settings"},{"action":"type","selector":"#name","value":"Demo"},
+  {"action":"press","key":"Escape","screenshot":true}]`; steps run on the first URL.
+- Read the report: load timing, UI response times, controls that did nothing ("no visible
+  change"), console errors and failed requests, plus the vision review of every screenshot
+  (broken layout, overflow and wrapping, missing or untranslated text, error banners, contrast).
+  Fix the problems and run `visual_test` again until the result is clean.
+
+## 4. Scripted flows with assertions (optional, when Playwright is available)
+- Use this when you need assertions that `visual_test` steps cannot express (downloads, exact DOM
+  values, many repetitions).
+- Check first: `python -c "import playwright"`. Installing it (`install_packages playwright`,
+  then `python -m playwright install chromium`) is a large download, so `ask_user` before
+  installing.
+- Write one script, e.g. `.kungfu/sandbox/ui_check.py`, that:
+  1. starts the sandbox server with `subprocess.Popen` (sandbox environment, other port);
+  2. polls an API URL until it is ready (and shows the sandbox paths);
+  3. opens the page headless and records `page.on("console")` messages;
+  4. dismisses onboarding layers (welcome, tour, API-key prompts) in a loop, because they can
+     come back after a reload;
+  5. drives each flow with role/label selectors and asserts on DOM state: happy path, cancel,
+     error/conflict, repeating the action (duplicates), keyboard use (Esc layering, Arrow keys,
+     Ctrl+S, focus returning to the trigger), and updates to related UI (lists, badges, counters);
+  6. saves screenshots into the sandbox and prints a short PASS/FAIL summary;
+  7. stops the server in a `finally` block.
+- Run it with `run_command` and a generous `timeout` (120+). Fix failures and run it again.
+- **Downloads:** the browser's download event may never fire. Intercept the trigger instead (wrap
+  `HTMLAnchorElement.prototype.click`), then fetch that URL and check the status, `Content-Type`,
+  `Content-Disposition` and magic bytes (`PK` for zip).
+- **Native file/folder dialogs and OS integrations** (open in Explorer/Finder): call the API with
+  an explicit path, or check that the API returns success, and report them as not visually verified.
+- **Console:** treat errors and warnings caused by your change as bugs. Common ones are failed
+  requests, missing elements, and "Blocked aria-hidden ... descendant retained focus" (move focus
+  out before hiding a dialog). Mention unrelated noise you see, but don't chase it.
+
+## 5. API checks without a browser
+- Because `run_command` blocks, start the server, send the requests (`urllib`/`requests`) and
+  stop the server all within one script. A plain `curl` only works against a server that is
+  already running.
+
+## 6. Clean up and report
+- Remove the sandbox: `python -c "import shutil; shutil.rmtree('.kungfu/sandbox', ignore_errors=True)"`.
+- Report which flows were verified (and how), which bugs were found and fixed, and what was not
+  verified and why.
+
+## Pitfalls
+- Starting a long-running server directly with `run_command` → it hangs until the timeout. Use
+  `visual_test`'s `command`, or a script that starts and stops the server itself.
+- Testing a stale server → restart after backend edits, reload after frontend edits.
+- `cmd.exe` and PowerShell use different syntax for environment variables and command chaining,
+  so check which shell will run your command.
+- Fixed sleeps → poll for readiness or a selector instead.
+"""
+
+SAFE_FILE_OPERATIONS_SKILL = """---
+name: safe-file-operations
+description: Implement file, folder and archive features (import, export, copy, move, edit, delete) that cannot lose or leak data. Covers path containment, staged atomic writes, recoverable deletes, conflict detection, keeping encodings and line endings, size limits and zip-slip protection.
+when_to_use: Writing code that creates, edits, moves, deletes, uploads, extracts or exports user files, or that exposes file-system actions through an API or UI.
+---
+
+# Safe file operations
+
+User files are precious. Assume every input path is hostile and every operation can fail halfway.
+
+**Tools in this app:** `read_file`, `grep`, `edit_file`, `write_file` to implement, and
+`lint` and `run_tests` to prove the safety cases below. Never try out deletes or overwrites on the
+user's real files; use temp folders in tests.
+
+## Identity and containment
+- Never act on a raw client path. Look the item up in a server-side list (discovered items, DB),
+  and compare normalised paths (`os.path.normcase(Path(p).resolve())`).
+- Contain every derived path inside its root:
+  ```python
+  def safe_child(base, rel):
+      root = Path(base).resolve()
+      target = (root / rel).resolve()
+      return target if target == root or root in target.parents else None
+  ```
+- Refuse absolute paths, `..`, drive letters and paths that point back into the destination
+  (for example importing the skills folder into itself).
+- Sanitise generated folder names: lowercase slug, no reserved Windows names (`CON`, `NUL`,
+  `COM1`...), a length cap, and no trailing dots or spaces.
+
+## Writing
+- Atomic write: write to a temp file in the **same directory**, then `os.replace(tmp, final)`.
+  Clean up the temp file on failure.
+- Replacing a folder: stage the new copy next to the destination (same volume, outside any
+  scanned folder), move the old one to a backup, swap in the new one, then delete the backup.
+  If the swap fails, restore the backup.
+- Concurrent edits: send the `mtime_ns` you read to the client, and refuse to save (409) when the
+  file changed in the meantime, unless the user confirms an overwrite.
+- Preserve the encoding and line endings: read UTF-8 and strip a leading BOM, and keep CRLF files
+  as CRLF when saving editor content (editors and textareas send `\\n`). On Windows,
+  `Path.write_text` translates `\\n` to CRLF, so use `write_bytes(text.encode())` when you need exact bytes.
+- Enforce size limits on content you accept.
+
+## Deleting and moving
+- Ask for confirmation first, and make deletes recoverable. On Windows, use the Recycle Bin
+  (`SHFileOperationW` with `FO_DELETE` and
+  `FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI`). On macOS, use the Trash. On
+  Linux, use `gio trash`. Fall back to an app-owned trash folder with timestamped names. Tell the
+  user where the item went.
+- A **move** keeps everything (`shutil.move`, `.git` included). A **copy/import** may filter out
+  junk. Never filter during a move.
+- Clean up related state that points at the removed item (disabled flags, caches, indexes).
+
+## Walking folders
+- Do not follow symlinks or Windows junctions (`os.path.islink`, plus `os.path.isjunction` on
+  Python 3.12+). Use `os.walk(followlinks=False)`.
+- Skip VCS and cache folders when copying (`.git`, `node_modules`, `__pycache__`, `.venv`...),
+  and OS junk files (`.DS_Store`, `Thumbs.db`, `desktop.ini`).
+- Cap the file count and total bytes, and fail with a clear message when the cap is exceeded.
+
+## Archives (zip import/export)
+- Extract into a private temp folder, never straight into the destination. Install from there
+  with the normal import path, then delete the temp folder in `finally`.
+- For each entry: normalise the separators, then reject absolute paths, `..`, drive prefixes and
+  anything `safe_child` refuses (zip-slip). Skip `__MACOSX/`.
+- Stream entries in chunks and count the real bytes written. Do not trust the declared sizes,
+  which protects against zip bombs. Also cap the number of entries.
+- Exports: put everything under one top-level folder, and send `Content-Disposition` with both
+  `filename=` (ASCII) and `filename*=UTF-8''...`.
+
+## Platform notes
+- Compare paths case-insensitively on Windows, and watch for locked files (retry or report
+  clearly) and long paths.
+- Open folders with `os.startfile` on Windows, `open` on macOS and `xdg-open` on Linux, only for
+  folders the server resolved itself.
+
+## Tests to write
+- Traversal attempts (`../x`, absolute paths, zip-slip entries) are refused and nothing is created
+  outside the root.
+- Overwrite asks first. Overwriting replaces the folder completely (stale files are gone).
+- A conflict (stale mtime) is refused, and a forced save succeeds.
+- Deletes are recoverable (patch the Recycle Bin call in tests and assert the fallback trash).
+- CRLF is preserved, a BOM is tolerated, and the limits are enforced.
+"""
+
+APP_TROUBLESHOOTING_SKILL = """---
+name: app-troubleshooting
+description: Diagnose reports like "I don't see it" or "it doesn't work" in a running web or desktop app. Check what is actually running, served and stored (process and version, API responses, browser cache, config and state files, naming mismatches) before changing code.
+when_to_use: The user reports a missing feature, a change that did not take effect, a file or item not showing up, or behaviour that differs from what the code says.
+---
+
+# App troubleshooting
+
+Most "it doesn't show up" reports are not code bugs. They come from stale processes, cached
+assets, wrong folders, or names that differ from what the user expects. Check facts layer by
+layer, and only edit code once a layer proves wrong.
+
+**Tools in this app:** `read_file`, `grep`, `glob`, `list_files`, `run_command`, `ask_user`.
+`run_command` asks the user for approval each time, so group related checks into one command or
+script. `web_fetch` goes through a remote service and cannot reach `localhost`.
+
+## 1. Pin down the expectation
+- Restate exactly what the user expected to see, where (which screen, folder or command), and
+  what they saw instead. If it is ambiguous, ask one precise question.
+
+## 2. Is the code on disk what you think?
+- Check `git status` / `git diff`, and that the edited file is the one the app actually loads
+  (the right repo, the right copy, not a build output).
+
+## 3. Is the running process using that code?
+- Find the process (PID file, port owner) and compare its start time with the files' modified
+  times, in one `run_command`. On Windows (`cmd.exe`):
+  `netstat -ano | findstr :<port>` and `tasklist /FI "PID eq <pid>"`. For the start time, use
+  PowerShell: `powershell -NoProfile -Command "(Get-Process -Id <pid>).StartTime"`. On macOS/Linux:
+  `lsof -i :<port>` and `ps -o lstart= -p <pid>`.
+- If it started before the files were edited, it is running old code: restart it, or ask the user
+  to. Do not kill user processes without asking.
+
+## 4. Does the backend return the right data?
+- Call the API through `run_command` with the **same parameters the UI sends** (folder, user,
+  filters), e.g. `curl -s "http://127.0.0.1:<port>/api/<endpoint>?folder=<...>"`, or a short Python
+  `urllib` script.
+  If the API is right, the problem is in the frontend or the cache. If it is wrong, the problem is in the backend or the data.
+
+## 5. Is the browser running the new frontend?
+- Fetch the served page the same way (`curl -s http://127.0.0.1:<port>/`) and search the output
+  for a new element id or string. If it is there, ask for a hard refresh (Ctrl+F5) and check for
+  service workers or cached bundles.
+
+## 6. Are the data and state what the code expects?
+- Right root/folder? Many apps have project vs global vs user-profile locations. List them, and
+  check the item is directly where discovery looks.
+- Display name vs file/folder name: lists usually show a metadata name (for example a frontmatter
+  `name:`), which may differ from the folder name the user searched for.
+- Disabled flags, filters, precedence/shadowing (a same-named item with higher priority hides
+  another).
+- Config/state files: valid JSON, readable encoding (a UTF-8 **BOM** can break parsers),
+  permissions, and the expected keys.
+
+## 7. Environment
+- Working directory, user profile, environment variables, a stale instance holding the port, and
+  OS restrictions (for example Windows integrity levels blocking writes).
+- Console encoding errors in your own diagnostic commands (for example `UnicodeEncodeError` on
+  cp1252) are not app bugs. Set `PYTHONIOENCODING=utf-8` and retry.
+
+## 8. Reproduce, then fix or explain
+- Reproduce in an isolated copy when the check could change state (see `web-ui-testing`).
+- If it is a real bug, fix the root cause and add a test. If it is an expectation or usage issue,
+  explain it and offer a small product improvement (for example a clearer label, or naming the
+  folder after the item).
+
+## Report
+- **Checked:** the layers you checked and what each one showed.
+- **Cause:** one sentence.
+- **Fix / next step:** the exact actions for the user (for example "Restart the app, then press
+  Ctrl+F5"), and anything you changed.
+
+## Pitfalls
+- Rebuilding, reinstalling or rewriting code before checking the running state.
+- Assuming the UI calls the API with the same folder or user that you tested with.
+- Using `web_fetch` for local URLs. It cannot reach `localhost`, so use `run_command`.
+- Treating "no files on disk" as missing when the item is virtual (built-in or in-code).
+"""
+
+
+# Folder name -> SKILL.md text, in display order (skill-creator stays first).
+BUILTIN_SKILLS = {
+    "skill-creator": SKILL_CREATOR_SKILL,
+    "web-feature-delivery": WEB_FEATURE_DELIVERY_SKILL,
+    "ui-ux-polish": UI_UX_POLISH_SKILL,
+    "web-ui-testing": WEB_UI_TESTING_SKILL,
+    "code-review": CODE_REVIEW_SKILL,
+    "safe-file-operations": SAFE_FILE_OPERATIONS_SKILL,
+    "app-troubleshooting": APP_TROUBLESHOOTING_SKILL,
+}

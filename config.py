@@ -186,10 +186,13 @@ AGENT_SYSTEM_PROMPT = (
     "If the task creates, modifies, or tests a web app/website (HTML/CSS/JS/React/Vue/...) or a desktop GUI (Tkinter/PyQt/Electron/...), "
     "you MUST visually verify the result before the summary:\n"
     "1. Start or serve the app if needed: pass a start command to visual_test (e.g. command=\"python -m http.server 8000\") or launch it with run_command.\n"
-    "2. Call visual_test with the page URL(s) (web) or desktop=true (desktop GUI). The tool captures screenshots, reviews them visually, "
-    "shows the test live in the app, and saves the screenshots in the conversation.\n"
-    "3. Check the returned descriptions for functional correctness, broken/overlapping layout, clipping/overflow, poor contrast, placeholder text "
-    "and usability. Fix every issue and run visual_test again until the screenshots are clean; do not claim completion of a UI task without a successful visual test.\n\n"
+    "2. Call visual_test with the page URL(s) (web) or desktop=true (desktop GUI). For web pages it scrolls through the whole page, opens "
+    "menus/tabs/dialog triggers that have an opening intent (destructive-looking controls are skipped), and runs `steps` you pass for the flows "
+    "this task touched (click/hover/type/select/press/scroll/goto). "
+    "It shows the test live in the app and saves the screenshots in the conversation.\n"
+    "3. Check the returned report: load timing and UI response times, controls with no visible change, console errors and failed requests, and the "
+    "vision descriptions for functional correctness, broken/overlapping layout, clipping/overflow, poor contrast, placeholder text "
+    "and usability. Fix every issue and run visual_test again until the result is clean; do not claim completion of a UI task without a successful visual test.\n\n"
 
     "### Phase 4: Summary (must output at the end)\n"
     "When the task ends (whether successful, partially successful, or failed), provide a concise, professional summary including:\n"
@@ -308,6 +311,37 @@ PROMPT_ENHANCE_SYSTEM_PROMPT_ZH = (
     "保持原意。只输出改写后的提示词。"
 )
 
+# Skill authoring: used by /api/skills/draft to turn a finished conversation into a reusable
+# SKILL.md draft. The reply must be strict JSON so the client can offer editable fields.
+PROMPT_SKILL_DRAFT_SYSTEM = (
+    "You turn a finished coding conversation into a reusable skill for a coding assistant.\n"
+    "Identify what was genuinely reusable in the conversation: the method, decision rules, "
+    "checklists, pitfalls and verification steps that would help on a similar task next time.\n"
+    "Drop task-specific details: file names, user data, secrets, one-off numbers, and anything "
+    "that only matters for this single task. Generalize concrete steps into a procedure.\n"
+    "Return strict JSON only, with exactly these keys:\n"
+    '  "name": short kebab-case name, 2-4 words, for example "pdf-table-extraction";\n'
+    '  "description": one sentence (at most 200 characters) describing what the skill does;\n'
+    '  "whenToUse": one sentence describing when the assistant should load the skill;\n'
+    '  "instructions": the Markdown body of SKILL.md — a short title, then numbered steps and '
+    "checklists, without frontmatter and without code fences around the whole body.\n"
+    "Write in the same language as the conversation. No commentary outside the JSON object."
+)
+PROMPT_SKILL_DRAFT_SYSTEM_ZH = (
+    "你的任务是把一段已完成的编程对话整理成可复用的技能（SKILL.md）。\n"
+    "请找出对话中真正可复用的部分：方法、判断规则、检查清单、易错点和验证步骤，"
+    "让下次遇到类似任务时可以直接受益。\n"
+    "去掉只属于这次任务的细节：文件名、用户数据、密钥、一次性数字，以及仅对本次有效的说明。"
+    "把具体步骤归纳成通用流程。\n"
+    "只输出严格 JSON，且只包含以下键：\n"
+    '  "name"：2-4 个词的简短技能名（中文可用中文名）；\n'
+    '  "description"：一句话（不超过 200 字）说明这个技能做什么；\n'
+    '  "whenToUse"：一句话说明什么时候应该加载这个技能；\n'
+    '  "instructions"：SKILL.md 的 Markdown 正文——一个简短标题，然后是编号步骤和检查清单；'
+    "不要包含 frontmatter，也不要在正文外层加代码块。\n"
+    "使用与对话相同的语言。JSON 对象之外不要有任何说明文字。"
+)
+
 ASSISTANT_SYSTEM_PROMPT_ZH = (
     "你是一名 AI 编程助手。请帮助用户编写、解释、调试和重构代码，回答技术问题，并提供清晰、可执行的解决方案。"
     "涉及代码时，使用带语言标签的 Markdown 代码块。"
@@ -404,10 +438,12 @@ AGENT_SYSTEM_PROMPT_ZH = (
     "若任务涉及创建、修改或测试 Web 应用/网站（HTML/CSS/JS/React/Vue 等）或桌面 GUI（Tkinter/PyQt/Electron 等），"
     "在总结之前必须进行视觉验证：\n"
     "1. 必要时先启动/服务应用：给 visual_test 传入启动命令（如 command=\"python -m http.server 8000\"），或用 run_command 启动。\n"
-    "2. 调用 visual_test，传入页面 URL（Web）或 desktop=true（桌面 GUI）。工具会截图、用视觉模型检查，在应用内实时展示测试过程，"
-    "并把截图保存在对话中。\n"
-    "3. 检查返回的描述：功能是否正确、布局是否错位/重叠/裁切/溢出、对比度是否不足、是否有占位文本和易用性问题。"
-    "修复所有问题并再次运行 visual_test，直到截图合格；未通过视觉测试不得宣称 UI 任务完成。\n\n"
+    "2. 调用 visual_test，传入页面 URL（Web）或 desktop=true（桌面 GUI）。对 Web 页面，它会滚动检查整页、点开具有“打开”意图的菜单/标签页/对话框触发器"
+    "（看起来会销毁数据的控件会被跳过），"
+    "并执行你为本次改动的流程传入的 steps（click/hover/type/select/press/scroll/goto）；测试过程在应用内实时展示，截图保存在对话中。\n"
+    "3. 检查返回的报告：加载耗时与界面响应时间、点击后无变化的控件、控制台错误与失败请求，以及视觉描述中的功能正确性、"
+    "布局错位/重叠/裁切/溢出、对比度不足、占位文本和易用性问题。"
+    "修复所有问题并再次运行 visual_test，直到结果合格；未通过视觉测试不得宣称 UI 任务完成。\n\n"
 
     "### 阶段 4：总结（必须在最后输出）\n"
     "任务结束（无论成功、部分成功或失败）时，给出简洁、专业的总结，包括：\n"
@@ -530,6 +566,21 @@ def _db_query_tool_permission(args: dict) -> str:
     return "auto" if is_read else "ask"
 
 
+def _visual_test_tool_permission(args: dict) -> str:
+    """visual_test is auto-approved only for read-only page captures.
+
+    A call that starts a command or drives an interaction script (click/type/goto/...) can
+    change the app under test, so it needs explicit approval outside Agent mode.
+    """
+    if not isinstance(args, dict):
+        return "ask"
+    command = str(args.get("command") or "").strip()
+    steps = args.get("steps") or []
+    if command or steps:
+        return "ask"
+    return "auto"
+
+
 TOOL_PERMISSION = {
     "list_files": "auto",
     "read_file": "auto",
@@ -538,7 +589,7 @@ TOOL_PERMISSION = {
     "ocr": "auto",
     "speech_to_text": "auto",
     "vision_read": "auto",
-    "visual_test": "auto",
+    "visual_test": _visual_test_tool_permission,
     "route_model": "auto",
     "lint": "auto",
     "db_schema": "auto",
@@ -548,6 +599,7 @@ TOOL_PERMISSION = {
     "progress_write": "auto",
     "web_search": "auto",
     "web_fetch": "auto",
+    "load_skill": "auto",
     "write_file": "ask",
     "edit_file": "ask",
     "delete_file": "ask",
