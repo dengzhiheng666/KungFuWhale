@@ -347,6 +347,18 @@ def test_builtin_skills_are_available_by_default(tmp_path, monkeypatch):
     assert skills.catalog_message(str(project))[0] == ""
 
 
+def test_csdn_release_article_is_discoverable_and_loadable(tmp_path, monkeypatch):
+    _isolated_home(tmp_path, monkeypatch, builtins=True)
+    name = "csdn-release-article"
+    for zh, scope_label in ((False, "built-in"), (True, "内置")):
+        catalog, _ = skills.catalog_message(str(tmp_path), zh=zh)
+        assert "- %s (%s):" % (name, scope_label) in catalog
+
+    result = agent._agent_execute_tool("load_skill", {"name": name}, str(tmp_path))
+    assert "Scope: builtin" in result
+    assert "# CSDN release article" in result
+
+
 def test_builtin_skill_texts_are_well_formed(tmp_path, monkeypatch):
     _isolated_home(tmp_path, monkeypatch, builtins=True)
     names = set(skills.BUILTIN_SKILLS)
@@ -359,7 +371,7 @@ def test_builtin_skill_texts_are_well_formed(tmp_path, monkeypatch):
     for folder in ("data-visualization-design", "svg-chart-engine",
                    "frontend-module-extraction", "llm-structured-output", "clarify-before-acting",
                    "release-preparation", "readme-docs-polish", "app-demo-recording",
-                   "hero-image-composition", "windows-powershell-pitfalls"):
+                   "hero-image-composition", "windows-powershell-pitfalls", "csdn-release-article"):
         description = skills.parse_frontmatter(skills.BUILTIN_SKILLS[folder])[0]["description"]
         assert re.search(r"[\u4e00-\u9fff]", description), folder
     for folder, text in skills.BUILTIN_SKILLS.items():

@@ -8,7 +8,7 @@
 本地自托管、DeepSeek 驱动的开源 AI 工作台：编程助手写完自动截图验收；内置 Data Studio 完成 SQL 查询、数据透视、仪表板与 AI 分析报告；Auto 路由兼顾质量与成本。</p>
 
 <p>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.5.1"><img src="https://img.shields.io/badge/Release-v0.5.1-0F766E" alt="Release v0.5.1"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.6.0"><img src="https://img.shields.io/badge/Release-v0.6.0-0F766E" alt="Release v0.6.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
@@ -27,7 +27,7 @@
   <a href="README_en.md">English</a>
 </p>
 
-<sub><b>v0.5 新增</b>：Data Studio 数据工作室 · 17 个内置技能（发布、文档、演示录制等） · 交互式视觉测试 · 检查点管理 — <a href="CHANGELOG.md">更新日志</a></sub>
+<sub><b>v0.6 新增</b>：数据管理关系图的基数标注（1:1 / 1:N / N:1 / N:M） · <code>csdn-release-article</code> 内置技能 · 更完整的保险演示 — <a href="CHANGELOG.md">更新日志</a></sub>
 
 </div>
 
@@ -130,7 +130,7 @@ python app.py
 | --- | --- |
 | **对话与 Agent** | 流式回答与思考链、多会话历史、编辑问题后重新生成。历史会话保存完整上下文，换目录或模式后仍能接着问；回答结束后推荐最多 4 个追问，点击即发送。 |
 | **工程闭环** | 读写/编辑/删除文件、grep、glob、lint、pytest、冒烟测试、后台命令与终端；修改前自动创建检查点，一键恢复，支持多选批量删除。 |
-| **技能（Skills）** | 在设置中管理可复用的 `SKILL.md` 指令包：支持项目 `.kungfu/skills`、全局 `~/.kungfu/skills` 与 Claude 兼容目录；Agent 先读取紧凑目录，按需通过 `load_skill` 加载完整指令与资源，可逐个启用/禁用。内置 17 个通用技能，覆盖代码评审、发布准备、文档润色、演示录制、封面制作、提问澄清与 Windows PowerShell 避坑等。详见 [技能指南](docs/skills.md)。 |
+| **技能（Skills）** | 在设置中管理可复用的 `SKILL.md` 指令包：支持项目 `.kungfu/skills`、全局 `~/.kungfu/skills` 与 Claude 兼容目录；Agent 先读取紧凑目录，按需通过 `load_skill` 加载完整指令与资源，可逐个启用/禁用。内置 18 个通用技能，覆盖代码评审、发布准备、文档润色、演示录制、封面制作、提问澄清与 Windows PowerShell 避坑等；其中 `csdn-release-article` 可撰写中文 CSDN 发布稿，并已随 v0.6.0 安装包提供。详见 [技能指南](docs/skills.md)。 |
 | **视觉验证** | `visual_test` 启动应用，在真实浏览器中滚动整页、点开菜单/标签页/对话框（仅打开型控件；销毁类会跳过）并执行指定交互步骤，报告加载与响应耗时、控制台与网络错误，截图交给视觉模型审查；测试窗口实时显示、结束后自动关闭，截图存入对话。 |
 | **语音输入与 ASR** | 输入框麦克风录音（单次约 2 分钟），自动识别语言、纠错并整理成提示词，**不会自动发送**，可一键恢复原文；音频附件自动转写。 |
 | **TTS 与媒体成片** | 回答可朗读（Stella / Tide），长文先确认费用、音频缓存不重复计费。Agent 用 `speech_to_text` 转写音视频（自动切分、最长 30 分钟、带时间戳），`text_to_speech` 生成旁白，`compose_media` 合成 MP4。 |
@@ -181,7 +181,7 @@ python app.py
 | 标签页 | 做什么 | 亮点 |
 | --- | --- | --- |
 | **SQL 编辑器** | 编写并运行只读查询 | 感知表结构的补全、运行语句或选区、历史记录、CSV 导出、自动图表、AI 生成 / 修复 / 解释 |
-| **数据管理** | 像数据库工具一样浏览所有数据源 | 表树、按字段类型筛选（AND / OR）、字段与键、跨库关系图、筛选视图转 SQL |
+| **数据管理** | 像数据库工具一样浏览所有数据源 | 表树、按字段类型筛选（AND / OR）、字段与键、鸦爪基数标注的跨库关系图（1:1、1:N、N:1、N:M）、筛选视图转 SQL |
 | **透视表** | Excel 式的数据切片 | 行、列、度量与筛选；求和 / 平均 / 计数 / 去重 / 最小 / 最大；热力图、合计、AI 构建 |
 | **透视图** | 把透视结果变成图 | 20 种图表，可关联透视表或由独立查询驱动；十字准线提示、拖拽缩放、PNG / SVG 导出 |
 | **仪表板** | 组合 KPI、图表、透视表与备注 | 12 / 16 / 24 列或自由画布、拖拽缩放、撤销 / 重做、演示模式、HTML / PDF 导出 |
@@ -194,7 +194,7 @@ python app.py
     <td width="50%" align="center"><img src="docs/assets/studio-data-zh.jpg" alt="数据管理表浏览器"><br/><sub><b>数据管理</b> — 浏览任意表、按列筛选、查看字段与键</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/assets/studio-relations-zh.jpg" alt="跨库关系图"><br/><sub><b>关系图</b> — 四个数据库之间的声明关联与推断关联</sub></td>
+    <td align="center"><img src="docs/assets/studio-relations-zh.jpg" alt="带基数标注的跨库关系图"><br/><sub><b>关系图</b> — 四个数据库之间的声明关联、推断关联与鸦爪基数</sub></td>
     <td align="center"><img src="docs/assets/studio-pivot-zh.jpg" alt="带热力图的透视表"><br/><sub><b>透视表</b> — 拖拽字段到行、列与度量，支持热力图与合计</sub></td>
   </tr>
   <tr>
@@ -209,8 +209,8 @@ python app.py
 
 ### 30 秒上手
 
-1. 打开 Data Studio 并点击**演示**——一次载入 4 个相互关联的 SQLite 数据库（11 张表、16 条键关联）、7 条查询、3 个透视表、5 张图表、1 个经营仪表板、6 章分析报告与 1 个月度自动化。浏览演示无需 API Key，仅 AI 功能会使用你的 DeepSeek Key。
-2. 从左到右逐个浏览标签页，或打开**数据管理 → 关系**查看各数据库如何关联。
+1. 打开 Data Studio 并点击**演示**——一次载入 4 个相互关联的 SQLite 数据库（12 张表、18 条键关联，外加一张产品 × 渠道多对多桥接表）、7 条查询、3 个透视表、5 张图表、1 个经营仪表板、6 章分析报告与 1 个月度自动化。浏览演示无需 API Key，仅 AI 功能会使用你的 DeepSeek Key。
+2. 从左到右逐个浏览标签页，或打开**数据管理 → 关系**，用顶部基数栏按一对一、一对多、多对一、多对多阅读关联；交换方向按钮可切换阅读方向，点选 `N:M` 标签可查看联结表详情。
 3. 点击**退出演示**回到真实工作区——演示工作区只保存在内存中，不会被保存。
 
 要使用自己的数据，点击**添加数据源**并选择文件或连接器。可选连接器（SQL Server、Oracle、Access、Trino、PostgreSQL、MySQL、Parquet）通过 `pip install -r requirements-data.txt` 安装。连接器、筛选、仪表板画布、图表类型、隐私与快捷键等详情见 [Data Studio 指南](docs/data-studio.md)。
@@ -281,7 +281,7 @@ kungfu-whale/
 ├── notebook*.py            # Notebook 内核、驱动、魔法命令与语言注册
 ├── python_env.py           # Python 环境探测
 ├── studio_data.py          # Data Studio 数据源、文件导入、只读 SQL、工作区持久化
-├── studio_catalog.py       # 数据管理目录、行数统计与跨库关联推断
+├── studio_catalog.py       # 数据管理目录、行数统计、基数与跨库关联推断
 ├── studio_ai.py            # Data Studio AI 提示词、结构化输出与校验
 ├── studio_demo.py          # 保险演示数据库与预置工作区生成
 ├── studio.css / studio.js  # Data Studio 无构建前端

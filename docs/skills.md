@@ -20,8 +20,7 @@ precedence over global skills with the same name, and any of your skills shadows
 skill with the same name. Claude-compatible folders are read as
 well, so existing `.claude/skills` packs work without moving them.
 
-Seventeen built-in skills are enabled by default, in this order. They are written generically, so
-they help in any web or app project:
+Eighteen built-in skills are enabled by default, in this order:
 
 | Skill | Use it for |
 | --- | --- |
@@ -42,8 +41,9 @@ they help in any web or app project:
 | `app-demo-recording` | Recording a GIF/MP4 tour and per-screen screenshots of a web app with headless Chrome: clean isolated copy, cursor and caption overlays, timestamped frames, ffmpeg encoding and size budgets. |
 | `hero-image-composition` | Building a cover or banner from real screenshots with HTML and headless Chrome: layered windows, bilingual variants, exact size and text-fit checks. |
 | `windows-powershell-pitfalls` | Avoiding Windows PowerShell 5.1 traps: here-strings, array flattening, .NET working directory, literal vs regex replace, execution policy, encodings and line endings. |
+| `csdn-release-article` | Drafting or rewriting a Chinese CSDN release post in Markdown: weave earlier coverage into a new story, run the examples, and verify release claims and media. Use light humor when requested. Example: “用 `csdn-release-article` 把旧版的打砖块演示和新版的 Data Studio 实战写成一篇有点幽默的长文。” |
 
-The ten newest skills include a short Chinese summary in their description.
+The newer skills include a short Chinese summary in their description.
 
 Disable any of them in Settings → Skills, or copy one to the project or global scope (⋯ →
 **Copy to…**, or **Make editable copy** in the viewer) to customize it. Your copy then overrides

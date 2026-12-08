@@ -18,7 +18,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-DEMO_VERSION = 2
+DEMO_VERSION = 3
 DEMO_DIR = "demo"
 DB_NAME = "insurance_sales_2025_{lang}.db"
 DB_NAMES = {
@@ -571,6 +571,15 @@ def _write_related_databases(demo_dir, rows, lang):
     products = _catalog_products(lang)
     regions = _catalog_regions(lang)
     channels = _catalog_channels(lang)
+    product_channels = [
+        {
+            "product_line": product["product_line"],
+            "channel": channel["channel"],
+            "priority": (product_index * 3 + channel_index * 5) % 10 + 1,
+        }
+        for product_index, product in enumerate(products)
+        for channel_index, channel in enumerate(channels)
+    ]
     customers, agents, policies, claims = _generate_customer_graph(lang, rng)
     tickets, interactions = _generate_service_events(lang, rng, customers, policies)
 
@@ -600,11 +609,18 @@ def _write_related_databases(demo_dir, rows, lang):
             digital_share REAL NOT NULL,
             avg_cost_ratio REAL NOT NULL
         );
+        CREATE TABLE product_channels (
+            product_line TEXT NOT NULL REFERENCES product_catalog(product_line),
+            channel TEXT NOT NULL REFERENCES channels(channel),
+            priority INTEGER NOT NULL,
+            PRIMARY KEY (product_line, channel)
+        );
         """,
         [
             ("product_catalog", ["product_line", "category", "owner", "risk_tier", "commission_rate", "launch_year"], products),
             ("regions", ["region", "territory", "manager", "population_m", "growth_pct"], regions),
             ("channels", ["channel", "channel_type", "digital_share", "avg_cost_ratio"], channels),
+            ("product_channels", ["product_line", "channel", "priority"], product_channels),
         ],
     )
 

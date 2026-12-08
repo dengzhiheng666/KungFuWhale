@@ -98,6 +98,7 @@
     arrowUp: '<path d="M12 20V4M5 11l7-7 7 7"/>',
     arrowDown: '<path d="M12 4v16M5 13l7 7 7-7"/>',
     reset: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+    swap: '<path d="M4 8h13M13 4l4 4-4 4"/><path d="M20 16H7M11 12l-4 4 4 4"/>',
   };
   function icon(name, cls) {
     const path = ICON_PATHS[name] || ICON_PATHS.info;
@@ -444,6 +445,7 @@
       rel: {
         showInferred: true, showAllColumns: false, zoom: 1, panX: 0, panY: 0,
         fitPending: true, selected: null, hover: null, layout: null, inspectorOpen: false,
+        orientation: "oneToMany",
       },
     },
   };
@@ -1280,10 +1282,19 @@
                   <span class="rel-zoom"><button type="button" id="relZoomOut" aria-label="Zoom out">−</button><span id="relZoomLabel">100%</span><button type="button" id="relZoomIn" aria-label="Zoom in">+</button></span>
                 </div>
               </div>
+              <div class="data-rel-legend rel-card-legend" id="relCardLegend">
+                <span class="rel-legend-label">Cardinality</span>
+                <span class="rel-card-items" id="relCardItems"></span>
+                <span class="rel-notation-hint">Bar = one · Crow's foot = many</span>
+                <span class="grow"></span>
+                <span class="rel-dir-label">Direction</span>
+                <button type="button" class="rel-dir-btn" id="relSwapDir" title="Swap the reading direction" aria-label="Swap the reading direction"></button>
+              </div>
               <div class="data-rel-legend" id="dataRelLegend">
                 <span class="rel-legend-item"><i class="rel-legend-line"></i><span>Declared foreign key</span></span>
                 <span class="rel-legend-item"><i class="rel-legend-line inferred"></i><span>Inferred from primary keys</span></span>
                 <span class="rel-legend-item"><i class="rel-legend-line shared"></i><span>Shared dimension key</span></span>
+                <span class="rel-legend-item"><i class="rel-legend-line junction"></i><span>Many-to-many bridge</span></span>
                 <span class="grow"></span>
                 <span id="dataRelHint">Drag to pan · Ctrl/⌘ + wheel to zoom</span>
               </div>
@@ -1293,6 +1304,7 @@
                     <svg class="rel-edges" id="relEdges" aria-hidden="true"></svg>
                     <div id="relNodes"></div>
                   </div>
+                  <div class="rel-labels" id="relLabels"></div>
                   <div id="relOverlay"></div>
                 </div>
                 <aside class="rel-inspector" id="relInspector"></aside>
@@ -2276,11 +2288,17 @@
     const source = dataFindTable(rel.from.tableKey);
     const target = dataFindTable(rel.to.tableKey);
     if (!source || !target) return "";
-    const fromLabel = (direction === "in" ? rel.from.databaseName + " · " : "") + rel.from.table + "." + rel.from.column;
-    const toLabel = (direction === "out" ? rel.to.databaseName + " · " : "") + rel.to.table + "." + rel.to.column;
-    return '<button type="button" class="data-link" data-data-relation="' + esc(rel.id) + '">' +
-      '<span class="kind ' + esc(rel.kind) + '">' + esc(rel.kind === "foreign_key" ? "FK" : rel.kind === "shared_key" ? "shared" : "inferred") + "</span>" +
-      '<span class="path"><span class="db">' + (direction === "in" ? "" : "") + '</span><b data-no-i18n>' + esc(fromLabel) + '</b><span class="arrow">→</span><span data-no-i18n>' + esc(toLabel) + "</span></span></button>";
+    const fromLabel = (direction === "in" || direction === "mm" ? rel.from.databaseName + " · " : "") + rel.from.table + "." + rel.from.column;
+    const toLabel = (direction === "out" || direction === "mm" ? rel.to.databaseName + " · " : "") + rel.to.table + "." + rel.to.column;
+    const type = dataRelPerspectiveType(rel, direction);
+    const pair = dataRelPairForType(type);
+    const viaLabel = direction === "mm" && rel.via
+      ? '<span class="via" title="Junction table">' + icon("diagram") + '<span data-no-i18n>' + esc(rel.via.table) + "</span></span>"
+      : "";
+    return '<button type="button" class="data-link" data-data-relation="' + esc(rel.id) + '" title="' + esc(dataRelTypeName(type) + " · " + rel.from.table + "." + rel.from.column + " → " + rel.to.table + "." + rel.to.column) + '">' +
+      '<span class="kind ' + esc(rel.kind) + '">' + esc(dataRelKindShort(rel.kind)) + "</span>" +
+      '<span class="data-link-pair ' + type + '">' + esc(pair) + "</span>" +
+      '<span class="path"><b data-no-i18n>' + esc(fromLabel) + '</b><span class="arrow">→</span><span data-no-i18n>' + esc(toLabel) + "</span></span>" + viaLabel + "</button>";
   }
   function renderDataBrowse() {
     const host = $("dataBrowse");
@@ -2318,8 +2336,10 @@
     const dbIndex = (catalog.databases || []).findIndex((db) => db.sourceId === selection.db.sourceId);
     const dbColor = dataDbColor(Math.max(0, dbIndex));
     const relationships = dataRelationshipsFor(selection.key);
-    const outbound = relationships.filter((rel) => rel.from.tableKey === selection.key);
-    const inbound = relationships.filter((rel) => rel.to.tableKey === selection.key);
+    const outbound = relationships.filter((rel) => rel.kind !== "junction" && rel.from.tableKey === selection.key);
+    const inbound = relationships.filter((rel) => rel.kind !== "junction" && rel.to.tableKey === selection.key);
+    const manyMany = relationships.filter((rel) => rel.kind === "junction");
+    const bridges = dataRelNMForJunction(selection.key);
     const columns = selection.table.columns || [];
     const keyCount = relationships.length;
     const page = grid.page;
@@ -2359,6 +2379,8 @@
       const section = (title, items, direction) => '<div class="data-link-section"><div class="data-link-head"><span>' + title + '</span><span class="count">' + items.length + "</span></div>" +
         (items.length ? items.map((rel) => dataRelLinkHTML(rel, direction)).join("") : '<div class="data-link-empty">No ' + title.toLowerCase() + ".</div>") + "</div>";
       bodyHTML = '<div class="data-link-list">' + section("Outgoing relationships", outbound, "out") + section("Incoming relationships", inbound, "in") +
+        (manyMany.length ? section("Many-to-many", manyMany, "mm") : "") +
+        (bridges.length ? section("Many-to-many bridge", bridges, "mm") : "") +
         (relationships.length ? "" : '<div class="rel-callout">No key relationships were detected for this table. Declared foreign keys appear first; matching primary-key names across databases are shown as inferred links.</div>') + "</div>";
     } else {
       let gridHTML = "";
@@ -2503,12 +2525,221 @@
   function dataRelVisibleRelationships() {
     const catalog = dataCatalog();
     if (!catalog) return [];
-    return (catalog.relationships || []).filter((rel) => runtime.data.rel.showInferred || rel.kind === "foreign_key");
+    return (catalog.relationships || []).filter((rel) => runtime.data.rel.showInferred ||
+      rel.kind === "foreign_key" || rel.kind === "junction");
   }
   function dataRelColorForKind(kind) {
     if (kind === "inferred") return "inferred";
     if (kind === "shared_key") return "shared_key";
+    if (kind === "junction") return "junction";
     return "foreign_key";
+  }
+  function dataRelKindShort(kind) {
+    if (kind === "foreign_key") return "FK";
+    if (kind === "shared_key") return "shared";
+    if (kind === "junction") return "bridge";
+    return "inferred";
+  }
+
+  // Relationship cardinality.  The API reports the multiplicity of each end;
+  // the map can be read from either side, so the same link is one-to-many in
+  // one direction and many-to-one in the other.  Crow's-foot end caps always
+  // show both ends of the underlying link.
+  const DATA_REL_TYPE_NAMES = {
+    "one-to-one": "One-to-one",
+    "one-to-many": "One-to-many",
+    "many-to-one": "Many-to-one",
+    "many-to-many": "Many-to-many",
+  };
+  function dataRelCardinalityForEnds(fromEnd, toEnd) {
+    if (fromEnd === "one" && toEnd === "one") return "one-to-one";
+    if (fromEnd === "one") return "one-to-many";
+    if (toEnd === "one") return "many-to-one";
+    return "many-to-many";
+  }
+  function dataRelBaseCardinality(rel) {
+    const known = rel && rel.cardinality;
+    if (known && DATA_REL_TYPE_NAMES[known]) return known;
+    if (rel && rel.kind === "shared_key") return "one-to-one";
+    if (rel && rel.kind === "junction") return "many-to-many";
+    return "many-to-one";
+  }
+  function dataRelTypeName(type) {
+    return DATA_REL_TYPE_NAMES[type] || DATA_REL_TYPE_NAMES["many-to-one"];
+  }
+  function dataRelInverseType(type) {
+    if (type === "one-to-many") return "many-to-one";
+    if (type === "many-to-one") return "one-to-many";
+    return type;
+  }
+  function dataRelPairForEnds(fromEnd, toEnd) {
+    if (fromEnd === "one" && toEnd === "one") return "1:1";
+    if (fromEnd === "many" && toEnd === "many") return "N:M";
+    return fromEnd === "one" ? "1→N" : "N→1";
+  }
+  function dataRelPairForType(type) {
+    if (type === "one-to-one") return "1:1";
+    if (type === "many-to-many") return "N:M";
+    return type === "one-to-many" ? "1→N" : "N→1";
+  }
+  function dataRelOrientation() {
+    return runtime.data.rel.orientation === "manyToOne" ? "manyToOne" : "oneToMany";
+  }
+  function dataRelDisplay(rel) {
+    const base = dataRelBaseCardinality(rel);
+    const orientation = dataRelOrientation();
+    const flip = (base === "many-to-one" && orientation === "oneToMany") ||
+      (base === "one-to-many" && orientation === "manyToOne");
+    let fromEnd = rel.fromEnd;
+    let toEnd = rel.toEnd;
+    if (!fromEnd || !toEnd) {
+      if (base === "one-to-one") {
+        fromEnd = "one";
+        toEnd = "one";
+      } else if (base === "many-to-many") {
+        fromEnd = "many";
+        toEnd = "many";
+      } else if (base === "one-to-many") {
+        fromEnd = "one";
+        toEnd = "many";
+      } else {
+        fromEnd = "many";
+        toEnd = "one";
+      }
+    }
+    if (flip) {
+      const end = fromEnd;
+      fromEnd = toEnd;
+      toEnd = end;
+    }
+    return {
+      base: base,
+      type: dataRelCardinalityForEnds(fromEnd, toEnd),
+      flip: flip,
+      from: flip ? rel.to : rel.from,
+      to: flip ? rel.from : rel.to,
+      fromEnd: fromEnd,
+      toEnd: toEnd,
+      pair: dataRelPairForEnds(fromEnd, toEnd),
+    };
+  }
+  function dataRelPerspectiveType(rel, direction) {
+    const base = dataRelBaseCardinality(rel);
+    if (direction === "in") return dataRelInverseType(base);
+    if (direction === "mm") return "many-to-many";
+    return base;
+  }
+  function dataRelJunctionKeys() {
+    const keys = new Set();
+    (dataCatalog() && (dataCatalog().relationships || []) || []).forEach((rel) => {
+      if (rel.kind === "junction" && rel.via && rel.via.tableKey) keys.add(rel.via.tableKey);
+    });
+    return keys;
+  }
+  function dataRelNMForJunction(key) {
+    return (dataCatalog() && (dataCatalog().relationships || []) || []).filter(
+      (rel) => rel.kind === "junction" && rel.via && rel.via.tableKey === key
+    );
+  }
+  function dataRelCapSvg(endKind, x, y, inwardX, inwardY) {
+    const round = (value) => Math.round(value * 10) / 10;
+    const px = -inwardY;
+    const py = inwardX;
+    if (endKind !== "many") {
+      const cx = x + inwardX * 5;
+      const cy = y + inwardY * 5;
+      return "M" + round(cx - px * 5) + "," + round(cy - py * 5) +
+        "L" + round(cx + px * 5) + "," + round(cy + py * 5);
+    }
+    const ax = x + inwardX * 11;
+    const ay = y + inwardY * 11;
+    return "M" + round(ax) + "," + round(ay) + "L" + round(x + px * 6) + "," + round(y + py * 6) +
+      "M" + round(ax) + "," + round(ay) + "L" + round(x) + "," + round(y) +
+      "M" + round(ax) + "," + round(ay) + "L" + round(x - px * 6) + "," + round(y - py * 6);
+  }
+  function dataRelLegendSymbol(type) {
+    const color = type === "many-to-many" ? "junction" : type === "one-to-one" ? "shared_key" : "foreign_key";
+    let fromEnd = "one";
+    let toEnd = "many";
+    if (type === "one-to-one") toEnd = "one";
+    if (type === "many-to-one") {
+      fromEnd = "many";
+      toEnd = "one";
+    }
+    if (type === "many-to-many") {
+      fromEnd = "many";
+      toEnd = "many";
+    }
+    return '<svg class="rel-card-icon ' + color + '" viewBox="0 0 46 14" aria-hidden="true">' +
+      '<path class="rel-card-line" d="M9 7H37"/>' +
+      '<path class="rel-card-cap" d="' + dataRelCapSvg(fromEnd, 9, 7, 1, 0) + '"/>' +
+      '<path class="rel-card-cap" d="' + dataRelCapSvg(toEnd, 37, 7, -1, 0) + '"/></svg>';
+  }
+  function dataRelTypeCounts(rels) {
+    const counts = { "one-to-one": 0, "one-to-many": 0, "many-to-one": 0, "many-to-many": 0 };
+    (rels || []).forEach((rel) => {
+      const base = dataRelBaseCardinality(rel);
+      if (base === "one-to-one" || base === "many-to-many") counts[base]++;
+      else {
+        counts["one-to-many"]++;
+        counts["many-to-one"]++;
+      }
+    });
+    return counts;
+  }
+  function renderRelCardLegend(rels) {
+    const host = $("relCardItems");
+    if (!host) return;
+    const counts = dataRelTypeCounts(rels);
+    const orientation = dataRelOrientation();
+    const item = (type, count, direction) => {
+      const active = type === "one-to-one" || type === "many-to-many" ||
+        (type === "one-to-many" && orientation === "oneToMany") ||
+        (type === "many-to-one" && orientation === "manyToOne");
+      return '<button type="button" class="rel-card-item' + (active ? " active" : "") + '"' +
+        (direction ? ' data-rel-direction="' + direction + '"' : ' disabled tabindex="-1"') +
+        ' title="' + esc(type === "one-to-many" ? "Read links from the one side to the many side" :
+          type === "many-to-one" ? "Read links from the many side to the one side" : dataRelTypeName(type)) + '">' +
+        dataRelLegendSymbol(type) +
+        '<span class="rel-card-name">' + dataRelTypeName(type) + '</span>' +
+        '<span class="rel-card-count">' + count + "</span></button>";
+    };
+    host.innerHTML = item("one-to-one", counts["one-to-one"], "") +
+      item("one-to-many", counts["one-to-many"], "oneToMany") +
+      item("many-to-one", counts["many-to-one"], "manyToOne") +
+      item("many-to-many", counts["many-to-many"], "");
+    const swap = $("relSwapDir");
+    if (swap) {
+      const oneToMany = orientation === "oneToMany";
+      swap.innerHTML = icon("swap") + "<span>" + (oneToMany ? "1 → N" : "N → 1") + "</span>";
+    }
+  }
+  function dataRelEndLabel(end) {
+    return end === "one" ? "1" : "N";
+  }
+  function dataRelTypeEvidence(rel, display) {
+    const source = dataFindTable(rel.from.tableKey);
+    const target = dataFindTable(rel.to.tableKey);
+    const column = (selection, name) => {
+      if (!selection) return null;
+      return (selection.table.columns || []).find((col) => col.name === name) || null;
+    };
+    const fromCol = column(source, rel.from.column);
+    const toCol = column(target, rel.to.column);
+    const describe = (selection, col) => {
+      if (!col) return "";
+      if (col.pk) {
+        const primary = (selection && selection.table.primaryKey) || [];
+        return primary.length === 1 && primary[0] === col.name ? "primary key" : "composite key";
+      }
+      if (col.unique) return "unique";
+      return "not unique";
+    };
+    const fromRole = describe(source, fromCol);
+    const toRole = describe(target, toCol);
+    return display && display.flip
+      ? { from: toRole, to: fromRole }
+      : { from: fromRole, to: toRole };
   }
   function renderRelationshipMap() {
     const canvas = $("dataRelCanvas");
@@ -2530,6 +2761,8 @@
     if (!catalog) {
       nodesHost.innerHTML = "";
       edges.innerHTML = "";
+      if ($("relLabels")) $("relLabels").innerHTML = "";
+      renderRelCardLegend([]);
       overlay.innerHTML = '<div class="rel-empty">' + icon("diagram") + '<b>' + (runtime.data.loading ? "Reading databases…" : "No relationship map yet") + "</b><span>" + (runtime.data.loading ? "Tables and keys will appear here." : "Add a database or load the demo workspace.") + "</span></div>";
       if ($("relInspector")) $("relInspector").innerHTML = "";
       return;
@@ -2537,6 +2770,8 @@
     if (!(catalog.databases || []).length) {
       nodesHost.innerHTML = "";
       edges.innerHTML = "";
+      if ($("relLabels")) $("relLabels").innerHTML = "";
+      renderRelCardLegend([]);
       overlay.innerHTML = '<div class="rel-empty">' + icon("diagram") + '<b>No databases to map</b><span>Add a SQLite file or load the demo workspace to see tables and cross-database keys.</span><div class="actions" style="margin-top:6px"><button type="button" class="s-btn small primary" data-data-action="load-demo">' + icon("sparkle") + '<span>Load demo databases</span></button></div></div>';
       if ($("relInspector")) $("relInspector").innerHTML = "";
       return;
@@ -2549,6 +2784,7 @@
     edges.setAttribute("height", String(layout.height));
     edges.setAttribute("viewBox", "0 0 " + layout.width + " " + layout.height);
 
+    const junctionKeys = dataRelJunctionKeys();
     nodesHost.innerHTML = layout.lanes.map((lane) => {
       const db = lane.db;
       const tableWord = (db.tables || []).length + " " + pluralWord((db.tables || []).length, "table");
@@ -2559,6 +2795,7 @@
       } else {
         body = lane.nodes.map((node) => {
           const rows = node.table.rowCount == null ? "—" : fmtNumber(node.table.rowCount, "compact");
+          const junction = junctionKeys.has(node.key);
           const colRows = node.cols.length ? node.cols.map((col) => {
             const linked = dataRelKeyColumns(node.key).has(col.name);
             const keyLabel = col.pk ? "PK" : col.fk ? "FK" : linked ? "KEY" : "";
@@ -2567,8 +2804,10 @@
               '<span class="rel-col-name" data-no-i18n title="' + esc(col.name) + '">' + esc(col.name) + "</span>" +
               '<span class="rel-col-type">' + esc(String(col.type || "").slice(0, 9)) + "</span></div>";
           }).join("") : '<div class="rel-col"><span class="rel-col-name">No columns</span></div>';
-          return '<div class="rel-table" role="button" tabindex="0" data-rel-table="' + esc(node.key) + '" data-db="' + esc(db.sourceId) + '" style="left:' + (node.x - lane.x) + "px;top:" + (node.y - lane.y) + "px;width:" + node.w + "px;height:" + node.h + "px;--db-color:" + node.color + '" title="' + esc(db.name + " · " + node.table.name) + '">' +
-            '<div class="rel-table-head">' + icon(node.table.type === "view" ? "eye" : "table") + '<b data-no-i18n>' + esc(node.table.name) + '</b><span class="rows">' + esc(rows) + "</span></div>" +
+          return '<div class="rel-table' + (junction ? " junction" : "") + '" role="button" tabindex="0" data-rel-table="' + esc(node.key) + '" data-db="' + esc(db.sourceId) + '" style="left:' + (node.x - lane.x) + "px;top:" + (node.y - lane.y) + "px;width:" + node.w + "px;height:" + node.h + "px;--db-color:" + node.color + '" title="' + esc(db.name + " · " + node.table.name + (junction ? " · many-to-many junction" : "")) + '">' +
+            '<div class="rel-table-head">' + icon(node.table.type === "view" ? "eye" : "table") + '<b data-no-i18n>' + esc(node.table.name) + '</b>' +
+            (junction ? '<span class="rel-junction-mark" title="Many-to-many junction table">N:M</span>' : "") +
+            '<span class="rows">' + esc(rows) + "</span></div>" +
             '<div class="rel-table-cols">' + colRows + (node.hidden ? '<div class="rel-more">+' + node.hidden + " more</div>" : "") + "</div></div>";
         }).join("");
       }
@@ -2587,43 +2826,75 @@
         y: node.y + DATA_REL_CARD_HEAD + row * DATA_REL_COL_H + DATA_REL_COL_H / 2 + 4,
       };
     };
-    let svg = '<defs>' +
-      '<marker id="relArrowFk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--studio-accent)"/></marker>' +
-      '<marker id="relArrowInferred" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--studio-blue)"/></marker>' +
-      '<marker id="relArrowShared" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--studio-violet)"/></marker>' +
-      "</defs>";
+    const unit = (x, y) => {
+      const length = Math.hypot(x, y) || 1;
+      return { x: x / length, y: y / length };
+    };
+    let svg = "";
+    const labelItems = [];
+    runtime.data.rel.labelGeo = {};
     rels.forEach((rel) => {
-      const from = layout.nodes[rel.from.tableKey];
-      const to = layout.nodes[rel.to.tableKey];
+      const display = dataRelDisplay(rel);
+      const from = layout.nodes[display.from.tableKey];
+      const to = layout.nodes[display.to.tableKey];
       if (!from || !to) return;
       const sameLane = from.laneIndex === to.laneIndex;
-      let d = "";
+      let p1;
+      let p2;
+      let c1;
+      let c2;
       if (sameLane) {
         const lane = layout.lanes[from.laneIndex];
-        const p1 = anchor(from, rel.from.column, "left");
-        const p2 = anchor(to, rel.to.column, "left");
-        const bx = lane.x - 28;
-        d = "M" + p1.x + "," + p1.y + " C" + bx + "," + p1.y + " " + bx + "," + p2.y + " " + p2.x + "," + p2.y;
+        const side = rel.kind === "junction" ? "right" : "left";
+        const bend = side === "right" ? lane.x + lane.w + 26 : lane.x - 28;
+        p1 = anchor(from, display.from.column, side);
+        p2 = anchor(to, display.to.column, side);
+        c1 = { x: bend, y: p1.y };
+        c2 = { x: bend, y: p2.y };
       } else {
         const dir = to.x > from.x ? 1 : -1;
-        const p1 = anchor(from, rel.from.column, dir > 0 ? "right" : "left");
-        const p2 = anchor(to, rel.to.column, dir > 0 ? "left" : "right");
+        p1 = anchor(from, display.from.column, dir > 0 ? "right" : "left");
+        p2 = anchor(to, display.to.column, dir > 0 ? "left" : "right");
         const dx = Math.max(46, Math.abs(p2.x - p1.x) * 0.45);
-        d = "M" + p1.x + "," + p1.y + " C" + (p1.x + dir * dx) + "," + p1.y + " " + (p2.x - dir * dx) + "," + p2.y + " " + p2.x + "," + p2.y;
+        c1 = { x: p1.x + dir * dx, y: p1.y };
+        c2 = { x: p2.x - dir * dx, y: p2.y };
       }
+      const d = "M" + p1.x + "," + p1.y + " C" + c1.x + "," + c1.y + " " + c2.x + "," + c2.y + " " + p2.x + "," + p2.y;
+      const startInward = unit(c1.x - p1.x, c1.y - p1.y);
+      const endInward = unit(c2.x - p2.x, c2.y - p2.y);
+      const midX = (p1.x + 3 * c1.x + 3 * c2.x + p2.x) / 8;
+      const midY = (p1.y + 3 * c1.y + 3 * c2.y + p2.y) / 8;
+      const tangent = unit(c2.x - c1.x, c2.y - c1.y);
       const kindClass = dataRelColorForKind(rel.kind);
-      const marker = rel.kind === "inferred" ? "relArrowInferred" : rel.kind === "shared_key" ? "relArrowShared" : "relArrowFk";
-      const label = rel.from.table + "." + rel.from.column + " → " + rel.to.table + "." + rel.to.column;
-      svg += '<path class="rel-edge ' + kindClass + '" d="' + d + '" marker-end="url(#' + marker + ')" data-rel-edge="' + esc(rel.id) + '"><title>' + esc(label) + "</title></path>";
+      const capStart = dataRelCapSvg(display.fromEnd, p1.x, p1.y, startInward.x, startInward.y);
+      const capEnd = dataRelCapSvg(display.toEnd, p2.x, p2.y, endInward.x, endInward.y);
+      const pair = display.pair;
+      const label = dataRelTypeName(display.type) + ": " + display.from.databaseName + " · " +
+        display.from.table + "." + display.from.column + " (" + (display.fromEnd === "one" ? "one" : "many") + ") → " +
+        display.to.databaseName + " · " + display.to.table + "." + display.to.column + " (" +
+        (display.toEnd === "one" ? "one" : "many") + ")" +
+        (rel.kind === "junction" && rel.via ? " via " + rel.via.table : "");
+      runtime.data.rel.labelGeo[rel.id] = { x: midX, y: midY, nx: -tangent.y, ny: tangent.x };
+      labelItems.push('<button type="button" class="rel-label ' + kindClass + '" data-rel-edge="' + esc(rel.id) + '" title="' + esc(label) + '">' +
+        '<span class="rel-label-pair">' + esc(pair) + "</span></button>");
+      svg += '<g class="rel-edge-group ' + kindClass + '" data-rel-edge="' + esc(rel.id) + '">' +
+        '<title>' + esc(label) + "</title>" +
+        '<path class="rel-edge ' + kindClass + '" d="' + d + '"/>' +
+        '<path class="rel-cap ' + kindClass + '" d="' + capStart + '"/>' +
+        '<path class="rel-cap ' + kindClass + '" d="' + capEnd + '"/></g>';
     });
     edges.innerHTML = svg;
+    const labelsHost = $("relLabels");
+    if (labelsHost) labelsHost.innerHTML = labelItems.join("");
     overlay.innerHTML = "";
     const counts = {
       databases: (catalog.databases || []).length,
       tables: (catalog.summary && catalog.summary.tableCount) || 0,
       links: rels.length,
-      inferred: rels.filter((rel) => rel.kind !== "foreign_key").length,
+      inferred: rels.filter((rel) => rel.kind === "inferred" || rel.kind === "shared_key").length,
+      junction: rels.filter((rel) => rel.kind === "junction").length,
     };
+    renderRelCardLegend(rels);
     if ($("dataRelSub")) $("dataRelSub").textContent = counts.databases + " databases · " + counts.tables + " tables · " + counts.links + " relationships";
     applyRelHighlight(null);
     renderRelInspector();
@@ -2631,6 +2902,10 @@
       if (runtime.data.rel.fitPending) fitRelationshipMap();
       else applyRelTransform();
     });
+  }
+  function setRelOrientation(orientation) {
+    runtime.data.rel.orientation = orientation === "manyToOne" ? "manyToOne" : "oneToMany";
+    if (runtime.data.mode === "relationships") renderRelationshipMap();
   }
   function relNodeFor(key) {
     return (runtime.data.rel.layout && runtime.data.rel.layout.nodes[key]) || null;
@@ -2642,6 +2917,104 @@
     stage.style.transform = "translate(" + runtime.data.rel.panX + "px," + runtime.data.rel.panY + "px) scale(" + zoom + ")";
     const label = $("relZoomLabel");
     if (label) label.textContent = Math.round(zoom * 100) + "%";
+    layoutRelationshipLabels();
+  }
+  function layoutRelationshipLabels() {
+    const canvas = $("dataRelCanvas");
+    const host = $("relLabels");
+    const layout = runtime.data.rel.layout;
+    const geo = runtime.data.rel.labelGeo;
+    if (!canvas || !host || !layout || !geo) return;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    const zoom = runtime.data.rel.zoom;
+    const panX = runtime.data.rel.panX;
+    const panY = runtime.data.rel.panY;
+    const placed = [];
+    Object.keys(layout.nodes || {}).forEach((key) => {
+      const node = layout.nodes[key];
+      placed.push({
+        x: panX + (node.x + node.w / 2) * zoom,
+        y: panY + (node.y + node.h / 2) * zoom,
+        w: node.w * zoom,
+        h: node.h * zoom,
+      });
+    });
+    (layout.lanes || []).forEach((lane) => {
+      placed.push({
+        x: panX + (lane.x + lane.w / 2) * zoom,
+        y: panY + (lane.y + 28) * zoom,
+        w: lane.w * zoom,
+        h: 56 * zoom,
+      });
+    });
+    const labels = Array.from(host.children);
+    labels.forEach((el) => {
+      const point = geo[el.dataset.relEdge];
+      if (!point) {
+        el.style.display = "none";
+        return;
+      }
+      const baseX = panX + point.x * zoom;
+      const baseY = panY + point.y * zoom;
+      if (baseX < -40 || baseX > width + 40 || baseY < -30 || baseY > height + 30) {
+        el.style.display = "none";
+        return;
+      }
+      el.style.display = "";
+      const w = el.offsetWidth || 34;
+      const h = el.offsetHeight || 18;
+      // Spread the pills around the curve when several edges arrive at the
+      // same lane gap, then keep the first non-overlapping spot.
+      const attempts = [
+        [0, 0],
+        [point.nx * 22, point.ny * 22], [-point.nx * 22, -point.ny * 22],
+        [point.nx * 44, point.ny * 44], [-point.nx * 44, -point.ny * 44],
+        [point.nx * 66, point.ny * 66], [-point.nx * 66, -point.ny * 66],
+        [point.ny * 30, -point.nx * 30], [-point.ny * 30, point.nx * 30],
+      ];
+      let chosen = null;
+      for (let i = 0; i < attempts.length; i++) {
+        const x = baseX + attempts[i][0];
+        const y = baseY + attempts[i][1];
+        if (x - w / 2 < 4 || x + w / 2 > width - 4 || y - h / 2 < 4 || y + h / 2 > height - 4) continue;
+        const clash = placed.some((box) => Math.abs(box.x - x) < (box.w + w) / 2 + 3 &&
+          Math.abs(box.y - y) < (box.h + h) / 2 + 3);
+        if (!clash) {
+          chosen = { x: x, y: y };
+          break;
+        }
+      }
+      if (!chosen) {
+        // Last resort: scan a small ring around the curve midpoint so dense
+        // maps keep every pill readable instead of stacking labels on top of
+        // each other.
+        const step = 22;
+        for (let radius = 1; radius <= 7 && !chosen; radius++) {
+          for (let dx = -radius; dx <= radius && !chosen; dx++) {
+            for (let dy = -radius; dy <= radius && !chosen; dy++) {
+              if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+              const x = baseX + dx * step;
+              const y = baseY + dy * step;
+              if (x - w / 2 < 4 || x + w / 2 > width - 4 || y - h / 2 < 4 || y + h / 2 > height - 4) continue;
+              const clash = placed.some((box) => Math.abs(box.x - x) < (box.w + w) / 2 + 3 &&
+                Math.abs(box.y - y) < (box.h + h) / 2 + 3);
+              if (!clash) chosen = { x: x, y: y };
+            }
+          }
+        }
+      }
+      if (!chosen) {
+        chosen = {
+          x: clamp(baseX, w / 2 + 4, Math.max(w / 2 + 4, width - w / 2 - 4)),
+          y: clamp(baseY, h / 2 + 4, Math.max(h / 2 + 4, height - h / 2 - 4)),
+        };
+      }
+      el.style.left = Math.round(chosen.x) + "px";
+      el.style.top = Math.round(chosen.y) + "px";
+      placed.push({ x: chosen.x, y: chosen.y, w: w, h: h });
+    });
   }
   function fitRelationshipMap() {
     const canvas = $("dataRelCanvas");
@@ -2696,36 +3069,59 @@
     if (!nodes.length) return;
     if (!key) {
       nodes.forEach((node) => node.classList.remove("dim", "hovered"));
-      $$("#relEdges .rel-edge").forEach((edge) => edge.classList.remove("dim", "hot"));
+      $$("#relEdges .rel-edge-group").forEach((edge) => edge.classList.remove("dim", "hot"));
+      $$("#relLabels .rel-label").forEach((label) => label.classList.remove("dim", "hot"));
       return;
     }
     const connected = new Set([key]);
     dataRelVisibleRelationships().forEach((rel) => {
       if (rel.from.tableKey === key) connected.add(rel.to.tableKey);
       if (rel.to.tableKey === key) connected.add(rel.from.tableKey);
+      if (rel.kind === "junction" && rel.via && rel.via.tableKey === key) {
+        connected.add(rel.from.tableKey);
+        connected.add(rel.to.tableKey);
+      }
     });
     nodes.forEach((node) => {
       const nodeKey = node.dataset.relTable;
       node.classList.toggle("dim", !connected.has(nodeKey));
       node.classList.toggle("hovered", nodeKey === key);
     });
-    $$("#relEdges .rel-edge").forEach((edge) => {
+    $$("#relEdges .rel-edge-group").forEach((edge) => {
       const rel = (dataCatalog().relationships || []).find((item) => item.id === edge.dataset.relEdge);
-      const active = !!rel && (rel.from.tableKey === key || rel.to.tableKey === key);
+      const active = !!rel && (rel.from.tableKey === key || rel.to.tableKey === key ||
+        (rel.kind === "junction" && rel.via && rel.via.tableKey === key));
       edge.classList.toggle("hot", active);
       edge.classList.toggle("dim", !active);
     });
+    $$("#relLabels .rel-label").forEach((label) => {
+      const rel = (dataCatalog().relationships || []).find((item) => item.id === label.dataset.relEdge);
+      const active = !!rel && (rel.from.tableKey === key || rel.to.tableKey === key ||
+        (rel.kind === "junction" && rel.via && rel.via.tableKey === key));
+      label.classList.toggle("hot", active);
+      label.classList.toggle("dim", !active);
+    });
   }
   function applyEdgeHighlight(relId) {
-    const edges = $$("#relEdges .rel-edge");
+    const edges = $$("#relEdges .rel-edge-group");
     if (!edges.length) return;
     edges.forEach((edge) => {
       edge.classList.toggle("hot", !!relId && edge.dataset.relEdge === relId);
       edge.classList.toggle("dim", !!relId && edge.dataset.relEdge !== relId);
     });
+    $$("#relLabels .rel-label").forEach((label) => {
+      label.classList.toggle("hot", !!relId && label.dataset.relEdge === relId);
+      label.classList.toggle("dim", !!relId && label.dataset.relEdge !== relId);
+    });
     const nodes = $$("#relNodes .rel-table");
     const rel = (dataCatalog().relationships || []).find((item) => item.id === relId);
-    nodes.forEach((node) => node.classList.toggle("dim", !!rel && node.dataset.relTable !== rel.from.tableKey && node.dataset.relTable !== rel.to.tableKey));
+    const keep = new Set();
+    if (rel) {
+      keep.add(rel.from.tableKey);
+      keep.add(rel.to.tableKey);
+      if (rel.via && rel.via.tableKey) keep.add(rel.via.tableKey);
+    }
+    nodes.forEach((node) => node.classList.toggle("dim", !!rel && !keep.has(node.dataset.relTable)));
   }
   function renderRelInspector() {
     const host = $("relInspector");
@@ -2739,14 +3135,44 @@
     if (selected && selected.type === "relationship") {
       const rel = (catalog.relationships || []).find((item) => item.id === selected.id);
       if (rel) {
-        const source = dataFindTable(rel.from.tableKey);
-        const target = dataFindTable(rel.to.tableKey);
-        const kindLabelText = rel.kind === "foreign_key" ? "Declared foreign key" : rel.kind === "shared_key" ? "Shared dimension key" : "Inferred key link";
-        host.innerHTML = '<h3 class="rel-insp-title">' + esc(kindLabelText) + '</h3><div class="rel-insp-sub">' + (rel.crossDatabase ? "Cross-database" : "Within one database") + " · " + Math.round((rel.confidence || 0) * 100) + "% confidence</div>" +
-          '<div class="rel-insp-section"><div class="rel-insp-label">From</div><div class="rel-callout" style="margin-top:0"><b data-no-i18n>' + esc(rel.from.databaseName + " · " + rel.from.table) + '</b><br><span data-no-i18n>' + esc(rel.from.column) + "</span></div></div>" +
-          '<div class="rel-insp-section"><div class="rel-insp-label">To</div><div class="rel-callout" style="margin-top:0"><b data-no-i18n>' + esc(rel.to.databaseName + " · " + rel.to.table) + '</b><br><span data-no-i18n>' + esc(rel.to.column) + "</span></div></div>" +
+        const display = dataRelDisplay(rel);
+        const typeName = dataRelTypeName(display.type);
+        const evidence = dataRelTypeEvidence(rel, display);
+        const kindLabelText = rel.kind === "foreign_key" ? "Declared foreign key" :
+          rel.kind === "shared_key" ? "Shared dimension key" :
+            rel.kind === "junction" ? "Many-to-many bridge" : "Inferred key link";
+        const sentence = display.type === "one-to-one"
+          ? "Each row on the source side matches at most one row on the target side."
+          : display.type === "one-to-many"
+            ? "One row on the source side can match many rows on the target side."
+            : display.type === "many-to-one"
+              ? "Many rows on the source side match one row on the target side."
+              : "Many rows on the source side match many rows on the target side.";
+        const endBlock = (label, side, end, role) => '<div class="rel-insp-section"><div class="rel-insp-label">' +
+          label + " · " + end + '</div><div class="rel-callout" style="margin-top:0">' +
+          '<b data-no-i18n>' + esc(side.databaseName + " · " + side.table) + '</b><br>' +
+          '<span data-no-i18n>' + esc(side.column) + '</span> <span class="rel-end-role">' + esc(role) + "</span></div></div>";
+        const via = rel.kind === "junction" && rel.via ? rel.via : null;
+        host.innerHTML = '<div class="rel-type-head"><span class="rel-type-badge ' + display.type + '">' + esc(display.pair) +
+          '</span><span class="rel-type-word">' + esc(typeName) + "</span></div>" +
+          '<h3 class="rel-insp-title">' + esc(kindLabelText) + '</h3>' +
+          '<div class="rel-insp-sub">' + (rel.crossDatabase ? "Cross-database" : "Within one database") + " · " +
+          Math.round((rel.confidence || 0) * 100) + "% confidence</div>" +
+          '<div class="rel-card-help">' + esc(sentence) + "</div>" +
+          endBlock("From", display.from, dataRelEndLabel(display.fromEnd), evidence.from) +
+          endBlock("To", display.to, dataRelEndLabel(display.toEnd), evidence.to) +
+          (via ? '<div class="rel-insp-section"><div class="rel-insp-label">Many-to-many via</div>' +
+            '<button type="button" class="rel-insp-link" data-data-action="view-table" data-key="' + esc(via.tableKey) + '">' +
+            '<span class="ico" style="color:var(--studio-violet)">' + icon("diagram") + '</span>' +
+            '<span data-no-i18n>' + esc(via.databaseName + " · " + via.table) + '</span></button>' +
+            '<div class="rel-insp-sub" style="margin-top:6px">Join columns: <span data-no-i18n>' + esc((via.columns || []).join(", ")) +
+            '</span><br>Primary key: <span data-no-i18n>' + esc((via.primaryKey || []).join(", ")) + "</span></div></div>" : "") +
           (rel.kind === "inferred" ? '<div class="rel-callout">No foreign key is declared for this pair. The link is inferred because both columns share the same primary-key name. Verify it before joining across databases.</div>' : "") +
-          '<div class="rel-insp-actions"><button type="button" class="s-btn small" data-data-action="view-table" data-key="' + esc(rel.from.tableKey) + '">' + icon("table") + '<span>View source</span></button><button type="button" class="s-btn small" data-data-action="view-table" data-key="' + esc(rel.to.tableKey) + '">' + icon("table") + '<span>View target</span></button></div>';
+          '<div class="rel-insp-actions"><button type="button" class="s-btn small" data-data-action="view-table" data-key="' + esc(display.from.tableKey) + '">' + icon("table") + '<span>View source</span></button>' +
+          '<button type="button" class="s-btn small" data-data-action="view-table" data-key="' + esc(display.to.tableKey) + '">' + icon("table") + '<span>View target</span></button>' +
+          (display.type === "one-to-many" || display.type === "many-to-one"
+            ? '<button type="button" class="s-btn small" data-data-action="swap-rel-direction">' + icon("swap") + '<span>Swap direction</span></button>'
+            : "") + "</div>";
         return;
       }
     }
@@ -2754,28 +3180,69 @@
       const selection = dataFindTable(selected.key);
       if (selection) {
         const rels = dataRelationshipsFor(selected.key);
-        const outgoing = rels.filter((rel) => rel.from.tableKey === selected.key);
-        const incoming = rels.filter((rel) => rel.to.tableKey === selected.key);
+        const outgoing = rels.filter((rel) => rel.kind !== "junction" && rel.from.tableKey === selected.key);
+        const incoming = rels.filter((rel) => rel.kind !== "junction" && rel.to.tableKey === selected.key);
+        const manyMany = rels.filter((rel) => rel.kind === "junction");
+        const bridges = dataRelNMForJunction(selected.key);
         const linkButton = (rel, direction) => {
-          const other = direction === "out" ? rel.to : rel.from;
-          return '<button type="button" class="rel-insp-link" data-data-action="select-rel" data-rel-id="' + esc(rel.id) + '"><span class="ico" style="color:var(--studio-blue)">' + icon("link") + '</span><span class="db" data-no-i18n>' + esc(other.databaseName) + '</span><span data-no-i18n>' + esc(other.table + "." + other.column) + "</span></button>";
+          let other;
+          let type;
+          if (direction === "mm") {
+            other = rel.from.tableKey === selected.key ? rel.to : rel.from;
+            type = "many-to-many";
+          } else {
+            other = direction === "out" ? rel.to : rel.from;
+            type = dataRelPerspectiveType(rel, direction);
+          }
+          return '<button type="button" class="rel-insp-link" data-data-action="select-rel" data-rel-id="' + esc(rel.id) + '">' +
+            '<span class="rel-insp-pair ' + type + '">' + dataRelPairForType(type) + '</span>' +
+            '<span class="ico" style="color:var(--studio-blue)">' + icon("link") + '</span>' +
+            '<span class="db" data-no-i18n>' + esc(other.databaseName) + '</span>' +
+            '<span data-no-i18n>' + esc(other.table + "." + other.column) + "</span></button>";
         };
-        host.innerHTML = '<div class="rel-pill ' + (relKindForTable(rels) === "inferred" ? "inferred" : "") + '">' + esc(selection.table.type === "view" ? "View" : "Table") + '</div>' +
-          '<h3 class="rel-insp-title" style="margin-top:8px" data-no-i18n>' + esc(selection.table.name) + '</h3><div class="rel-insp-sub" data-no-i18n>' + esc(selection.db.name) + "</div>" +
+        const bridgeButton = (rel) => '<button type="button" class="rel-insp-link" data-data-action="select-rel" data-rel-id="' + esc(rel.id) + '">' +
+          '<span class="rel-insp-pair many-to-many">N:M</span><span class="ico" style="color:var(--studio-violet)">' + icon("diagram") + '</span>' +
+          '<span data-no-i18n>' + esc(rel.from.table + " ↔ " + rel.to.table) + "</span></button>";
+        host.innerHTML = '<div class="rel-pill ' + (relKindForTable(rels) === "inferred" ? "inferred" : "") + '">' +
+          esc(selection.table.type === "view" ? "View" : "Table") + "</div>" +
+          (bridges.length ? '<div class="rel-pill junction" style="margin-left:4px">N:M junction</div>' : "") +
+          '<h3 class="rel-insp-title" style="margin-top:8px" data-no-i18n>' + esc(selection.table.name) + '</h3>' +
+          '<div class="rel-insp-sub" data-no-i18n>' + esc(selection.db.name) + "</div>" +
           '<div class="rel-stats"><div class="rel-stat"><b>' + (selection.table.rowCount == null ? "—" : fmtNumber(selection.table.rowCount, "compact")) + '</b><span>rows</span></div><div class="rel-stat"><b>' + (selection.table.columns || []).length + '</b><span>columns</span></div><div class="rel-stat"><b>' + outgoing.length + '</b><span>outgoing</span></div><div class="rel-stat"><b>' + incoming.length + '</b><span>incoming</span></div></div>' +
           ((selection.table.primaryKey || []).length ? '<div class="rel-insp-label">Primary key</div><div class="rel-callout" style="margin-top:0" data-no-i18n>' + esc(selection.table.primaryKey.join(", ")) + "</div>" : "") +
           '<div class="rel-insp-section"><div class="rel-insp-label">Outgoing links</div>' + (outgoing.length ? outgoing.slice(0, 8).map((rel) => linkButton(rel, "out")).join("") : '<div class="rel-insp-sub">No outgoing links.</div>') + "</div>" +
           '<div class="rel-insp-section"><div class="rel-insp-label">Incoming links</div>' + (incoming.length ? incoming.slice(0, 8).map((rel) => linkButton(rel, "in")).join("") : '<div class="rel-insp-sub">No incoming links.</div>') + "</div>" +
+          (manyMany.length ? '<div class="rel-insp-section"><div class="rel-insp-label">Many-to-many</div>' + manyMany.slice(0, 6).map((rel) => linkButton(rel, "mm")).join("") + "</div>" : "") +
+          (bridges.length ? '<div class="rel-insp-section"><div class="rel-insp-label">Many-to-many bridge</div>' +
+            '<div class="rel-insp-sub">This table joins its linked tables many-to-many.</div>' +
+            bridges.slice(0, 6).map(bridgeButton).join("") + "</div>" : "") +
           '<div class="rel-insp-actions"><button type="button" class="s-btn small primary" data-data-action="view-table" data-key="' + esc(selected.key) + '">' + icon("table") + '<span>View data</span></button><button type="button" class="s-btn small" data-data-action="open-sql" data-key="' + esc(selected.key) + '">' + icon("sql") + '<span>Open in SQL</span></button></div>';
         return;
       }
     }
     const summary = catalog.summary || {};
-    const cross = (catalog.relationships || []).filter((rel) => rel.crossDatabase).slice(0, 7);
-    host.innerHTML = '<h3 class="rel-insp-title">Database relationship map</h3><div class="rel-insp-sub">Key links between every database in this workspace. Declared foreign keys are solid; inferred links come from matching primary-key names.</div>' +
+    const visibleRelationships = dataRelVisibleRelationships();
+    const cross = visibleRelationships.filter((rel) => rel.crossDatabase).slice(0, 7);
+    const typeCounts = dataRelTypeCounts(visibleRelationships);
+    const typeRow = (type) => '<div class="rel-type-row"><span class="rel-type-badge ' + type + '">' +
+      dataRelPairForType(type) + '</span><span class="rel-type-name">' + dataRelTypeName(type) + '</span>' +
+      '<b>' + (typeCounts[type] || 0) + "</b></div>";
+    host.innerHTML = '<h3 class="rel-insp-title">Database relationship map</h3><div class="rel-insp-sub">Key links between every database in this workspace. Crow\'s-foot caps mark the one and many ends; switch the reading direction above the map to see the same links as one-to-many or many-to-one.</div>' +
       '<div class="rel-stats"><div class="rel-stat"><b>' + (summary.databaseCount || 0) + '</b><span>databases</span></div><div class="rel-stat"><b>' + (summary.tableCount || 0) + '</b><span>tables</span></div><div class="rel-stat"><b>' + (summary.relationshipCount || 0) + '</b><span>relationships</span></div><div class="rel-stat"><b>' + (summary.crossDatabaseCount || 0) + '</b><span>cross-database</span></div></div>' +
+      '<div class="rel-insp-section"><div class="rel-insp-label">Relationship types</div><div class="rel-type-list">' +
+      typeRow("one-to-one") + typeRow("one-to-many") + typeRow("many-to-one") + typeRow("many-to-many") +
+      '</div><div class="rel-type-note">One-to-many and many-to-one are the same link read from opposite ends. A many-to-many link is detected through a junction table.</div></div>' +
       '<div class="rel-insp-section"><div class="rel-insp-label">Cross-database links</div>' +
-      (cross.length ? cross.map((rel) => '<button type="button" class="rel-insp-link" data-data-action="select-rel" data-rel-id="' + esc(rel.id) + '"><span class="ico" style="color:var(--studio-violet)">' + icon("link") + '</span><span data-no-i18n>' + esc(rel.from.table + "." + rel.from.column) + "</span><span class=\"arrow\">→</span><span data-no-i18n>" + esc(rel.to.table + "." + rel.to.column) + "</span></button>").join("") : '<div class="rel-insp-sub">No cross-database links detected.</div>') +
+      (cross.length ? cross.map((rel) => {
+        const display = dataRelDisplay(rel);
+        return '<button type="button" class="rel-insp-link" data-data-action="select-rel" data-rel-id="' + esc(rel.id) + '" title="' +
+          esc(display.from.databaseName + "." + display.from.table + "." + display.from.column + " → " +
+            display.to.databaseName + "." + display.to.table + "." + display.to.column) + '">' +
+          '<span class="rel-insp-pair ' + display.type + '">' + esc(display.pair) + '</span>' +
+          '<span class="ico" style="color:var(--studio-violet)">' + icon("link") + '</span>' +
+          '<span data-no-i18n>' + esc(display.from.table + "." + display.from.column) + "</span>" +
+          '<span class="arrow">→</span><span data-no-i18n>' + esc(display.to.table + "." + display.to.column) + "</span></button>";
+      }).join("") : '<div class="rel-insp-sub">No cross-database links detected.</div>') +
       "</div>" +
       '<div class="rel-callout">Tip: select a table card to inspect its keys, or switch to <b>Browse</b> to read the rows behind it.</div>';
   }
@@ -3106,6 +3573,15 @@
       if (inspectorBtn) inspectorBtn.addEventListener("click", () => {
         runtime.data.rel.inspectorOpen = !runtime.data.rel.inspectorOpen;
         renderRelationshipMap();
+      });
+      const swapDir = $("relSwapDir");
+      if (swapDir) swapDir.addEventListener("click", () => {
+        setRelOrientation(dataRelOrientation() === "oneToMany" ? "manyToOne" : "oneToMany");
+      });
+      const cardItems = $("relCardItems");
+      if (cardItems) cardItems.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-rel-direction]");
+        if (btn) setRelOrientation(btn.dataset.relDirection);
       });
       const zoomIn = $("relZoomIn");
       if (zoomIn) zoomIn.addEventListener("click", () => zoomRelationshipMap(1.15));
@@ -3751,6 +4227,10 @@
       runtime.data.rel.selected = { type: "relationship", id: el.dataset.relId };
       renderRelInspector();
       applyEdgeHighlight(el.dataset.relId);
+      return;
+    }
+    if (action === "swap-rel-direction") {
+      setRelOrientation(dataRelOrientation() === "oneToMany" ? "manyToOne" : "oneToMany");
       return;
     }
     if (action === "first-page") { dataSetPage(0); return; }
@@ -5881,6 +6361,8 @@
             from: rel.from.databaseName + "." + rel.from.table + "." + rel.from.column,
             to: rel.to.databaseName + "." + rel.to.table + "." + rel.to.column,
             kind: rel.kind,
+            cardinality: rel.cardinality,
+            via: rel.via ? rel.via.table : "",
             confidence: rel.confidence,
             crossDatabase: rel.crossDatabase,
           })),

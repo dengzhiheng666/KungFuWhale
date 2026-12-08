@@ -8,7 +8,7 @@
 An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistant that screenshots and reviews its own output, plus a built-in Data Studio for SQL, pivots, dashboards and AI-written reports. Auto routing balances quality and cost.</p>
 
 <p>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.5.1"><img src="https://img.shields.io/badge/Release-v0.5.1-0F766E" alt="Release v0.5.1"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.6.0"><img src="https://img.shields.io/badge/Release-v0.6.0-0F766E" alt="Release v0.6.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
@@ -27,7 +27,7 @@ An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistan
   <a href="README.md">中文</a>
 </p>
 
-<sub><b>New in v0.5</b>: Data Studio analytics workspace · 17 built-in skills (release, docs, demo recording and more) · interactive visual tests · checkpoint management — <a href="CHANGELOG.md">changelog</a></sub>
+<sub><b>New in v0.6</b>: relationship cardinality in the Data Manager map (1:1 / 1:N / N:1 / N:M) · <code>csdn-release-article</code> built-in skill · richer insurance demo — <a href="CHANGELOG.md">changelog</a></sub>
 
 </div>
 
@@ -130,7 +130,7 @@ Your browser opens **http://127.0.0.1:8888**:
 | --- | --- |
 | **Chat & agent** | Streaming answers with reasoning, multi-session history, edit a question and regenerate. History chats keep their full context, so follow-ups work after changing folder or mode; up to four follow-up suggestions appear after each answer — click to send. |
 | **Engineering loop** | Read/write/edit/delete files, grep, glob, lint, pytest, smoke tests, background commands and a terminal; automatic checkpoints before edits with one-click restore and multi-select deletion. |
-| **Skills** | Manage reusable `SKILL.md` instruction packs in Settings: project `.kungfu/skills`, global `~/.kungfu/skills` and Claude-compatible folders. The agent gets a compact catalog and loads full instructions/resources on demand via `load_skill`, with per-skill enable/disable. 17 generic built-in skills ship by default, covering code review, release preparation, docs polish, demo recording, cover composition, asking clarifying questions and Windows PowerShell pitfalls. See the [skills guide](docs/skills.md). |
+| **Skills** | Manage reusable `SKILL.md` instruction packs in Settings: project `.kungfu/skills`, global `~/.kungfu/skills` and Claude-compatible folders. The agent gets a compact catalog and loads full instructions/resources on demand via `load_skill`, with per-skill enable/disable. Eighteen built-in skills cover code review, release preparation, docs polish, demo recording, cover composition, clarifying questions, Windows PowerShell pitfalls and more; `csdn-release-article` drafts Chinese CSDN release posts and ships in the v0.6.0 installer. See the [skills guide](docs/skills.md). |
 | **Visual verification** | `visual_test` launches the app and drives it in a real browser — scrolling whole pages, opening menu/tab/dialog triggers (opening controls only; destructive-looking ones are skipped) and running scripted steps — reports load and response timings plus console/network errors, and has a vision model review every screenshot; the test window is shown live, closes automatically, and screenshots stay in the chat. |
 | **Voice input & ASR** | Record from the composer (~2 min per take); language detection, correction and polishing into a prompt that is **never sent automatically**, with one-click restore of the raw transcript; audio attachments are transcribed automatically. |
 | **TTS & media** | Read any answer aloud (Stella / Tide) with cost confirmation for long text and per-answer caching. Agents use `speech_to_text` for audio/video (auto-split, up to 30 min, timestamped), `text_to_speech` for narration and `compose_media` for MP4s. |
@@ -181,7 +181,7 @@ Your browser opens **http://127.0.0.1:8888**:
 | Tab | What you do | Highlights |
 | --- | --- | --- |
 | **SQL Editor** | Write and run read-only queries | Schema-aware autocomplete, run a statement or selection, history, CSV export, automatic visual, AI generate / fix / explain |
-| **Data Manager** | Browse every source like a database tool | Table tree, type-aware per-column filters (AND / OR), schema and keys, cross-database relationship map, filtered view → SQL |
+| **Data Manager** | Browse every source like a database tool | Table tree, type-aware per-column filters (AND / OR), schema and keys, cross-database relationship map with crow's-foot cardinality (1:1, 1:N, N:1, N:M), filtered view → SQL |
 | **Pivot Table** | Slice data the Excel way | Rows, columns, measures and filters; sum / average / count / distinct / min / max; heatmap, totals, AI build |
 | **Pivot Chart** | Turn a pivot into a picture | 20 chart types, linked to a pivot or driven by their own query; crosshair tooltips, drag-to-zoom, PNG / SVG export |
 | **Dashboard** | Compose KPIs, charts, pivots and notes | 12 / 16 / 24-column or freeform canvas, drag and resize, undo / redo, presentation mode, HTML / PDF export |
@@ -194,7 +194,7 @@ Your browser opens **http://127.0.0.1:8888**:
     <td width="50%" align="center"><img src="docs/assets/studio-data-en.jpg" alt="Data Manager table browser"><br/><sub><b>Data Manager</b> — browse any table, filter by column, inspect schema and keys</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/assets/studio-relations-en.jpg" alt="Cross-database relationship map"><br/><sub><b>Relationship map</b> — declared and inferred links across four databases</sub></td>
+    <td align="center"><img src="docs/assets/studio-relations-en.jpg" alt="Cross-database relationship map with cardinality"><br/><sub><b>Relationship map</b> — declared and inferred links with crow's-foot cardinality across four databases</sub></td>
     <td align="center"><img src="docs/assets/studio-pivot-en.jpg" alt="Pivot table with heatmap"><br/><sub><b>Pivot Table</b> — drag fields into rows, columns and measures, with heatmap and totals</sub></td>
   </tr>
   <tr>
@@ -209,8 +209,8 @@ Your browser opens **http://127.0.0.1:8888**:
 
 ### Try it in 30 seconds
 
-1. Open Data Studio and click **Demo** — it loads four linked SQLite databases (11 tables, 16 key links), seven queries, three pivots, five charts, an executive dashboard, a six-section report and a monthly automation. No API key is needed to explore; only the AI actions use your DeepSeek key.
-2. Walk through the tabs left to right, or open **Data Manager → Relationships** to see how the databases connect.
+1. Open Data Studio and click **Demo** — it loads four linked SQLite databases (12 tables, 18 key links plus a product × channel many-to-many bridge), seven queries, three pivots, five charts, an executive dashboard, a six-section report and a monthly automation. No API key is needed to explore; only the AI actions use your DeepSeek key.
+2. Walk through the tabs left to right, or open **Data Manager → Relationships** and use the cardinality bar to read links as one-to-one, one-to-many, many-to-one or many-to-many; the swap control flips the reading direction, and selecting the `N:M` pill opens its junction-table details.
 3. Press **Exit demo** to return to your real workspace — the demo workspace is held in memory and never saved.
 
 To use your own data, choose **Add data source** and pick a file or connector. Optional connectors (SQL Server, Oracle, Access, Trino, PostgreSQL, MySQL, Parquet) install with `pip install -r requirements-data.txt`. Full details — connectors, filters, the dashboard canvas, chart types, privacy and shortcuts — are in the [Data Studio guide](docs/data-studio.md).
@@ -281,7 +281,7 @@ kungfu-whale/
 ├── notebook*.py            # notebook kernel, driver, magics and language registry
 ├── python_env.py           # Python environment detection
 ├── studio_data.py          # Data Studio sources, file import, read-only SQL, persistence
-├── studio_catalog.py       # Data Manager catalogue, row counts, cross-database link inference
+├── studio_catalog.py       # data catalogue, row counts, cardinality and cross-database inference
 ├── studio_ai.py            # Data Studio prompts, structured AI output and validation
 ├── studio_demo.py          # insurance demo datasets + seeded workspace generator
 ├── studio.css / studio.js  # build-free Data Studio frontend

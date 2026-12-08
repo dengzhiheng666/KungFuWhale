@@ -6,6 +6,31 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
+### Added
+
+- **`csdn-release-article` built-in skill** — drafts or rewrites Chinese CSDN release articles
+  in Markdown, blending past coverage with new release demos, runnable examples, verified media
+  and light humor when requested.
+- **Relationship cardinality in the Data Manager map** — every table link now reports how its two
+  ends relate: one-to-one, one-to-many, many-to-one or many-to-many. The map draws crow's-foot
+  caps (a bar for one, a three-pronged foot for many), places fixed-size `1:1` / `1→N` / `N→1` /
+  `N:M` pills beside each curve, adds a cardinality legend with live counts and a reading-direction
+  switch, and keeps the pills legible while the map is zoomed. The details panel explains each
+  edge, the unique-key evidence behind a one-to-one link, and the junction table behind an `N:M`
+  bridge. Junction detection derives a many-to-many relationship when a composite-key table links
+  two or more tables.
+
+### Changed
+
+- **Insurance demo** — the distribution database gains a `product_channels` junction table
+  (24 product × channel rows), taking the demo to 12 tables, 18 key links and one many-to-many
+  bridge. Demo databases regenerate automatically on the next launch.
+- **Installer and docs** — the installer now ships all 18 built-in skills, including
+  `csdn-release-article`; README badges, the relationship-map screenshots and the installer guide
+  point at v0.6.0.
+
 ## [0.5.1] - 2026-12-07
 
 ### Added

@@ -4,11 +4,15 @@
 The Data Manager needs more than the per-source schema endpoint: it shows every
 database side by side, counts rows, and draws table relationships that cross
 database boundaries.  SQLite cannot enforce (or often even declare) foreign
-keys between separate files, so this module combines two signals:
+keys between separate files, so this module combines these signals:
 
-* declared ``FOREIGN KEY`` constraints inside one database, and
+* declared ``FOREIGN KEY`` constraints inside one database,
 * primary-key matches across (and inside) databases, reported as *inferred*
-  links with a confidence score and the evidence that produced them.
+  links with a confidence score and the evidence that produced them, and
+* single-column ``UNIQUE`` indexes (or a single-column primary key) on either
+  end, which decide whether a link is one-to-one, one-to-many, many-to-one or
+  many-to-many.  A composite-key table whose key columns reference two
+  different tables becomes a many-to-many bridge.
 
 Everything is read-only.  Local SQLite files are opened with ``mode=ro`` and
 row counts are interrupted after a short budget so a huge table cannot block
@@ -80,6 +84,8 @@ def _normalize_table(table, row_count=None):
             "nullable": col.get("nullable"),
             "pk": bool(col.get("pk")),
         }
+        if col.get("unique"):
+            item["unique"] = True
         fk = col.get("fk")
         if isinstance(fk, dict) and fk.get("ref_table"):
             item["fk"] = {
@@ -289,6 +295,32 @@ def _relationship_id(from_info, to_info):
     return "rel_" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
+def _unique_columns(table):
+    """Columns that are unique on their own (single PK or a UNIQUE index)."""
+    columns = table.get("columns") or []
+    primary = [col.get("name") for col in columns if col.get("pk")]
+    unique = set(primary) if len(primary) == 1 else set()
+    for col in columns:
+        if col.get("unique"):
+            unique.add(col.get("name"))
+    return unique
+
+
+def _end_multiplicity(table, column):
+    """Return ``one`` or ``many`` for one side of a relationship."""
+    return "one" if column in _unique_columns(table) else "many"
+
+
+def _cardinality(from_end, to_end):
+    if from_end == "one" and to_end == "one":
+        return "one-to-one"
+    if from_end == "one":
+        return "one-to-many"
+    if to_end == "one":
+        return "many-to-one"
+    return "many-to-many"
+
+
 def _relation(source_db, source_table, source_column, target_db, target_table, target_column,
               kind, confidence, cross_database):
     from_info = {
@@ -307,11 +339,16 @@ def _relation(source_db, source_table, source_column, target_db, target_table, t
         "tableKey": _table_key(target_db.get("sourceId"), target_table),
         "column": target_column,
     }
+    from_end = _end_multiplicity(source_table, source_column)
+    to_end = _end_multiplicity(target_table, target_column)
     return {
         "id": _relationship_id(from_info, to_info),
         "kind": kind,
         "confidence": round(float(confidence), 2),
         "crossDatabase": bool(cross_database),
+        "cardinality": _cardinality(from_end, to_end),
+        "fromEnd": from_end,
+        "toEnd": to_end,
         "from": from_info,
         "to": to_info,
     }
@@ -366,17 +403,20 @@ def _infer_relationships(databases):
                 add(_relation(db, table, col["name"], db, target, target_col["name"],
                               "foreign_key", 1.0, False))
 
-    # Primary-key index powers both inferred links and shared dimensions.
-    pk_index = {}
+    # Unique keys index powers both inferred links and shared dimensions.  A
+    # column that is only one part of a composite primary key is not unique on
+    # its own, so it must not become a one-to-one shared key.
+    key_index = {}
     for db in databases:
         for table in db.get("tables") or []:
+            unique = _unique_columns(table)
             for col in table.get("columns") or []:
-                if not col.get("pk"):
+                if col.get("name") not in unique:
                     continue
                 key = _norm(col.get("name"))
                 if not _plausible_key(key):
                     continue
-                pk_index.setdefault(key, []).append({
+                key_index.setdefault(key, []).append({
                     "db": db, "table": table, "column": col, "key": key,
                 })
 
@@ -386,16 +426,20 @@ def _infer_relationships(databases):
         for r in relationships
     }
 
-    # 1) Non-key columns that match a primary key in another (or the same) DB.
+    # 1) Non-key columns — or columns that are only one part of a composite
+    #    primary key — that match a unique key in another (or the same) DB.
+    #    The composite-PK allowance is what lets a bridge table without
+    #    declared foreign keys become a many-to-many link.
     for db in databases:
         for table in db.get("tables") or []:
+            unique = _unique_columns(table)
             for col in table.get("columns") or []:
-                if col.get("pk") or col.get("fk"):
+                if col.get("fk") or (col.get("pk") and col.get("name") in unique):
                     continue
                 key = _norm(col.get("name"))
                 if not _plausible_key(key):
                     continue
-                anchors = [a for a in pk_index.get(key, []) if a["table"].get("name") != table.get("name")]
+                anchors = [a for a in key_index.get(key, []) if a["table"].get("name") != table.get("name")]
                 if not anchors:
                     continue
                 anchors.sort(key=lambda a: (-_anchor_score(a, db, table, key), a["db"].get("sourceId")))
@@ -412,9 +456,9 @@ def _infer_relationships(databases):
                 add(_relation(db, table, col["name"], target_db, target_table,
                               target_column["name"], "inferred", confidence, cross))
 
-    # 2) The same natural key is the primary key of two databases.  This links
-    #    shared dimensions such as a product catalogue and a target table.
-    for key, anchors in pk_index.items():
+    # 2) The same natural key is unique in two databases.  This links shared
+    #    dimensions such as a product catalogue and a target table.
+    for key, anchors in key_index.items():
         if len(anchors) < 2:
             continue
         ordered = sorted(anchors, key=lambda a: (a["db"].get("sourceId"), a["table"].get("name")))
@@ -429,6 +473,76 @@ def _infer_relationships(databases):
                           anchor["db"], anchor["table"], anchor["column"]["name"],
                           "shared_key", 0.7, True))
     return relationships
+
+
+def _junction_relationships(databases, relationships):
+    """Derive many-to-many links from classic junction tables.
+
+    A junction table is recognised when at least two columns of its composite
+    primary key are also relationship sources and those links point at two or
+    more different tables.  Extra partition or audit columns in the key are
+    allowed.  This keeps fact tables (which have their own surrogate key) out
+    of the result while still surfacing a product x channel or student x course
+    bridge as ``N:M``.
+    """
+    outgoing = {}
+    for rel in relationships:
+        outgoing.setdefault(rel["from"]["tableKey"], []).append(rel)
+    derived = []
+    for db in databases:
+        for table in db.get("tables") or []:
+            primary = list(table.get("primaryKey") or [])
+            if len(primary) < 2:
+                continue
+            table_key = _table_key(db.get("sourceId"), table)
+            by_column = {}
+            for rel in outgoing.get(table_key, []):
+                if rel["from"]["column"] in primary:
+                    by_column.setdefault(rel["from"]["column"], rel)
+            if len(by_column) < 2:
+                continue
+            targets = {}
+            for rel in by_column.values():
+                if rel["to"]["tableKey"] == table_key:
+                    continue
+                targets.setdefault(rel["to"]["tableKey"], rel)
+            if len(targets) < 2:
+                continue
+            ordered = sorted(
+                targets.values(),
+                key=lambda rel: (rel["to"].get("databaseId") or "", rel["to"].get("tableKey") or ""),
+            )
+            for index, first in enumerate(ordered):
+                for second in ordered[index + 1:]:
+                    via = {
+                        "databaseId": db.get("sourceId"),
+                        "databaseName": db.get("name"),
+                        "schema": table.get("schema") or "",
+                        "table": table.get("name"),
+                        "tableKey": table_key,
+                        "columns": [first["from"]["column"], second["from"]["column"]],
+                        "primaryKey": primary,
+                    }
+                    raw = "junction|%s|%s.%s|%s.%s" % (
+                        table_key,
+                        first["to"]["tableKey"], first["from"]["column"],
+                        second["to"]["tableKey"], second["from"]["column"],
+                    )
+                    derived.append({
+                        "id": "rel_" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12],
+                        "kind": "junction",
+                        "confidence": round(min(first["confidence"], second["confidence"]), 2),
+                        "crossDatabase": first["to"].get("databaseId") != second["to"].get("databaseId"),
+                        "cardinality": "many-to-many",
+                        "fromEnd": "many",
+                        "toEnd": "many",
+                        "from": first["to"],
+                        "to": second["to"],
+                        "via": via,
+                    })
+                    if len(relationships) + len(derived) >= MAX_CATALOG_RELATIONSHIPS:
+                        return derived
+    return derived
 
 
 def build_catalog(sources):
@@ -446,9 +560,17 @@ def build_catalog(sources):
         databases.append(db)
 
     relationships = _infer_relationships(databases)
+    relationships.extend(_junction_relationships(databases, relationships))
     explicit = [r for r in relationships if r["kind"] == "foreign_key"]
     inferred = [r for r in relationships if r["kind"] == "inferred"]
     shared = [r for r in relationships if r["kind"] == "shared_key"]
+    junctions = [r for r in relationships if r["kind"] == "junction"]
+    cardinality = {
+        "oneToOne": len([r for r in relationships if r.get("cardinality") == "one-to-one"]),
+        "oneToMany": len([r for r in relationships if r.get("cardinality") == "one-to-many"]),
+        "manyToOne": len([r for r in relationships if r.get("cardinality") == "many-to-one"]),
+        "manyToMany": len([r for r in relationships if r.get("cardinality") == "many-to-many"]),
+    }
     return {
         "ok": True,
         "databases": databases,
@@ -461,7 +583,9 @@ def build_catalog(sources):
             "explicitCount": len(explicit),
             "inferredCount": len(inferred),
             "sharedKeyCount": len(shared),
+            "junctionCount": len(junctions),
             "crossDatabaseCount": len([r for r in relationships if r.get("crossDatabase")]),
+            "cardinality": cardinality,
         },
         "warnings": warnings,
         "truncated": len(sources) > MAX_CATALOG_SOURCES,

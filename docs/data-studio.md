@@ -16,7 +16,7 @@ keeps its work in the active working folder under `.kungfu-studio/`.
 | Workspace | Capabilities |
 | --- | --- |
 | **SQL Editor** | Syntax-highlighted, schema-aware editor; run a statement or selection; history; CSV export; automatic visual; AI-generated, fixed and explained SQL. |
-| **Data Manager** | A database-tool style browser for every source: expandable database/table/column tree, read-only row grid with sorting, type-aware per-column filters (contains, equals, comparisons, between, empty; match all/any; type-ahead distinct-value dropdowns), paging and CSV export, schema and key details, plus a cross-database relationship map with declared and inferred links. Any filtered view can be previewed as SQL and opened as a new saved query. |
+| **Data Manager** | A database-tool style browser for every source: expandable database/table/column tree, read-only row grid with sorting, type-aware per-column filters (contains, equals, comparisons, between, empty; match all/any; type-ahead distinct-value dropdowns), paging and CSV export, schema and key details, plus a cross-database relationship map with declared and inferred links. The map uses crow's-foot cardinality — one-to-one, one-to-many, many-to-one and many-to-many, with many-to-many bridges detected through junction tables. Any filtered view can be previewed as SQL and opened as a new saved query. |
 | **Pivot Table** | Excel-style rows, columns, measures and filters; sum / average / count / distinct / min / max; heatmap, totals, number formats; AI configuration. |
 | **Pivot Chart** | Twenty chart types — column, bar, stacked, 100% stacked, combo, line, area, waterfall, pie, donut, treemap, funnel, histogram, box plot, heatmap, scatter, bubble, radar, gauge and Sankey; linked to a pivot table or driven by its own query; crosshair tooltips, drag-to-zoom, click-to-hide legends, palettes, number formats, sorting, conditional formatting, PNG / SVG export. |
 | **Dashboard** | Linked pivots, charts, KPI cards and notes on a customisable canvas: 12 / 16 / 24-column grid or freeform, eight-way resize, per-widget styling, undo/redo, width preview and presentation mode; AI layout; HTML / print-to-PDF export. |
@@ -38,9 +38,10 @@ loads a temporary, self-contained insurance-sales workspace:
 - a deterministic SQLite dataset with 1,440 rows covering 12 months, six product lines, five
   regions and four channels, plus a product-target table;
 - four linked SQLite databases — sales, customer 360, distribution master and service operations —
-  with 11 tables and 16 key links (13 across databases), so the Data Manager has a realistic map
-  on first run. Declared foreign keys are drawn solid; links inferred from matching primary-key
-  names are dashed;
+  with 12 tables, 18 key links (13 across databases) and a product × channel junction table, so the
+  Data Manager has a realistic map on first run. Declared foreign keys are drawn solid; links
+  inferred from matching primary-key names are dashed; every edge carries a crow's-foot cardinality
+  label (`1:1`, `1→N`, `N→1` or `N:M`), and the junction table adds one many-to-many bridge;
 - seven saved queries for KPIs, product profitability, region/channel performance, retention,
   target gaps and channel efficiency;
 - three pivots (product × month premium, loss ratio by region × channel, new vs renewal by
@@ -55,13 +56,20 @@ launch.
 Open **Data Manager → Relationships** to explore the demo map, or **Browse** to read any table.
 The guided tour opens this map automatically at step 8.
 
+The cardinality bar above the map labels all four relationship shapes and shows how many links of
+each kind exist. Every edge gets a crow's-foot cap at both ends (a bar for **one**, a three-pronged
+foot for **many**) and a fixed-size `1:1`, `1→N`, `N→1` or `N:M` pill placed beside the curve. Use
+the **swap** control to read the same links as one-to-many or many-to-one; select a table or a pill
+to see the keys, unique-key evidence and — for an `N:M` bridge — the junction table and its two
+join columns in the details panel.
+
 <table>
   <tr>
     <td width="50%" align="center"><img src="assets/studio-sql-en.jpg" alt="SQL Editor"><br/><sub><b>SQL Editor</b></sub></td>
     <td width="50%" align="center"><img src="assets/studio-data-en.jpg" alt="Data Manager browsing a table"><br/><sub><b>Data Manager → Browse</b></sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="assets/studio-relations-en.jpg" alt="Cross-database relationship map"><br/><sub><b>Data Manager → Relationships</b></sub></td>
+    <td align="center"><img src="assets/studio-relations-en.jpg" alt="Cross-database relationship map with cardinality"><br/><sub><b>Data Manager → Relationships</b></sub></td>
     <td align="center"><img src="assets/studio-pivot-en.jpg" alt="Pivot table with heatmap"><br/><sub><b>Pivot Table</b></sub></td>
   </tr>
   <tr>

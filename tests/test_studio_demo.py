@@ -12,7 +12,7 @@ def test_demo_generates_full_workspace(tmp_path):
 
     assert data["rowCount"] == 1440
     assert len(state["sources"]) == 4
-    assert [source["tableCount"] for source in state["sources"]] == [2, 4, 3, 2]
+    assert [source["tableCount"] for source in state["sources"]] == [2, 4, 4, 2]
     assert all(Path(path).is_file() for path in data["dbPaths"].values())
     assert len(state["queries"]) == 7
     assert len(state["pivots"]) == 3
@@ -39,6 +39,15 @@ def test_demo_generates_full_workspace(tmp_path):
             assert widget["refId"] in pivot_ids
         if widget["type"] == "chart":
             assert widget["refId"] in chart_ids
+
+    # The distribution database carries the many-to-many product x channel bridge.
+    dist = sqlite3.connect(data["dbPaths"]["distribution"])
+    try:
+        assert dist.execute("SELECT COUNT(*) FROM product_channels").fetchone()[0] == 24
+        assert dist.execute("SELECT COUNT(*) FROM product_catalog").fetchone()[0] == 6
+        assert dist.execute("SELECT COUNT(*) FROM channels").fetchone()[0] == 4
+    finally:
+        dist.close()
 
     analysis = state["analyses"][0]
     assert len(analysis["sections"]) == 6

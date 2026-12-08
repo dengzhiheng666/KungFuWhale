@@ -936,8 +936,8 @@ or skip.
 - One question per call, the most blocking one first. Related follow-ups come after the answer.
 - Offer 2-4 concrete options, put the recommended one first and mark it "(recommended)" with a
   short consequence. Leave room for a typed answer.
-- Keep it short and specific: "Which version should this release use: 0.5.1 (recommended),
-  0.6.0 or 1.0.0?" beats "How should I handle versioning?"
+- Keep it short and specific: "Which version should this release use: 0.6.0 (recommended),
+  0.7.0 or 1.0.0?" beats "How should I handle versioning?"
 - Ask in the tool, not in plain text, so the answer is captured.
 
 ## 5. After the answer
@@ -1257,6 +1257,87 @@ chain steps in one command.
 """
 
 
+CSDN_RELEASE_ARTICLE_SKILL = """---
+name: csdn-release-article
+description: Draft or rewrite a Simplified Chinese CSDN release article in Markdown. Blend older coverage with verified updates, runnable demos, media and light humor when requested. (中文：写或重写 CSDN 中文发布稿，融合旧文与新版实战，按需加一点幽默。)
+when_to_use: The user asks for a CSDN release post, a more engaging rewrite, or a longer article that incorporates an earlier post.
+---
+
+# CSDN release article
+
+**Tools in this app:** `ask_user`, `load_skill`, `glob`, `grep`, `read_file`, `write_file`,
+`edit_file`, `run_command`, `web_fetch`, `web_search`.
+
+## 1. Establish the release facts
+- Establish the target version from the request, version metadata, git tags, changelog and
+  release notes. Check the actual feature guide or implementation for limits, requirements,
+  UI labels and the easiest demo path. Separate what debuted in an earlier release, what
+  shipped in the target release and what is still unreleased. Ask only if a material gap
+  remains (see `clarify-before-acting`).
+- When combining articles, read the current draft and fetch the supplied previous post.
+  If the site blocks a fetch, search by exact title or URL and use relevant indexed
+  excerpts or text the user supplied. Cross-check facts with release docs or code, flag
+  material gaps and never claim to have read the full page if only excerpts were available.
+  Paraphrase and link the original rather than pasting it.
+- Keep the older post's useful demos, not stale claims. Verify counts, supported formats,
+  privacy, API requirements, prices, runtimes and installer availability. Label historical
+  timings and costs as one run, not a guarantee or a measurement of the new version.
+
+## 2. Build a narrative in Chinese
+- Put the product, release and a concrete payoff in the headline. Open with a recognizable
+  frustration or contrast rather than a feature list. Add a cover and links to short demo
+  recordings near the top when available.
+- For a short post, lead with one reproducible result. For a long-form rewrite, give the
+  classic demo and the new headline feature distinct jobs: the first shows what the
+  product already did well; the second shows what has changed. Organize sections around
+  what the reader wants to do. Put secondary features, setup and FAQs after the demos
+  so the post stands on its own without turning into a manual.
+- Match the requested tone. When humor is wanted, joke about recognizable developer
+  friction, such as 'it works on my machine' or versioned 'final' files, not about users.
+  Keep the jokes brief and the technical claims plain. End with a low-friction action
+  and one specific question readers can answer.
+- Use actual UI labels and copyable prompts, SQL or commands. Show what a successful result
+  looks like and what it does not prove. For example, a screenshot proves what was visible,
+  not that a control worked. A share chart shows composition, not contribution to growth.
+- When Data Studio is a headline feature, show the path from data sources and relationships
+  through read-only SQL, pivots, charts, dashboards and reports to an automation runbook.
+  Use the built-in demo when available. Separate keyless exploration from paid AI calls,
+  exporting an existing report from drafting new analysis, and window-open scheduling from
+  a background service. Cover coding, interactive browser verification, voice and
+  recording/composition separately when relevant; do not imply generative video or offline AI.
+- Put constraints next to the relevant claims, and include a quick-start path and verified
+  download/docs links. Do not make readers dig through an FAQ to find an important limitation.
+
+## 3. Show, then verify
+- Use a fenced `mermaid` block with `graph TD`, short quoted labels and a few meaningful
+  nodes. Prefer a vertical layout for mobile and summarize the flow in nearby prose.
+- Reuse current, public demo screenshots with descriptive alt text and captions that explain
+  what to look for. Use ordinary Markdown images and link longer recordings as MP4s.
+  Distinguish real captures from illustrations, and never expose private paths, keys or data.
+  For requested new media, see `app-demo-recording` and `hero-image-composition`.
+- Use stable public HTTPS links; pin assets to the release tag when available. Check that
+  they open the intended page or file without signing in. A successful status alone does
+  not prove that a link serves an image, video or installer. If an asset isn't public, tell
+  the user what needs uploading instead of guessing a URL or uploading it yourself.
+- Run the exact examples shown in the draft on isolated demo data when practical, using
+  the product's real query path for SQL. Check the output, units and interpretation against
+  the article. Say what was not tested instead of presenting an illustrative example as
+  measured evidence. Explain when a one-off example (such as a fixed date filter) needs
+  adapting before it can be scheduled.
+
+## 4. Deliver an editable draft
+- Update the requested draft in place when rewriting it, or create a UTF-8 `.md` file
+  following the repo's convention (for example, `docs/csdn-vX.Y.Z.md`). Preserve reference
+  posts unless the user asks to edit them.
+- Re-read the draft: check the title, Chinese wording, claims, commands, links, code fences,
+  captions and diagram. If CSDN preview is unavailable, say so and ask the user to preview
+  image and Mermaid rendering before publishing.
+- Return the file path, headline and what was verified. Include a short share blurb if
+  requested. Do not publish the post, upload assets or change release tags or installers
+  as part of drafting.
+"""
+
+
 # Folder name -> SKILL.md text, in display order (skill-creator stays first).
 BUILTIN_SKILLS = {
     "skill-creator": SKILL_CREATOR_SKILL,
@@ -1276,4 +1357,5 @@ BUILTIN_SKILLS = {
     "app-demo-recording": APP_DEMO_RECORDING_SKILL,
     "hero-image-composition": HERO_IMAGE_COMPOSITION_SKILL,
     "windows-powershell-pitfalls": WINDOWS_POWERSHELL_PITFALLS_SKILL,
+    "csdn-release-article": CSDN_RELEASE_ARTICLE_SKILL,
 }

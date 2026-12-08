@@ -1259,13 +1259,16 @@ def _add_table(acc, schema_name, table_name, table_type="TABLE"):
     return acc["tables"][key]
 
 
-def _add_column(acc, table, name, data_type="", nullable=None, pk=False, fk=None, position=None):
+def _add_column(acc, table, name, data_type="", nullable=None, pk=False, fk=None, position=None,
+                unique=False):
     if table is None or not name:
         return
     if acc["columnCount"] >= MAX_SCHEMA_COLUMNS:
         acc["truncated"] = True
         return
     col = {"name": str(name), "type": str(data_type or ""), "nullable": nullable, "pk": bool(pk)}
+    if unique:
+        col["unique"] = True
     if fk:
         col["fk"] = fk
     if position is not None:
@@ -1296,6 +1299,7 @@ def _schema_sqlite(path):
         for name, table_type in cur.fetchall():
             table = _add_table(acc, "main", name, table_type)
             fk_map = {}
+            unique_columns = set()
             try:
                 fk_cur = conn.cursor()
                 fk_cur.execute("PRAGMA foreign_key_list(%s)" % _quote_ident(name))
@@ -1304,10 +1308,30 @@ def _schema_sqlite(path):
             except Exception:
                 pass
             try:
+                # Single-column UNIQUE indexes tell the catalogue whether a
+                # foreign-key column is one-to-one with its target.  Composite
+                # or partial indexes do not make any one column unique.
+                idx_cur = conn.cursor()
+                idx_cur.execute("PRAGMA index_list(%s)" % _quote_ident(name))
+                for idx in idx_cur.fetchall():
+                    if len(idx) < 3 or not idx[2]:
+                        continue
+                    if len(idx) > 4 and idx[4]:
+                        continue
+                    info_cur = conn.cursor()
+                    info_cur.execute("PRAGMA index_info(%s)" % _quote_ident(idx[1]))
+                    indexed = [row[2] for row in info_cur.fetchall() if row[2] is not None]
+                    info_cur.close()
+                    if len(indexed) == 1:
+                        unique_columns.add(indexed[0])
+            except Exception:
+                pass
+            try:
                 col_cur = conn.cursor()
                 col_cur.execute("PRAGMA table_info(%s)" % _quote_ident(name))
                 for row in col_cur.fetchall():
-                    _add_column(acc, table, row[1], row[2], not bool(row[3]), bool(row[5]), fk_map.get(row[1]), row[0])
+                    _add_column(acc, table, row[1], row[2], not bool(row[3]), bool(row[5]),
+                                fk_map.get(row[1]), row[0], row[1] in unique_columns)
             except Exception:
                 pass
         return _finish_schema(acc), acc["truncated"]
