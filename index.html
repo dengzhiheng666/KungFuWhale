@@ -4328,7 +4328,7 @@
           <ul>
             <li data-i18n="guide.s3Plan">Plan — read-only exploration and planning.</li>
             <li data-i18n="guide.s3Ask">Ask — confirms before writing files or running commands.</li>
-            <li data-i18n="guide.s3Agent">Agent — full auto-approve; runs everything.</li>
+            <li data-i18n="guide.s3Agent">Agent — auto-approves tools and commands; desktop apps still ask for access.</li>
           </ul>
         </div>
         <div class="guide-section">
@@ -4417,7 +4417,7 @@
     <div class="modal welcome-modal">
       <div class="welcome-hero"><img class="whale-icon" src="/whale-logo.svg" alt=""></div>
       <h2 class="welcome-title" id="welcomeTitle">欢迎！</h2>
-      <p class="welcome-intro" data-i18n="onboard.welcomeIntro">武鲸 —— 你的 DeepSeek 编程搭档：会思考、能改代码、会联网查证；支持 Plan 只读规划、Ask 动手前确认、Agent 全自动三种模式。拳拳到肉，招招到位。</p>
+      <p class="welcome-intro" data-i18n="onboard.welcomeIntro">武鲸 —— 你的 DeepSeek 编程搭档：会思考、能改代码、会联网查证；支持 Plan 只读规划、Ask 动手前确认、Agent 自动执行（桌面应用单独授权）三种模式。拳拳到肉，招招到位。</p>
       <p class="welcome-tip" id="welcomeFolderHint" hidden data-i18n="onboard.folderTip">Tip: choose a working folder from the top-left before starting an agent task.</p>
       <div class="key-modal-actions">
         <button class="btn primary" id="welcomeStart" data-i18n="onboard.start">开始使用</button>
@@ -4952,7 +4952,7 @@
     "onboard.keyText": { en: "No valid DeepSeek API key detected. Get one from the official platform, then fill it in Settings." },
     "onboard.openSettings": { en: "Open settings" },
     "onboard.welcomeTitle": { en: "Welcome, {name}!" },
-    "onboard.welcomeIntro": { en: "Kung Fu Whale — your DeepSeek coding partner. It reasons, edits code, verifies online, and works in Plan (read-only), Ask (confirm first) or Agent (fully automatic) mode. Every move counts." },
+    "onboard.welcomeIntro": { en: "Kung Fu Whale — your DeepSeek coding partner. It reasons, edits code, verifies online, and works in Plan (read-only), Ask (confirm first) or Agent (automatic, with per-app desktop approval) mode. Every move counts." },
     "onboard.folderTip": { en: "Tip: choose a working folder from the top-left before starting an agent task." },
     "onboard.start": { en: "Get started" },
     "context.system": { en: "System prompt" },
@@ -5141,7 +5141,7 @@
     "settings.continueHint": { en: "When a reply hits the output token limit, the app continues it in smaller pieces (up to this many rounds) instead of ending with a truncated answer." },
     "settings.readLimitHint": { en: "The largest file the editor / agent may open at once, to avoid freezing on huge files." },
     "settings.agentMaxItersHint": { en: "How many verify-and-fix rounds the agent may run before stopping." },
-    "settings.modelHint": { en: "deepseek-flash — fast, vision-capable, 1M context. deepseek-v4-pro — higher capability, 1M context, no native vision (images are read via OCR). Auto — Pro plans the task and routes each phase to Pro or Flash, delegating images/documents to Flash. All support thinking (default) and tool calling." },
+    "settings.modelHint": { en: "deepseek-flash — fast, vision-capable, 1M context, and Computer Use (CUA) for desktop apps. deepseek-v4-pro — higher capability, 1M context, no native vision (images are read via OCR). Auto — Pro plans the task and routes each phase to Pro or Flash, delegating images/documents and CUA to Flash. All support thinking (default) and tool calling." },
     "settings.thinkingLevelHint": { en: "How deeply the model reasons before answering. Low = fastest; High = balanced (DeepSeek also maps medium/xhigh here); Max = deepest reasoning, slowest." },
     "settings.editChunkHint": { en: "Big files are written piece by piece; the size shrinks automatically when a piece fails." },
     "theme.menu": { en: "Theme" },
@@ -5175,7 +5175,7 @@
     "guide.s3ModelText": { en: "Flash (fast, native vision), V4 Pro (stronger, images via OCR) or Auto (Pro plans, Pro/Flash phases)." },
     "guide.s3Plan": { en: "Plan — read-only exploration and planning." },
     "guide.s3Ask": { en: "Ask — confirms before writing files or running commands." },
-    "guide.s3Agent": { en: "Agent — full auto-approve; runs everything." },
+    "guide.s3Agent": { en: "Agent — auto-approves tools and commands; desktop apps still ask for access." },
     "guide.s4Title": { en: "4 · Key features" },
     "guide.s4a": { en: "Live per-second stats: time, cost, balance, tokens and speed." },
     "guide.s4b": { en: "Attachments and # references: images / PDF / Word / PowerPoint / text; type # to reference workspace files and / to call a skill." },
@@ -5192,7 +5192,7 @@
     "tour.s2.title": { en: "Work inside a folder" },
     "tour.s2.body": { en: "Choose a working folder from the folder panel. The agent can read and write only inside it, and every file edit stays reviewable." },
     "tour.s3.title": { en: "Pick a model and mode" },
-    "tour.s3.body": { en: "Flash responds fastest; V4 Pro is stronger; Auto routes phases automatically. Plan is read-only, Ask confirms changes, Agent runs end to end." },
+    "tour.s3.body": { en: "Flash responds fastest; V4 Pro is stronger; Auto routes phases automatically. Plan is read-only, Ask confirms changes, Agent runs end to end (desktop apps still need approval)." },
     "tour.s4.title": { en: "One rail for every workspace" },
     "tour.s4.body": { en: "Workspace, Data Studio and the insurance demo live in this rail. Data Studio bundles SQL, pivots, charts, dashboards, AI reports and automations." },
     "tour.s5.title": { en: "Theme, language and settings" },
@@ -5356,7 +5356,7 @@
     "header.toggle": { en: "Toggle panel" },
     "header.newChat": { en: "New chat" },
     "empty.title": { en: "Start a new coding task" },
-    "empty.desc": { en: "Describe your needs below. Pick Flash / V4 Pro / Auto and a Plan / Ask / Agent mode; attach files or type # to reference workspace files, and type / to call a skill. The Agent can edit, test and visually verify your app inside the working folder." },
+    "empty.desc": { en: "Describe your needs below. Pick Flash / V4 Pro / Auto and a Plan / Ask / Agent mode; attach files or type # to reference workspace files, and type / to call a skill. The Agent can edit, test and visually verify your app, and with Flash/Auto it can operate approved desktop apps with Computer Use (CUA)." },
     "scroll.down": { en: "Back to bottom" },
     "composer.ph": { en: "Describe your coding needs…" },
     "composer.agent": { en: "Agent" },
@@ -5499,6 +5499,9 @@
     "cmd.kind.install_packages": { en: "Install packages" },
     "cmd.kind.run_command": { en: "Run command" },
     "cmd.kind.run_tests": { en: "Run tests" },
+    "cmd.kind.cua_app": { en: "App access" },
+    "cua.accessTitle": { en: "Application access" },
+    "cua.allow": { en: "Allow app" },
     "cmd.approved": { en: "Approved" },
     "cmd.denied": { en: "Denied" },
     "cmd.fail": { en: "Failed to submit approval: " },
@@ -5547,6 +5550,7 @@
     "code.copyFail": { en: "Copy failed" },
     "chat.thinking": { en: "Thinking" },
     "chat.thinkingLoading": { en: "Thinking…" },
+    "chat.screenshots": { en: "Screenshots" },
     "chat.process": { en: "Process" },
     "chat.processRunning": { en: "Running" },
     "chat.processDone": { en: "Completed" },
@@ -5562,6 +5566,7 @@
     "vt.failed": { en: "Issues found" },
     "vt.waiting": { en: "Waiting for screenshots…" },
     "vt.shots": { en: "Visual test screenshots" },
+    "cua.shots": { en: "Computer use screenshots" },
     "vt.openImage": { en: "Click to view full image" },
     "image.openFull": { en: "Open full size" },
     "chat.step": { en: "Step" },
@@ -5814,7 +5819,7 @@
     "onboard.keyText": "未检测到有效的 DeepSeek API 密钥。请前往官方平台获取密钥后，在设置中填写。",
     "onboard.openSettings": "打开设置",
     "onboard.welcomeTitle": "欢迎，{name}！",
-    "onboard.welcomeIntro": "武鲸 —— 你的 DeepSeek 编程搭档：会思考、能改代码、会联网查证；支持 Plan 只读规划、Ask 动手前确认、Agent 全自动三种模式。拳拳到肉，招招到位。",
+    "onboard.welcomeIntro": "武鲸 —— 你的 DeepSeek 编程搭档：会思考、能改代码、会联网查证；支持 Plan 只读规划、Ask 动手前确认、Agent 自动执行（桌面应用单独授权）三种模式。拳拳到肉，招招到位。",
     "onboard.folderTip": "提示：开始 Agent 任务前，请先在左上角选择工作文件夹。",
     "onboard.start": "开始使用",
     "context.system": "系统提示词",
@@ -5997,7 +6002,7 @@
     "settings.readLimitHint": "编辑器 / Agent 单次最多打开的文件大小，避免超大文件卡死。",
     "settings.agentMaxIters": "Agent 最大尝试次数",
     "settings.agentMaxItersHint": "Agent 在停止前最多进行多少轮「验证-修复」。",
-    "settings.modelHint": "deepseek-flash — 快速、支持图像理解、1M 上下文。deepseek-v4-pro — 能力更强、1M 上下文，但没有原生视觉（图片改用 OCR 读取）。Auto — Pro 负责规划并把每个阶段路由给 Pro 或 Flash，图片/文档交给 Flash。三者均支持思考模式（默认）与工具调用。",
+    "settings.modelHint": "deepseek-flash — 快速、支持图像理解与桌面电脑操作（CUA）、1M 上下文。deepseek-v4-pro — 能力更强、1M 上下文，但没有原生视觉（图片改用 OCR 读取）。Auto — Pro 负责规划并把每个阶段路由给 Pro 或 Flash，图片/文档与 CUA 交给 Flash。三者均支持思考模式（默认）与工具调用。",
     "settings.thinkingLevelHint": "模型回答前思考的深度。低 = 最快；高 = 均衡（DeepSeek 也会把 medium/xhigh 映射到高）；最高 = 最深推理，最慢。",
     "settings.editChunk": "大文件分块编辑块大小（字符）",
     "settings.editChunkHint": "大文件会分块写入；当某块失败时会自动缩小块大小。",
@@ -6135,7 +6140,7 @@
     "header.toggle": "切换面板",
     "header.newChat": "新建对话",
     "empty.title": "开始一个新的编程任务",
-    "empty.desc": "在下方描述你的编程需求。可选择 Flash / V4 Pro / Auto 与 Plan / Ask / Agent 模式，拖入附件、输入 # 引用工作区文件或输入 / 调用技能；Agent 可在工作文件夹内编辑、测试并做视觉验证。",
+    "empty.desc": "在下方描述你的编程需求。可选择 Flash / V4 Pro / Auto 与 Plan / Ask / Agent 模式，拖入附件、输入 # 引用工作区文件或输入 / 调用技能；Agent 可在工作文件夹内编辑、测试并做视觉验证，使用 Flash / Auto 时还可通过电脑操作（CUA）操作已授权的桌面应用。",
     "scroll.down": "回到底部",
     "composer.ph": "描述你的编程需求…",
     "composer.agent": "Agent",
@@ -6278,6 +6283,9 @@
     "cmd.kind.install_packages": "安装依赖包",
     "cmd.kind.run_command": "运行命令",
     "cmd.kind.run_tests": "运行测试",
+    "cmd.kind.cua_app": "应用授权",
+    "cua.accessTitle": "应用访问授权",
+    "cua.allow": "允许该应用",
     "cmd.approved": "已批准",
     "cmd.denied": "已拒绝",
     "cmd.fail": "提交审批失败：",
@@ -6326,6 +6334,7 @@
     "code.copyFail": "复制失败",
     "chat.thinking": "思考",
     "chat.thinkingLoading": "思考中…",
+    "chat.screenshots": "截图",
     "chat.process": "进程",
     "chat.processRunning": "运行中",
     "chat.processDone": "已完成",
@@ -6341,6 +6350,7 @@
     "vt.failed": "发现问题",
     "vt.waiting": "等待截图…",
     "vt.shots": "视觉测试截图",
+    "cua.shots": "电脑操作截图",
     "vt.openImage": "点击查看完整图片",
     "image.openFull": "查看大图",
     "chat.step": "步骤",
@@ -6590,7 +6600,7 @@
     "guide.s3ModelText": "Flash（快速、原生视觉）、V4 Pro（更强，图片经 OCR）或 Auto（Pro 规划 + Pro/Flash 阶段）。",
     "guide.s3Plan": "计划（Plan）——只读探索与规划。",
     "guide.s3Ask": "询问（Ask）——写文件/运行命令前先征求同意。",
-    "guide.s3Agent": "Agent —— 全部自动批准并执行。",
+    "guide.s3Agent": "Agent —— 工具与命令自动批准；桌面应用仍需授权。",
     "guide.s4Title": "4 · 主要功能",
     "guide.s4a": "每秒实时统计：用时、费用、余额、tokens 与速度。",
     "guide.s4b": "附件与引用：图片、PDF、Word、PowerPoint、文本；输入 # 引用工作区文件，输入 / 调用技能。",
@@ -6607,7 +6617,7 @@
     "tour.s2.title": "在文件夹中工作",
     "tour.s2.body": "在文件夹面板中选择工作文件夹。Agent 只能在该文件夹内读写，所有文件修改都可审查。",
     "tour.s3.title": "选择模型与模式",
-    "tour.s3.body": "Flash 响应最快，V4 Pro 更强，Auto 会自动规划阶段。Plan 只读，Ask 修改前确认，Agent 全自动执行。",
+    "tour.s3.body": "Flash 响应最快，V4 Pro 更强，Auto 会自动规划阶段。Plan 只读，Ask 修改前确认，Agent 自动执行（桌面应用仍需授权）。",
     "tour.s4.title": "一个侧边栏，切换所有工作区",
     "tour.s4.body": "工作区、Data Studio 和保险销售演示都在这里。Data Studio 集成查询、透视表、图表、仪表板、AI 报告和自动化。",
     "tour.s5.title": "主题、语言与设置",
@@ -6866,7 +6876,7 @@
   const reasoningEffort = $("reasoningEffort");
   const modeSelect = $("modeSelect");
 
-  // Three permission modes (match the backend): plan = read-only planning; ask = agent with approval prompts; agent = full auto-approve
+  // Three permission modes (match the backend): plan = read-only planning; ask = agent with approval prompts; agent = automatic tool execution (CUA still has its own per-app approval)
   function isAgentMode() { return modeSelect.value === "ask" || modeSelect.value === "agent"; }
   function isPlanMode() { return modeSelect.value === "plan"; }
   // Plan mode also runs the (read-only) tool loop inside a folder, so it requires a folder too.
@@ -9663,7 +9673,10 @@
     wrap.innerHTML = "";
     const title = document.createElement("div");
     title.className = "msg-test-shots-title";
-    title.textContent = t("vt.shots") + " · " + shots.length
+    const label = (opts && opts.label)
+      || (shots.every((s) => s && s.kind === "cua") ? t("cua.shots")
+        : shots.some((s) => s && s.kind === "cua") ? t("chat.screenshots") : t("vt.shots"));
+    title.textContent = label + " · " + shots.length
       + (opts && opts.title ? " · " + opts.title : "");
     wrap.appendChild(title);
     const row = document.createElement("div");
@@ -14284,6 +14297,17 @@
           if (st.stepperPlanEl && st.stepperPlanEl.open) renderPlanTrace(st);
           streamFollow(st);
         }
+      } else if (data.type === "cua_screenshot") {
+        if (!Array.isArray(st.testShots)) st.testShots = [];
+        st.testShots.push({
+          path: data.path, rel: data.rel || "", name: data.name,
+          caption: data.caption || "", width: data.width, height: data.height,
+          kind: "cua",
+        });
+        if (sid === currentSessionId && st.bubble) {
+          renderTestShots(st.bubble, st.testShots, { title: st.testTitle });
+          streamFollow(st);
+        }
       } else if (data.type === "visual_test_start") {
         // Do not clear previous test rounds: every screenshot taken in this run must remain in
         // the conversation. The live window is reset per round by openVisualTestWindow.
@@ -15601,12 +15625,19 @@
 
   function showCommandApproval(data) {
     pendingApprovalId = data.id || null;
-    cmdApproveKind.textContent = t("cmd.kind." + (data.kind || "run_command"));
+    const kind = data.kind || "run_command";
+    const isCua = kind === "cua_app";
+    cmdApproveTitle.textContent = t(isCua ? "cua.accessTitle" : "cmd.title");
+    cmdApproveKind.textContent = t("cmd.kind." + kind);
     cmdApproveDesc.textContent = data.description || "";
     cmdApproveCommand.textContent = data.command || "";
     cmdApproveEdit.value = data.command || "";
+    cmdApproveEdit.style.display = isCua ? "none" : "";
+    cmdApproveRun.textContent = t(isCua ? "cua.allow" : "cmd.run");
+    cmdApproveRun.title = isCua ? "" : "Ctrl+Enter";
     cmdApproveModal.classList.add("open");
-    cmdApproveEdit.focus();
+    if (isCua) cmdApproveRun.focus();
+    else cmdApproveEdit.focus();
   }
 
   async function submitCommandApproval(action) {

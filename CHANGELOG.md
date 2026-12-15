@@ -6,6 +6,48 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-14
+
+### Added
+
+- **Native Computer Use Agent (CUA)** — the new `computer_use` tool lets DeepSeek V4.1-Flash
+  operate real desktop applications through `deepseek-flash`: list windows, capture an app window,
+  focus it, click/double-click, move, drag, scroll, type and press key combinations. Every action
+  returns a fresh screenshot as a native image inside the tool result, so the model continues from
+  the current screen instead of a text-only proxy. The conversation shows a screenshot gallery and
+  keeps the files under `.kungfu/cua/`. See `docs/computer-use.md`.
+- **Per-application consent** — the first screenshot or action on an app opens a dedicated
+  "Application access" dialog naming the app and window. Approval lasts for that task only, denials
+  are remembered for the task, and the gate applies in Agent mode as well. Switching foreground to
+  a different app stops the step without capturing it. `list_windows` stays read-only, hides window
+  titles until that app is approved, and Plan mode has no CUA tools.
+- **Windows, macOS and X11 backends** — Windows 11 uses ctypes + PowerShell/.NET with no extra pip
+  dependency (Pillow is used when present); macOS combines System Events/`screencapture` with
+  optional `pyautogui`; Linux uses `wmctrl`/`xdotool` and Pillow or ImageMagick/scrot. Unsupported
+  platforms fail closed with installation guidance instead of claiming success.
+- **CUA-aware routing** — Auto routes screens and desktop phases to Flash; computer-use steps are
+  removed from Pro tool lists and are never escalated from Flash to Pro. The planner and executor
+  prompts now understand that CUA requires native vision.
+- **Safety rails and tests** — confirmation rules for payments, messages, submissions, deletions,
+  security changes and other irreversible actions; prompt-injection and secret-handling guidance;
+  an action cap; geometry-change detection that refuses stale coordinates; bounded screenshot
+  history in the model context. New tests cover consent, denials, coordinate mapping, stale
+  geometry, image tool messages, Pro filtering and Auto non-escalation.
+
+### Changed
+
+- Agent system prompts (English and Chinese) document the CUA workflow, target/coordinate rules,
+  approval limits, sensitive-action confirmations and untrusted screen content.
+- READMEs, the privacy policy, and the model/permission tables describe CUA, the per-app approval
+  flow and platform requirements. Added the [CUA guide](docs/computer-use.md).
+- The command approval modal now renders app-access requests with an "Allow app" action instead of
+  an editable shell command; CUA screenshots are labelled in their own gallery.
+- **Installer payload** — setup now also installs the Computer Use, Data Studio and Skills guides
+  under `<install>\docs`, and its smoke test checks `tools\computer_tools.py` plus
+  `docs\computer-use.md`.
+- **Release packaging** — README badges, hero version badges, the installer guide and release notes
+  now point at v0.6.1, and the Windows installer is rebuilt from this release.
+
 ## [0.6.0] - 2026-12-08
 
 ### Added
@@ -384,7 +426,11 @@ tests**, checkpoint management and a redesigned README and cover.
 - Notebook run/fix flow, image viewer, `#` workspace references and HTML code-block preview.
 - Live per-second time, cost, token and balance tracking with per-answer accounting.
 
-[Unreleased]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.6...HEAD
+[Unreleased]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.6.1...HEAD
+[0.6.1]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.6.0...v0.6.1
+[0.6.0]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.5.1...v0.6.0
+[0.5.1]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.5.0...v0.5.1
+[0.5.0]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.6...v0.5.0
 [0.4.6]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.5...v0.4.6
 [0.4.5]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.4...v0.4.5
 [0.4.4]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.4.3...v0.4.4

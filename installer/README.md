@@ -28,6 +28,7 @@ modified. This keeps the download at ~1 MB instead of bundling a 200 MB Python r
 | Data Studio workspace | `<install>\.kungfu-studio` (saved workspace, exports, uploads and demo databases) |
 | Local skills | `<install>\.kungfu\skills`; global skills and enable state live in `%USERPROFILE%\.kungfu\skills` and `%USERPROFILE%\.kungfu\skills.json` |
 | Visual-test evidence | `<install>\.visual_tests` (screenshots, logs and reports produced by `visual_test`) |
+| Documentation | `<install>\docs` (Computer Use, Data Studio and Skills guides) |
 | Launcher and server logs | `<install>\logs` (last 10 app logs) |
 
 The install folder is writable by the installing Windows account (ACL applied by setup); the local
@@ -63,6 +64,21 @@ rail) and click **Demo** to load a four-database insurance workspace — no API 
 - Internet access for the one-time `pip install` (PyPI, or the Tsinghua/Aliyun mirror selectable in
   the wizard). If Node.js is missing, only the JavaScript/TypeScript notebook cells are affected.
 
+**Computer Use (CUA)**
+
+The installed app includes the native `computer_use` tool for DeepSeek Flash / Auto. It adds no
+extra installer dependency, but its supported Windows path is **Windows 11 x64**:
+
+- every desktop application must be approved separately for each task, including in Agent mode;
+- CUA screenshots are sent to the model, displayed in the chat gallery and saved under
+  `<working folder>\.kungfu\cua\` — not in the installation folder;
+- Windows lock screen, UAC prompts and protected system UI can block operations;
+- macOS 14+ and Linux/X11 are supported by the source app with optional helpers
+  (`pyautogui`, `wmctrl`, `xdotool`); the Windows installer covers Windows only.
+
+See the [CUA guide](../docs/computer-use.md) for the full action list, approval model, safety rules
+and platform requirements.
+
 **Build machine**
 
 - Windows, PowerShell 5.1+, and the .NET Framework 4.x C# compiler
@@ -85,8 +101,8 @@ rail) and click **Demo** to load a four-database insurance workspace — no API 
 Output:
 
 ```text
-dist\KungFuWhale-Setup-0.6.0.exe
-dist\KungFuWhale-Setup-0.6.0.exe.sha256
+dist\KungFuWhale-Setup-0.6.1.exe
+dist\KungFuWhale-Setup-0.6.1.exe.sha256
 ```
 
 The script stages the payload, compiles the tray launcher, compresses the payload into the setup
@@ -141,7 +157,7 @@ the build machine.
   </tr>
 </table>
 
-Double-click `KungFuWhale-Setup-0.6.0.exe` and accept the Windows UAC prompt. Setup requests
+Double-click `KungFuWhale-Setup-0.6.1.exe` and accept the Windows UAC prompt. Setup requests
 administrator rights so it can write to Program Files or any drive (for example `D:\KungFuWhale`).
 
 1. Welcome and Apache-2.0 license.
@@ -188,9 +204,9 @@ instead of reinstalling:
 The same commands work from a terminal:
 
 ```powershell
-KungFuWhale-Setup-0.6.0.exe /uninstall                     # interactive
-KungFuWhale-Setup-0.6.0.exe /uninstall /silent             # silent, removes user data
-KungFuWhale-Setup-0.6.0.exe /uninstall /silent /keepdata   # keeps .env, sessions, checkpoints
+KungFuWhale-Setup-0.6.1.exe /uninstall                     # interactive
+KungFuWhale-Setup-0.6.1.exe /uninstall /silent             # silent, removes user data
+KungFuWhale-Setup-0.6.1.exe /uninstall /silent /keepdata   # keeps .env, sessions, checkpoints
 
 uninstall.exe /uninstall                                   # equivalent, from <install>
 ```
@@ -204,7 +220,7 @@ uninstall confirmation keeps the API key, sessions and checkpoints by default:
 ## Silent installation and deployment
 
 ```powershell
-KungFuWhale-Setup-0.6.0.exe /silent /dir="D:\KungFuWhale" `
+KungFuWhale-Setup-0.6.1.exe /silent /dir="D:\KungFuWhale" `
     /python="C:\Users\me\AppData\Local\Programs\Python\Python312\python.exe" `
     /mirror=tsinghua /desktop=1 /startmenu=1 /log="C:\Temp\kfw-install.log"
 ```
@@ -273,15 +289,15 @@ that every URL is on `gitee.com` and that the manifest version matches the relea
 
 ```json
 {
-  "version": "0.6.0",
-  "tag": "v0.6.0",
+  "version": "0.6.1",
+  "tag": "v0.6.1",
   "channel": "stable",
-  "published_at": "2026-11-29T20:00:00+00:00",
-  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.6.0",
+  "published_at": "2026-12-14T22:00:00+00:00",
+  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.6.1",
   "notes": "Release notes markdown…",
   "installer": {
-    "filename": "KungFuWhale-Setup-0.6.0.exe",
-    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.6.0.exe",
+    "filename": "KungFuWhale-Setup-0.6.1.exe",
+    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.6.1.exe",
     "sha256": "…64 hex characters…",
     "size": 901234
   },
@@ -310,7 +326,7 @@ block it.
 5. Commit the release changes, create the annotated tag, and push `master` + `develop` + the tag.
 6. Set `GITEE_TOKEN` (a Gitee token with repo/release permissions) and publish:
    ```powershell
-   python tools/publish_release.py --version 0.6.0 --allow-unsigned   # unsigned build
+   python tools/publish_release.py --version 0.6.1 --allow-unsigned   # unsigned build
    # omit --allow-unsigned when publishing a signed build
    ```
    The script creates/updates the Gitee release, uploads the installer and checksum, builds
@@ -333,6 +349,9 @@ block it.
 - The DeepSeek API key is optional and stored in plain text in `<install>\.env`. The wizard warns
   about this; users can also leave it blank and enter the key in the app.
 - The agent's file access remains limited to the working folder the user selects in the app.
+- Computer Use requires per-application approval in every task and brings the approved app to the
+  foreground before sending mouse or keyboard input. It stops without capturing when focus moves
+  to a different application.
 
 ## Source layout
 
@@ -434,9 +453,10 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 - 安装程序会为当前 Windows 账户授予安装目录写入权限（用于 `.env`、会话、检查点与日志）。
 - Data Studio 的 SQLite / CSV / JSON / XLSX 数据源开箱即用；SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet 为可选连接器，安装后在安装目录中执行 `& "$env:ProgramFiles\KungFuWhale\runtime\Scripts\pip.exe" install -r "$env:ProgramFiles\KungFuWhale\requirements-data.txt"` 即可（SQL Server / Access 还需匹配的 64 位 ODBC 驱动）。
 - 初次体验：安装后打开 Data Studio（活动栏数据库图标），点击**演示**即可载入四库保险销售工作区，无需 API Key；七个标签页的 90 秒导览见 [Data Studio 指南](../docs/data-studio.md)。
-- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.6.0.exe /uninstall`。
-- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.6.0.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
-- 静默卸载：`KungFuWhale-Setup-0.6.0.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
+- 本版内置原生电脑操作（CUA）：在 DeepSeek Flash 或 Auto 下操作真实桌面应用，每个应用按任务单独授权；CUA 截图保存在工作目录的 `.kungfu\cua\` 下。Windows 原生支持路径为 Windows 11 x64，详见 [CUA 指南](../docs/computer-use.md)。
+- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.6.1.exe /uninstall`。
+- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.6.1.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
+- 静默卸载：`KungFuWhale-Setup-0.6.1.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
 - **代码签名**：当前发布的安装包未签名，开启 Windows 11 Smart App Control 的设备会拦截，详见 [CODE_SIGNING.md](../CODE_SIGNING.md)。获得证书后可使用 `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。
 - 自检：在**管理员 PowerShell** 中运行 `installer\test_install.ps1 -SkipDeps -PrepareVenv`。
 - 发布流程见上文 [Publishing a release](#publishing-a-release)；当前签名状态见 [CODE_SIGNING.md](../CODE_SIGNING.md)。

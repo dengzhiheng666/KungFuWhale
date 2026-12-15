@@ -279,6 +279,13 @@ New-Item -ItemType Directory -Force -Path (Join-Path $payload 'tools') | Out-Nul
 Get-ChildItem -LiteralPath (Join-Path $root 'tools') -Filter '*.py' -File | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $payload 'tools') -Force
 }
+$docsDir = Join-Path $payload 'docs'
+New-Item -ItemType Directory -Force -Path $docsDir | Out-Null
+foreach ($name in @('computer-use.md', 'data-studio.md', 'skills.md')) {
+    $source = Join-Path $root "docs\$name"
+    if (-not (Test-Path -LiteralPath $source)) { throw "Missing documentation file: $source" }
+    Copy-Item -LiteralPath $source -Destination $docsDir -Force
+}
 Write-Host ("Staged {0} application files." -f (Get-ChildItem -LiteralPath $payload -Recurse -File).Count)
 
 Write-Step 'Compiling tray launcher'

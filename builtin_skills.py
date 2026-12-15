@@ -936,7 +936,7 @@ or skip.
 - One question per call, the most blocking one first. Related follow-ups come after the answer.
 - Offer 2-4 concrete options, put the recommended one first and mark it "(recommended)" with a
   short consequence. Leave room for a typed answer.
-- Keep it short and specific: "Which version should this release use: 0.6.0 (recommended),
+- Keep it short and specific: "Which version should this release use: 0.6.1 (recommended),
   0.7.0 or 1.0.0?" beats "How should I handle versioning?"
 - Ask in the tool, not in plain text, so the answer is captured.
 

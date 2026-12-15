@@ -8,7 +8,7 @@
 An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistant that screenshots and reviews its own output, plus a built-in Data Studio for SQL, pivots, dashboards and AI-written reports. Auto routing balances quality and cost.</p>
 
 <p>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.6.0"><img src="https://img.shields.io/badge/Release-v0.6.0-0F766E" alt="Release v0.6.0"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.6.1"><img src="https://img.shields.io/badge/Release-v0.6.1-0F766E" alt="Release v0.6.1"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
@@ -27,7 +27,7 @@ An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistan
   <a href="README.md">中文</a>
 </p>
 
-<sub><b>New in v0.6</b>: relationship cardinality in the Data Manager map (1:1 / 1:N / N:1 / N:M) · <code>csdn-release-article</code> built-in skill · richer insurance demo — <a href="CHANGELOG.md">changelog</a></sub>
+<sub><b>New in v0.6.1</b>: native Computer Use (CUA) with per-app approval · Windows-native backend · CUA steps routed only to Flash / Auto — <a href="CHANGELOG.md">changelog</a> · <a href="docs/computer-use.md">CUA guide</a></sub>
 
 </div>
 
@@ -46,6 +46,7 @@ Kung Fu Whale is a local, self-hosted workspace with two halves that share one w
 Highlights:
 
 - <img src="docs/assets/icons/eye.svg" width="18" height="18" alt=""> **Visual verification**: UI tasks end with `visual_test` — a real browser screenshot reviewed by a vision model and kept in the chat.
+- <img src="docs/assets/icons/eye.svg" width="18" height="18" alt=""> **Computer Use (CUA)**: native control of real desktop apps on DeepSeek Flash, with separate app approval per task and screenshots kept in the conversation ([guide](docs/computer-use.md)).
 - <img src="docs/assets/icons/route.svg" width="18" height="18" alt=""> **Auto routing**: Pro explores read-only and plans phases; each phase runs on Pro or Flash, with images and documents going to Flash's native vision.
 - <img src="docs/assets/icons/chart.svg" width="18" height="18" alt=""> **Built-in Data Studio**: SQL editor, Data Manager, pivot tables, 20 chart types, dashboards, AI-drafted analyses and automations — with a one-click insurance demo ([take the tour](#-data-studio)).
 - <img src="docs/assets/icons/mic.svg" width="18" height="18" alt=""> **Voice and media**: dictation, transcription, read-aloud, and narration + storyboard → MP4, all inside the conversation.
@@ -130,8 +131,9 @@ Your browser opens **http://127.0.0.1:8888**:
 | --- | --- |
 | **Chat & agent** | Streaming answers with reasoning, multi-session history, edit a question and regenerate. History chats keep their full context, so follow-ups work after changing folder or mode; up to four follow-up suggestions appear after each answer — click to send. |
 | **Engineering loop** | Read/write/edit/delete files, grep, glob, lint, pytest, smoke tests, background commands and a terminal; automatic checkpoints before edits with one-click restore and multi-select deletion. |
-| **Skills** | Manage reusable `SKILL.md` instruction packs in Settings: project `.kungfu/skills`, global `~/.kungfu/skills` and Claude-compatible folders. The agent gets a compact catalog and loads full instructions/resources on demand via `load_skill`, with per-skill enable/disable. Eighteen built-in skills cover code review, release preparation, docs polish, demo recording, cover composition, clarifying questions, Windows PowerShell pitfalls and more; `csdn-release-article` drafts Chinese CSDN release posts and ships in the v0.6.0 installer. See the [skills guide](docs/skills.md). |
+| **Skills** | Manage reusable `SKILL.md` instruction packs in Settings: project `.kungfu/skills`, global `~/.kungfu/skills` and Claude-compatible folders. The agent gets a compact catalog and loads full instructions/resources on demand via `load_skill`, with per-skill enable/disable. Eighteen built-in skills cover code review, release preparation, docs polish, demo recording, cover composition, clarifying questions, Windows PowerShell pitfalls and more; `csdn-release-article` drafts Chinese CSDN release posts and ships in the v0.6.1 installer. See the [skills guide](docs/skills.md). |
 | **Visual verification** | `visual_test` launches the app and drives it in a real browser — scrolling whole pages, opening menu/tab/dialog triggers (opening controls only; destructive-looking ones are skipped) and running scripted steps — reports load and response timings plus console/network errors, and has a vision model review every screenshot; the test window is shown live, closes automatically, and screenshots stay in the chat. |
+| **Computer Use (CUA)** | Native `computer_use` lets DeepSeek Flash operate real desktop apps: list windows, screenshot, focus, click, drag, scroll, type and press keys, receiving a fresh screenshot after every action. Each app is approved separately per task and Plan mode has no CUA; screenshots stay in the conversation. See the [CUA guide](docs/computer-use.md). |
 | **Voice input & ASR** | Record from the composer (~2 min per take); language detection, correction and polishing into a prompt that is **never sent automatically**, with one-click restore of the raw transcript; audio attachments are transcribed automatically. |
 | **TTS & media** | Read any answer aloud (Stella / Tide) with cost confirmation for long text and per-answer caching. Agents use `speech_to_text` for audio/video (auto-split, up to 30 min, timestamped), `text_to_speech` for narration and `compose_media` for MP4s. |
 | **Files & context** | Files API manager (upload, retrieve, delete, dedupe, expiry); drag-and-drop attachments and `#` workspace references; file paths in answers open code, Office, PDF, image and media viewers. |
@@ -221,17 +223,19 @@ To use your own data, choose **Add data source** and pick a file or connector. O
 
 | Model | Best for | Vision / documents | Context |
 | --- | --- | --- | --- |
-| `DeepSeek Flash` | Everyday coding, fast iteration, file/search tools | Native images & documents | 1M |
+| `DeepSeek Flash` | Everyday coding, fast iteration, file/search tools, Computer Use (CUA) | Native images, documents & CUA | 1M |
 | `DeepSeek V4 Pro` | Complex reasoning, architecture, hard bugs | Via OCR | 1M |
-| `Auto` | Balancing quality, cost and speed | Pro plans; media goes to Flash | 1M |
+| `Auto` | Balancing quality, cost and speed | Pro plans; media and CUA go to Flash | 1M |
 
 | Mode | Behavior |
 | --- | --- |
 | `Plan` | Read-only exploration and planning; no writes or commands |
 | `Ask` | Asks before writing, editing, deleting or running commands (default) |
-| `Agent` | Approves everything automatically — use only in folders you trust |
+| `Agent` | File and command tools approve automatically; desktop app access still asks per task — use only in folders you trust |
 
 **Thinking mode** is on by default (`low / high / max`). ASR, TTS, Files API and OCR use DeepSeek tool APIs and are estimated separately from model calls. Data Studio's copilot uses the same key and model settings.
+
+**Computer Use (CUA)** uses DeepSeek V4.1-Flash-1214 or newer through the `deepseek-flash` model ID. Desktop phases run only on vision-capable Flash; Pro has no native vision, and Auto never escalates a CUA step to Pro. Windows 11 x64 works natively; macOS 14+ needs `pyautogui` plus Accessibility/Screen Recording permissions; Linux needs X11 with `wmctrl` / `xdotool`. Review the app name and approve it in the dialog before use; see the [CUA guide](docs/computer-use.md).
 
 ---
 
@@ -244,7 +248,7 @@ To use your own data, choose **Add data source** and pick a file or connector. O
 </p>
 
 - **Agent loop**: model → tools → results → model; SSE streams reasoning, tool calls, phase progress, screenshots and media artifacts.
-- **Tools run locally**: files, shell, lint, tests, SQLite, OCR and visual tests; commands run only inside the working folder.
+- **Tools run locally**: files, shell, lint, tests, SQLite, OCR, visual tests and Computer Use (CUA); commands run only inside the working folder, and CUA only touches desktop apps the user has approved.
 - **Data Studio engine**: sources, read-only SQL (server-enforced), the cross-database catalogue and structured AI output live in `studio_*.py`; the AI receives only schema, small samples and aggregates.
 - **Build-free frontend**: `index.html` hosts chat, editor, terminal, notebooks, database, voice and settings. Data Studio loads as `studio.js` / `studio.css` assets, with `studio_i18n.js` / `studio_zh.js` providing its Chinese UI layer.
 
@@ -275,7 +279,7 @@ kungfu-whale/
 ├── studio_charts.js        # Data Studio SVG chart engine (20 chart types, zoom, export)
 ├── studio_i18n.js / studio_zh.js  # Data Studio Chinese i18n runtime + dictionary
 ├── index.html              # single-page frontend
-├── tools/                  # file, shell, db, lint, test, web, OCR, vision, ASR, TTS, media tools
+├── tools/                  # file, shell, db, lint, test, web, OCR, vision, CUA, ASR, TTS, media tools
 ├── installer/              # Windows installer and tray launcher (C#)
 ├── tests/                  # test suite (offline)
 └── docs/                   # README assets, Data Studio / skills guides and release notes
@@ -289,10 +293,10 @@ kungfu-whale/
 
 ```bash
 python -m pip install pytest
-python -m pytest            # 378 tests, no API key or network needed
+python -m pytest            # 404 tests, no API key or network needed
 ```
 
-Tests cover agent safety boundaries, Auto routing, connection checks, session context, notebooks, local skills, TTS, ASR, Files API, media composition, visual tests, the Data Studio source engine and catalogue, and updates. The project stays framework-free: standard library + `openai` + bundled FFmpeg on the backend, no build step on the frontend.
+Tests cover agent safety boundaries, Auto routing, Computer Use (CUA) and per-app consent, connection checks, session context, notebooks, local skills, TTS, ASR, Files API, media composition, visual tests, the Data Studio source engine and catalogue, and updates. The project stays framework-free: standard library + `openai` + bundled FFmpeg on the backend, no build step on the frontend.
 
 **Optional Data Studio connectors** (SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet) are not installed by default. Install them with `pip install -r requirements-data.txt`; the app detects missing drivers and shows the relevant setup guidance.
 
@@ -304,7 +308,8 @@ Tests cover agent safety boundaries, Auto routing, connection checks, session co
 - **Folder boundary**: file tools accept only paths inside the working folder; `Plan` is fully read-only and `Ask` confirms important steps.
 - **Checkpoints**: automatic snapshots before edits, restorable from the bottom-left; back up important files before using `Agent` mode.
 - **Data Studio**: source data stays local; SQL is read-only and re-validated on the server; database passwords live in browser memory for the session; the AI sees only the schema, a small row sample and aggregates.
-- **What goes to DeepSeek**: prompts and attachments, recordings and TTS text, visual-test screenshots and files uploaded via the Files API; temporary audio is deleted after each request.
+- **What goes to DeepSeek**: prompts and attachments, recordings and TTS text, visual-test and Computer Use screenshots, and files uploaded via the Files API; temporary audio is deleted after each request.
+- **Computer Use (CUA)**: each desktop app needs approval per task and denials are remembered. CUA screenshots are sent to the model in tool results and saved locally under `.kungfu/cua/`. Check the app name and window before approving, and follow the confirmation and secret-handling rules in the [CUA guide](docs/computer-use.md).
 
 No telemetry, no analytics. Full details in [PRIVACY.md](PRIVACY.md).
 
