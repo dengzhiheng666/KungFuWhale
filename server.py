@@ -2951,7 +2951,8 @@ class Handler(BaseHTTPRequestHandler):
         # Plan mode also runs the loop (read-only) when a folder is provided, so the model can
         # explore the project before writing the plan.
         agent_mode = bool(payload.get("agent"))
-        # Permission mode: plan (read-only) / ask (default, prompts for approval) / agent (full auto-approve).
+        # Permission mode: plan (read-only) / ask (default, prompts for approval) / agent (auto-approves
+        # tools and commands; CUA still asks for per-app consent inside computer_use).
         # Legacy "auto-edit" / "yolo" values are mapped to "agent"; unknown values fall back to "ask".
         mode = (payload.get("mode") or "").strip() or "ask"
         if mode in ("auto-edit", "yolo"):

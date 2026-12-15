@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Agent loop: model-tool dispatch, permission modes, progress (phase) state, cancellation, session wiring."""
+import base64
 import hashlib
 import json
 import re
@@ -34,7 +35,7 @@ from common import (
     shrink_edit_chunk_chars,
     sse,
 )
-from tools import asr_tools, file_tools, db_tools, media_tools, shell_tools, interactive_tools, lint_tools, test_tools, web_tools, vision_tools, visual_tools
+from tools import asr_tools, computer_tools, file_tools, db_tools, media_tools, shell_tools, interactive_tools, lint_tools, test_tools, web_tools, vision_tools, visual_tools
 from tools.shell_tools import COMMAND_TOOL_NAMES
 
 
@@ -446,6 +447,66 @@ AGENT_TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "computer_use",
+            "description": (
+                "Native Computer Use Agent (CUA) for real desktop applications. Use it when the "
+                "user asks you to operate an app's UI (read windows, click, type, scroll, drag, "
+                "press keys); use file tools for code/files instead. Work in small verified "
+                "steps: action=list_windows -> action=screenshot with a target -> perform ONE "
+                "action -> inspect the fresh screenshot returned -> repeat. Every action result "
+                "includes a new screenshot of the authorized app. Coordinates x/y are pixels in "
+                "the LATEST screenshot for that target, never global screen coordinates. The "
+                "first screenshot/action on an app asks the user to approve that app; only "
+                "operate apps the user has approved. The tool brings the target app to the "
+                "foreground and sends real mouse/keyboard input. Confirm with the user first "
+                "before payments/purchases, sending messages, submitting forms or applications, "
+                "deleting data, closing apps or documents with unsaved work, changing "
+                "security/privacy settings, installing software or accepting terms, unless their "
+                "instruction already explicitly authorizes that concrete action. Available only "
+                "with a vision-capable Flash/Auto step."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["list_windows", "screenshot", "focus", "click", "move", "drag",
+                                 "scroll", "type", "key", "wait"],
+                        "description": (
+                            "list_windows: read-only list of visible windows (no target needed). "
+                            "screenshot: bring target forward and return its screenshot. "
+                            "focus: explicitly raise target. click/move/drag/scroll/type/key: act "
+                            "on target using the latest screenshot. wait: pause; with target, "
+                            "also return a fresh screenshot."
+                        ),
+                    },
+                    "target": {
+                        "type": "string",
+                        "description": (
+                            "Window ID from list_windows (for example 0x1A2B), or a unique "
+                            "application/process name or title fragment. Required for every "
+                            "action except list_windows and wait."
+                        ),
+                    },
+                    "x": {"type": "number", "description": "X coordinate (pixels) in the latest screenshot of target; for scroll it is the optional cursor x."},
+                    "y": {"type": "number", "description": "Y coordinate (pixels) in the latest screenshot of target; for scroll it is the optional cursor y."},
+                    "to_x": {"type": "number", "description": "Drag end X coordinate in the same screenshot."},
+                    "to_y": {"type": "number", "description": "Drag end Y coordinate in the same screenshot."},
+                    "text": {"type": "string", "description": "Literal text to type (type action). Newlines send Enter."},
+                    "key": {"type": "string", "description": "Key or combo for key: e.g. Enter, Escape, Tab, ctrl+s, alt+f4, shift+tab."},
+                    "direction": {"type": "string", "enum": ["up", "down", "left", "right"], "description": "Scroll direction (default down)."},
+                    "amount": {"type": "integer", "description": "Scroll wheel notches (1-50, default 3)."},
+                    "button": {"type": "string", "enum": ["left", "right", "middle"], "description": "Mouse button for click/drag (default left)."},
+                    "clicks": {"type": "integer", "description": "Click count 1-3 for click (2 = double-click)."},
+                    "seconds": {"type": "number", "description": "Wait duration in seconds (0-30)."},
+                },
+                "required": ["action"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "visual_test",
             "description": (
                 "MANDATORY for any task that builds, modifies or tests a web app/website or a "
@@ -604,6 +665,25 @@ ROUTE_MODEL_TOOL = {
     },
 }
 AUTO_TOOLS = AGENT_TOOLS + [ROUTE_MODEL_TOOL]
+CUA_TOOL_NAMES = frozenset({"computer_use"})
+# Tools whose result includes screenshots the model must actually see. Pro (no native vision)
+# must not be offered these; Auto routes such phases to Flash instead.
+VISION_REQUIRED_TOOL_NAMES = CUA_TOOL_NAMES
+
+
+def _tools_for_step(base_tools, step_cfg, mode):
+    """Select the tool definitions offered to the model for one agent step.
+
+    Plan mode exposes read-only tools only. Computer-use screenshots need native vision, so CUA
+    tools are omitted for text-only models (DeepSeek V4 Pro) and for disabled deployments.
+    """
+    if mode == "plan":
+        return [t for t in base_tools if t["function"]["name"] in _PLAN_TOOL_NAMES]
+    tools = list(base_tools)
+    vision = bool((step_cfg or {}).get("vision"))
+    if not vision or not config.COMPUTER_USE_ENABLED:
+        tools = [t for t in tools if t["function"]["name"] not in VISION_REQUIRED_TOOL_NAMES]
+    return tools
 
 
 # ------------------------- Agent run cancellation -------------------------
@@ -784,7 +864,8 @@ def _effective_permission(mode: str, name: str, args: dict) -> str:
     if base == "auto":
         return "auto"
     if mode == "agent":
-        # Full auto-approve: every tool runs immediately without a permission dialog.
+        # Full auto-approve: every tool runs immediately without a permission dialog. (computer_use
+        # still performs its mandatory per-application consent inside the tool.)
         return "auto"
     if mode == "plan":
         # Plan mode is read-only: allow inspection tools, refuse anything that writes or runs code.
@@ -868,8 +949,12 @@ def _visual_test_note(messages, zh=False):
     )
 
 
-def _agent_execute_tool(name, args, root):
-    """Execute a tool by name, returning a result string (never raises)."""
+def _agent_execute_tool(name, args, root, wfile=None, pending_ids=None, run_id=None):
+    """Execute a tool by name, returning a result string (never raises).
+
+    CUA needs the active run context for its per-app approval dialog and per-run coordinate
+    state; callers that do not pass it (planner, legacy tests) still get all other tools.
+    """
     try:
         if name == "list_files":
             return file_tools.tool_list_files(root, args)
@@ -907,6 +992,9 @@ def _agent_execute_tool(name, args, root):
             return vision_tools.tool_ocr(root, args)
         if name == "vision_read":
             return vision_tools.tool_vision_read(root, args)
+        if name == "computer_use":
+            return computer_tools.tool_computer(
+                root, args, run_id=run_id, wfile=wfile, pending_ids=pending_ids)
         if name == "text_to_speech":
             return media_tools.tool_text_to_speech(root, args)
         if name == "compose_media":
@@ -1429,6 +1517,71 @@ def _prompt_preview(messages, keep_last=60):
     return [_slim(m) for m in keep], True
 
 
+def _tool_message_content(text, images):
+    """Build a tool message content value: plain text, or text + native image blocks.
+
+    DeepSeek accepts images in user, system and tool messages.  CUA screenshots are therefore
+    returned in the tool message itself, so the model sees them on the very next request without
+    a separate vision round-trip.  The text is still bounded by TOOL_RESULT_MAX_BYTES.
+    """
+    text = _truncate_for_model(text if isinstance(text, str) else str(text),
+                               config.TOOL_RESULT_MAX_BYTES)
+    parts = [{"type": "text", "text": text}]
+    for image in images or []:
+        if not isinstance(image, dict) or not image.get("path"):
+            continue
+        try:
+            path = Path(str(image["path"]))
+            if not path.is_file() or path.stat().st_size > 32 * 1024 * 1024:
+                continue
+            mime = str(image.get("mime") or "image/png")
+            encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+        except (OSError, ValueError):
+            continue
+        parts.append({
+            "type": "image_url",
+            "image_url": {
+                "url": "data:%s;base64,%s" % (mime, encoded),
+                "detail": config.COMPUTER_USE_IMAGE_DETAIL,
+            },
+        })
+    return parts if len(parts) > 1 else text
+
+
+def _prune_computer_screenshots(messages, keep):
+    """Keep only the newest `keep` CUA screenshot images in the live model context.
+
+    Older screenshots become small text placeholders.  The full images remain on disk and in the
+    UI gallery, and the model can request a fresh screenshot at any time.  Only tool-result images
+    are touched, never user attachments.
+    """
+    try:
+        keep = max(1, int(keep))  # the current screenshot must always stay visible to the model
+    except (TypeError, ValueError):
+        keep = 1
+    image_messages = []
+    for idx, message in enumerate(messages):
+        if not isinstance(message, dict) or message.get("role") != "tool":
+            continue
+        content = message.get("content")
+        if isinstance(content, list) and any(
+                isinstance(p, dict) and p.get("type") == "image_url" for p in content):
+            image_messages.append(idx)
+    for idx in image_messages[:-keep]:
+        content = messages[idx].get("content")
+        replaced = []
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "image_url":
+                replaced.append({
+                    "type": "text",
+                    "text": "[Earlier computer-use screenshot omitted from context; take a new "
+                            "screenshot if you need the current screen.]",
+                })
+            else:
+                replaced.append(part)
+        messages[idx]["content"] = replaced
+
+
 def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, folder,
               enable_thinking=True, mode="ask", run_id=None, reasoning_effort=None, zh=False,
               router=None, toolset=None):
@@ -1448,6 +1601,8 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
     read_paths = set()  # Files successfully read this run (read-before-write guardrail)
     pending_approval_ids = []  # Approval ids currently waiting on the user (persisted with the session)
     _register_cancel(run_id)
+    # Each user request starts with fresh per-app CUA consent and screenshot coordinates.
+    computer_tools.reset_run(run_id)
 
     # Resume an in-session conversation: when the frontend supplies a run_id that matches a
     # persisted agent session for the same folder and permission mode, continue from the full
@@ -1485,9 +1640,10 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
 
     if mode == "agent":
         sse(wfile, {"type": "banner", "kind": "mode", "mode": "agent",
-                    "warning": ("Agent 模式：所有工具和命令将自动批准并立即执行，无需确认。" if zh
-                                else "Agent mode: all tools and commands auto-approve and run "
-                                     "immediately without confirmation.")})
+                    "warning": ("Agent 模式：文件与命令工具将自动批准并立即执行；首次操作某个桌面应用时仍会请求授权。"
+                                if zh else
+                                "Agent mode: file and command tools auto-approve and run immediately; "
+                                "the first action on a desktop app still asks for application access.")})
 
     # Project instruction autoload: prepend any AGENTS.md / CLAUDE.md / .agents.md found
     # in the working folder so the model treats them as authoritative project context. Skip
@@ -1624,8 +1780,9 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
             call_messages = (_project_media_for_text(messages)
                              if not (step_cfg or {}).get("vision") else messages)
 
-            # Plan mode only exposes read-only tools to the model (write/command tools are not offered).
-            tools = [t for t in base_tools if t["function"]["name"] in _PLAN_TOOL_NAMES] if mode == "plan" else base_tools
+            # Plan mode only exposes read-only tools; text-only models never receive tools whose
+            # results include screenshots (e.g. CUA) because they could not actually see them.
+            tools = _tools_for_step(base_tools, step_cfg, mode)
             create_kwargs = dict(
                 model=step_cfg["model"],
                 messages=call_messages,
@@ -1795,6 +1952,7 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
 
             dead_loop_detected = False
             turn_tool_results = []
+            used_computer = any(tc["name"] in CUA_TOOL_NAMES for tc in tool_calls)
             for tc in tool_calls:
                 if _is_cancelled(run_id):
                     stopped = True
@@ -1848,6 +2006,23 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                             else:
                                 result = _agent_visual_test(args, wfile, root)
                     else:
+                        if (tc["name"] in CUA_TOOL_NAMES
+                                and (mode == "plan"
+                                     or not (step_cfg or {}).get("vision")
+                                     or not config.COMPUTER_USE_ENABLED)):
+                            result = (
+                                "Error: computer_use is not available in this step (Plan mode, a "
+                                "text-only model, or computer use is disabled). "
+                                "Do not claim to have operated the desktop."
+                            )
+                            sse(wfile, {"type": "tool_result", "index": tc["index"],
+                                        "name": tc["name"], "result": result})
+                            turn_tool_results.append(result)
+                            messages.append({
+                                "role": "tool", "tool_call_id": tc["id"],
+                                "content": result,
+                            })
+                            continue
                         perm = _effective_permission(mode, tc["name"], args)
                         if perm == "plan":
                             result = "Error: plan mode is read-only; tool %s is not allowed." % tc["name"]
@@ -1859,7 +2034,9 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                             if guard is not None:
                                 result = guard
                             elif perm == "auto":
-                                result = _agent_execute_tool(tc["name"], args, root)
+                                result = _agent_execute_tool(
+                                    tc["name"], args, root, wfile=wfile,
+                                    pending_ids=pending_approval_ids, run_id=run_id)
                                 executed = True
                                 if tc["name"] == "read_file" and not result.startswith("Error:"):
                                     try:
@@ -1909,16 +2086,31 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                 # Stream any file changes (red/green diff appendix) captured by the file tools.
                 for change in file_tools.drain_changes():
                     sse(wfile, {"type": "file_change", "change": change})
-                sse(wfile, {"type": "tool_result", "index": tc["index"], "name": tc["name"], "result": result})
+                result_images = list(getattr(result, "images", None) or [])
+                result_event = {
+                    "type": "tool_result", "index": tc["index"], "name": tc["name"],
+                    "result": result,
+                }
+                if result_images:
+                    result_event["images"] = [
+                        {"path": img.get("path"), "caption": img.get("caption", "")}
+                        for img in result_images if isinstance(img, dict)
+                    ]
+                sse(wfile, result_event)
                 turn_tool_results.append(result)
                 messages.append({
                     "role": "tool",
                     "tool_call_id": tc["id"],
-                    "content": _truncate_for_model(result, config.TOOL_RESULT_MAX_BYTES),
+                    "content": _tool_message_content(result, result_images),
                 })
+                if result_images:
+                    _prune_computer_screenshots(
+                        messages, config.COMPUTER_USE_CONTEXT_SCREENSHOTS)
 
             # Auto escalation: a failed Flash step is retried on Pro on the next iteration.
-            if router is not None and not stopped:
+            # Never escalate a CUA step to Pro: Pro has no native vision and cannot continue
+            # screenshot-driven desktop work.  CUA stays on Flash for this step.
+            if router is not None and not stopped and not used_computer:
                 _failed = any(
                     isinstance(r, str) and (
                         r.startswith("Error:")
@@ -1952,6 +2144,7 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
         fatal_error = ("Agent 运行失败：" if zh else "Agent run failed: ") + str(e)
     finally:
         _unregister_cancel(run_id)
+        computer_tools.drop_run(run_id)
         persist()
         _GEN_SLOTS.release()
 

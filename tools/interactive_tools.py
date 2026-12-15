@@ -33,8 +33,8 @@ def _request_approval(wfile, command: str, description: str, tool_name: str, kin
     "command_approval"; `dangerous: true` is added when a run_command matches a dangerous pattern.
     When `pending_ids` is a list, the approval id is appended while waiting and removed on completion.
 
-    This dialog is only reached in the "ask" mode; the "agent" mode auto-approves every command
-    and never requests approval.
+    Command approval is reached in the "ask" mode; the "agent" mode auto-approves commands. The
+    computer_use tool also uses this dialog in every mode for per-application access consent.
     """
     from tools.shell_tools import _matches_dangerous, _matches_hard_block
 

@@ -1,6 +1,6 @@
 # Privacy Policy — Kung Fu Whale
 
-**Effective date:** 2026-12-07
+**Effective date:** 2026-12-14
 
 Kung Fu Whale (武鲸) is a local-first desktop AI coding assistant. This policy describes how the
 application handles data. It is provided by the Kung Fu Whale project maintainers.
@@ -25,9 +25,11 @@ application handles data. It is provided by the Kung Fu Whale project maintainer
 
 When you use the corresponding features, relevant content may be transmitted to:
 
-- **DeepSeek API** — chat, reasoning, vision/OCR (including `visual_test` screenshots), file,
-  speech-to-text and text-to-speech requests. Data Studio's copilot sends the selected source
-  schema, a small sample of rows and the prompt — not the full result set.
+- **DeepSeek API** — chat, reasoning, vision/OCR (including `visual_test` and Computer Use
+  screenshots), file, speech-to-text and text-to-speech requests. Computer Use also sends the
+  action context (such as a clicked coordinate or text typed) needed to continue the task. Data
+  Studio's copilot sends the selected source schema, a small sample of rows and the prompt — not
+  the full result set.
 - **Search, media, voice or file services configured by the user** — only when those tools are used.
 
 Those services process data under their own privacy policies. Do not submit confidential data to a
@@ -53,6 +55,7 @@ Depending on the features used, the installation folder may contain:
 - `.kungfu/skills/`, `~/.kungfu/skills/` and `~/.kungfu/skills.json` — local skills and their
   enable/disable state
 - `.visual_tests/` — screenshots and logs produced by visual tests
+- `<working folder>/.kungfu/cua/` — screenshots captured by Computer Use sessions
 - `logs/` — launcher and server logs
 - `.app.pid`, `shutdown.token` — local process control files
 
@@ -75,8 +78,11 @@ does not install services, drivers or browser extensions.
 
 The local service binds to loopback only and uses a per-process shutdown token. State-changing
 requests from a different origin are rejected, and JSON endpoints require a JSON content type.
-No security measure is absolute; keep your API keys private, use a trusted network, and review
-commands before running them in Agent mode.
+Computer Use requires approval for each application in every task before the application can be
+screenshotted or driven. It stops without capturing when focus moves to a different application,
+and it brings the approved app to the foreground before sending input. No security measure is
+absolute; keep your API keys private, use a trusted network, and review commands and application
+access before running them in Agent mode.
 
 ## 8. Children
 

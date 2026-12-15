@@ -123,7 +123,7 @@ try {
     $installed = $true
 
     Write-Step 'Verify payload'
-    foreach ($relative in @('app.py', 'index.html', 'server.py', 'requirements.txt', 'KungFuWhale.exe', 'uninstall.exe')) {
+    foreach ($relative in @('app.py', 'index.html', 'server.py', 'requirements.txt', 'tools\computer_tools.py', 'docs\computer-use.md', 'KungFuWhale.exe', 'uninstall.exe')) {
         Assert-True (Test-Path -LiteralPath (Join-Path $Dir $relative)) "installed $relative"
     }
     $launcher = Join-Path $Dir 'KungFuWhale.exe'
