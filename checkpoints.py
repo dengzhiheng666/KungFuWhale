@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import threading
 import time
@@ -41,6 +42,24 @@ def _tool_call_modifies(name, arguments):
 CHECKPOINT_ROOT = BASE_DIR / ".checkpoints"
 CHECKPOINT_INDEX_FILE = CHECKPOINT_ROOT / "index.json"
 _CHECKPOINT_LOCK = threading.Lock()
+_CHECKPOINT_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+def _valid_checkpoint_id(cid):
+    """Checkpoint ids are uuid4 hex strings; nothing else may address the snapshot folders."""
+    return bool(_CHECKPOINT_ID_RE.fullmatch(str(cid or "").strip()))
+
+
+def _checkpoint_id_list(ids):
+    """Normalise one id / an iterable of ids into an ordered, de-duplicated list."""
+    if isinstance(ids, str):
+        ids = [ids]
+    ordered = []
+    for raw in ids or []:
+        cid = str(raw or "").strip()
+        if cid and cid not in ordered:
+            ordered.append(cid)
+    return ordered
 
 
 def _norm_folder(folder):
@@ -172,6 +191,9 @@ def _list_checkpoints(folder):
 
 def _restore_checkpoint(folder, cid):
     folder = Path(folder).expanduser().resolve()
+    cid = str(cid or "").strip()
+    if not _valid_checkpoint_id(cid):
+        raise FileNotFoundError("Checkpoint does not exist: " + cid)
     src = CHECKPOINT_ROOT / _checkpoint_folder_hash(folder) / cid
     if not src.is_dir():
         raise FileNotFoundError("Checkpoint does not exist: " + cid)
@@ -179,15 +201,47 @@ def _restore_checkpoint(folder, cid):
         _restore_snapshot(folder, src)
 
 
-def _delete_checkpoint(folder, cid):
+def _delete_checkpoints(folder, ids):
+    """Delete one or more checkpoint snapshots and update the index once.
+
+    Ids are matched against the folder's index (after normalising away duplicates and
+    invalid values), so a stale or forged id can never address a snapshot folder outside
+    this folder. Returns ``{"deleted": [...], "missing": [...]}`` in request order.
+    """
     key = _norm_folder(folder)
-    src = CHECKPOINT_ROOT / _checkpoint_folder_hash(folder) / cid
+    root = CHECKPOINT_ROOT / _checkpoint_folder_hash(folder)
+    requested = _checkpoint_id_list(ids)
+    deleted, missing = [], []
     with _CHECKPOINT_LOCK:
-        shutil.rmtree(src, ignore_errors=True)
         index = _load_checkpoint_index()
-        lst = [c for c in index.get(key, []) if c.get("id") != cid]
-        if lst:
-            index[key] = lst
-        else:
-            index.pop(key, None)
-        _save_checkpoint_index(index)
+        entries = [c for c in index.get(key, []) if isinstance(c, dict)]
+        known = {str(c.get("id") or "") for c in entries}
+        targets = []
+        for cid in requested:
+            if _valid_checkpoint_id(cid) and cid in known:
+                targets.append(cid)
+                deleted.append(cid)
+            else:
+                missing.append(cid)
+        for cid in targets:
+            shutil.rmtree(root / cid, ignore_errors=True)
+        if targets:
+            drop = set(targets)
+            remaining = [c for c in entries if str(c.get("id") or "") not in drop]
+            if remaining:
+                index[key] = remaining
+            else:
+                index.pop(key, None)
+            _save_checkpoint_index(index)
+            # Remove the per-folder storage directory once its last snapshot is gone.
+            try:
+                if root.is_dir() and not any(root.iterdir()):
+                    root.rmdir()
+            except OSError:
+                pass
+    return {"deleted": deleted, "missing": missing}
+
+
+def _delete_checkpoint(folder, cid):
+    """Delete a single checkpoint (kept for callers of the pre-batch API)."""
+    return _delete_checkpoints(folder, [cid])

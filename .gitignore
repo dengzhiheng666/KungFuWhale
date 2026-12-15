@@ -29,6 +29,9 @@ htmlcov/
 .chat-history.json
 .chat-history.json.tmp
 .app.pid
+.kungfu-studio/
+.kungfu/
+.visual_tests/
 
 # ---- Test / debug artifacts ----
 .dsh-tmp/

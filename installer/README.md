@@ -25,10 +25,30 @@ modified. This keeps the download at ~1 MB instead of bundling a 200 MB Python r
 | Add/Remove Programs entry | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KungFuWhale` |
 | API key (optional) | `<install>\.env` |
 | Sessions / checkpoints | `<install>\.sessions`, `<install>\.checkpoints`, `<install>\.memory.json` |
+| Data Studio workspace | `<install>\.kungfu-studio` (saved workspace, exports, uploads and demo databases) |
+| Local skills | `<install>\.kungfu\skills`; global skills and enable state live in `%USERPROFILE%\.kungfu\skills` and `%USERPROFILE%\.kungfu\skills.json` |
+| Visual-test evidence | `<install>\.visual_tests` (screenshots, logs and reports produced by `visual_test`) |
 | Launcher and server logs | `<install>\logs` (last 10 app logs) |
 
 The install folder is writable by the installing Windows account (ACL applied by setup); the local
 service continues to listen on `127.0.0.1` only.
+
+Data Studio's SQLite, CSV/TSV/TXT, JSON/JSONL and XLSX sources work out of the box. The optional
+SQL Server, Oracle, Access, Trino, PostgreSQL, MySQL and Parquet connectors are **not** installed by
+default — the base install stays dependency-light. Install the connector pack that ships in the
+install folder into the app's private runtime:
+
+```powershell
+& "$env:ProgramFiles\KungFuWhale\runtime\Scripts\pip.exe" install -r "$env:ProgramFiles\KungFuWhale\requirements-data.txt"
+```
+
+SQL Server and Access additionally need the matching 64-bit ODBC driver on the target machine;
+Oracle connects in Thin mode without an Oracle Client. The app detects a missing driver and shows
+the same command under **Data Studio → Add source**, so the dialog is the easiest route.
+
+**Take a first look.** After the first launch, open **Data Studio** (database icon in the activity
+rail) and click **Demo** to load a four-database insurance workspace — no API key required. A
+90-second tour of all seven tabs is in the [Data Studio guide](../docs/data-studio.md).
 
 ## Requirements
 
@@ -65,8 +85,8 @@ service continues to listen on `127.0.0.1` only.
 Output:
 
 ```text
-dist\KungFuWhale-Setup-0.4.6.exe
-dist\KungFuWhale-Setup-0.4.6.exe.sha256
+dist\KungFuWhale-Setup-0.6.0.exe
+dist\KungFuWhale-Setup-0.6.0.exe.sha256
 ```
 
 The script stages the payload, compiles the tray launcher, compresses the payload into the setup
@@ -75,9 +95,13 @@ No network access is needed for an unsigned build.
 
 ### Code signing (required for Smart App Control)
 
+The current code-signing status is documented in [CODE_SIGNING.md](../CODE_SIGNING.md); published
+builds are unsigned. This section covers signing a build locally with `build.ps1`.
+
 **Windows Smart App Control blocks unsigned installers and launchers.** Smart App Control is enabled
 by default on many new Windows 11 installations and cannot be bypassed with "Run anyway"; Microsoft
-SmartScreen also warns on unsigned downloads. A release build must be signed:
+SmartScreen also warns on unsigned downloads. To produce a build that runs on SAC-enabled machines,
+sign it with a certificate:
 
 ```powershell
 # Certificate in a PFX file
@@ -100,7 +124,8 @@ executable (before the checksum is computed), then verifies the signature with
 Control reputation; an OV certificate accumulates reputation over time. Without a certificate, the
 installer works on machines where Smart App Control is off, but will be blocked where it is on.
 
-> The repository's default build is unsigned. Do not distribute it as a production release.
+> The repository's default build is unsigned. Sign it before distributing to users whose machines have
+> Smart App Control enabled.
 
 `-AllowUntrustedSignature` exists only so a local self-signed test build does not fail its own
 verification step. It does **not** make the package trusted: Smart App Control rejects self-signed
@@ -116,7 +141,7 @@ the build machine.
   </tr>
 </table>
 
-Double-click `KungFuWhale-Setup-0.4.6.exe` and accept the Windows UAC prompt. Setup requests
+Double-click `KungFuWhale-Setup-0.6.0.exe` and accept the Windows UAC prompt. Setup requests
 administrator rights so it can write to Program Files or any drive (for example `D:\KungFuWhale`).
 
 1. Welcome and Apache-2.0 license.
@@ -163,9 +188,11 @@ instead of reinstalling:
 The same commands work from a terminal:
 
 ```powershell
-KungFuWhale-Setup-0.4.6.exe /uninstall            # interactive uninstall
-KungFuWhale-Setup-0.4.6.exe /uninstall /silent    # silent, removes user data
-KungFuWhale-Setup-0.4.6.exe /uninstall /silent /keepdata
+KungFuWhale-Setup-0.6.0.exe /uninstall                     # interactive
+KungFuWhale-Setup-0.6.0.exe /uninstall /silent             # silent, removes user data
+KungFuWhale-Setup-0.6.0.exe /uninstall /silent /keepdata   # keeps .env, sessions, checkpoints
+
+uninstall.exe /uninstall                                   # equivalent, from <install>
 ```
 
 The Add/Remove Programs entry runs `<install>\uninstall.exe` (the same binary, copied during
@@ -177,7 +204,7 @@ uninstall confirmation keeps the API key, sessions and checkpoints by default:
 ## Silent installation and deployment
 
 ```powershell
-KungFuWhale-Setup-0.4.6.exe /silent /dir="D:\KungFuWhale" `
+KungFuWhale-Setup-0.6.0.exe /silent /dir="D:\KungFuWhale" `
     /python="C:\Users\me\AppData\Local\Programs\Python\Python312\python.exe" `
     /mirror=tsinghua /desktop=1 /startmenu=1 /log="C:\Temp\kfw-install.log"
 ```
@@ -198,17 +225,6 @@ KungFuWhale-Setup-0.4.6.exe /silent /dir="D:\KungFuWhale" `
 | `/log=<file>` | Setup log path (default `%TEMP%\KungFuWhale-Setup-<timestamp>.log`). |
 | `/lang=zh\|en` | Override UI language. |
 | `/help` | Show the option summary. |
-
-Uninstall with either the downloaded setup or the installed uninstaller:
-
-```powershell
-KungFuWhale-Setup-0.4.6.exe /uninstall            # interactive
-KungFuWhale-Setup-0.4.6.exe /uninstall /silent    # silent, removes user data
-KungFuWhale-Setup-0.4.6.exe /uninstall /silent /keepdata  # keeps .env, sessions, checkpoints
-
-uninstall.exe /uninstall            # equivalent, from <install>
-uninstall.exe /uninstall /silent
-```
 
 The interactive uninstaller defaults to **keeping** the API key, sessions and checkpoints and shows
 the folder where they remain. `/silent` without `/keepdata` removes everything.
@@ -257,15 +273,15 @@ that every URL is on `gitee.com` and that the manifest version matches the relea
 
 ```json
 {
-  "version": "0.4.6",
-  "tag": "v0.4.6",
+  "version": "0.6.0",
+  "tag": "v0.6.0",
   "channel": "stable",
   "published_at": "2026-11-29T20:00:00+00:00",
-  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.4.6",
+  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.6.0",
   "notes": "Release notes markdown…",
   "installer": {
-    "filename": "KungFuWhale-Setup-0.4.6.exe",
-    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.4.6.exe",
+    "filename": "KungFuWhale-Setup-0.6.0.exe",
+    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.6.0.exe",
     "sha256": "…64 hex characters…",
     "size": 901234
   },
@@ -273,28 +289,36 @@ that every URL is on `gitee.com` and that the manifest version matches the relea
 }
 ```
 
-`signer_thumbprint` is mandatory for a production release; the updater checks
-`Get-AuthenticodeSignature` status **and** the publisher thumbprint before running the installer.
-If it is absent, the UI marks the build as unsigned and warns that Smart App Control may block it.
+For a signed release, `signer_thumbprint` must be set to the signing certificate's thumbprint; the
+updater checks `Get-AuthenticodeSignature` status **and** the publisher thumbprint before running the
+installer. If it is absent, the UI marks the build as unsigned and warns that Smart App Control may
+block it.
 
 ## Publishing a release
 
-1. Bump `version` in `pyproject.toml`, update `CHANGELOG.md` and `docs/releases/v<version>.md`.
-2. Build a signed installer (production requires a trusted CA-issued certificate):
+1. Bump `version` in `pyproject.toml`; update `CHANGELOG.md`, `docs/releases/v<version>.md` and the
+   README release badges.
+2. Run the Python test suite: `python -m pytest`.
+3. Build the installer. Current releases are unsigned; with a certificate, sign the build:
    ```powershell
    .\installer\build.ps1 -PfxPath .\kungfu-whale.pfx -PfxPassword '<password>'
    ```
-   This writes the installer, `.sha256` and `.build.json` (SHA-256, size, signer thumbprint).
-3. Commit the release changes, create the annotated tag, and push `master` + `develop` + the tag.
-4. Set `GITEE_TOKEN` (a Gitee token with repo/release permissions) and publish:
+   Both forms write the installer, `.sha256` and `.build.json` (SHA-256, size, signer thumbprint);
+   the signed form also verifies the signature with `Get-AuthenticodeSignature`.
+4. Run `installer\test_install.ps1` (see [Validation](#validation)); run the setup a second time and
+   confirm the maintenance screen offers **Upgrade / repair** and **Uninstall**.
+5. Commit the release changes, create the annotated tag, and push `master` + `develop` + the tag.
+6. Set `GITEE_TOKEN` (a Gitee token with repo/release permissions) and publish:
    ```powershell
-   python tools/publish_release.py --version 0.4.6
+   python tools/publish_release.py --version 0.6.0 --allow-unsigned   # unsigned build
+   # omit --allow-unsigned when publishing a signed build
    ```
    The script creates/updates the Gitee release, uploads the installer and checksum, builds
    `latest.json` with the returned attachment URL, and uploads it. Use `--dry-run` to validate paths
-   without calling Gitee. `--allow-unsigned` is only for local testing.
-5. Verify `GET /api/update/check?force=1` on an installed build, then test the full in-app update on
-   a signed release before announcing it.
+   without calling Gitee. `--allow-unsigned` is required for an unsigned installer.
+7. Verify `GET /api/update/check?force=1` on an installed build and test the full in-app update.
+   If the build is signed, also install once on a clean Windows 11 machine with Smart App Control
+   enabled before announcing.
 
 ## Security model
 
@@ -357,9 +381,11 @@ desktop/Start Menu shortcuts, prepares a temporary venv, starts the tray app, ch
 token-protected shutdown, quits the tray, uninstalls silently, and verifies that the folder,
 registry entry and shortcuts are gone. Use `-KeepInstall` to inspect the result.
 
-The DSH/agent workspace sandbox runs commands at low integrity and denies HKCU and desktop writes
-for executables inside the workspace. The test script therefore stages the setup executable in
-`%TEMP%` and must be run with normal user access for these checks.
+The script stages the setup executable in `%TEMP%`, because sandboxed agent workspaces run commands
+at low integrity and deny HKCU/desktop writes for executables inside the workspace.
+
+<details>
+<summary><b>Validation history and known limits (2026-11-29)</b></summary>
 
 Engine-level checks against the compiled assembly additionally verified isolated venv creation with
 Python 3.12.10, the keep-data uninstall path, and both deferred cleanup paths (full removal and
@@ -384,6 +410,8 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
   exercised against a running server, and the status badge, Settings → About and update dialog were
   rendered in headless Edge with no console errors.
 
+</details>
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -393,20 +421,8 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 | “Application Control policy blocked this file” | Smart App Control blocked an unsigned build. Sign the setup and launcher (see **Code signing**), or disable Smart App Control (not recommended, and one-way). |
 | SmartScreen warning | Expected for unsigned/low-reputation publishers; signing with an EV certificate removes it. |
 | Port 8888 already in use | The app reuses 8888 by design and closes a stale instance. Set `LLM_CHAT_PORT` in `.env` before launching if another service needs that port. |
-| Uninstall left a folder | The interactive uninstaller keeps `.env`, `.sessions`, `.checkpoints` and `.memory.json` by default; rerun with `/keepdata` cleared or delete the folder manually. |
+| Uninstall left a folder | The interactive uninstaller keeps `.env`, `.sessions`, `.checkpoints` and `.memory.json` by default. Uncheck “Keep my API key, sessions and checkpoints” in the confirmation, run `/uninstall /silent` (without `/keepdata`), or delete the folder manually. |
 | Shortcut missing on a redirected desktop | Setup uses the Unicode `IShellLinkW` API; if a policy still blocks it, the Start Menu shortcut is created independently. |
-
-## Release checklist
-
-1. Bump `version` in `pyproject.toml`.
-2. Update `CHANGELOG.md` and the README release badge.
-3. Run the Python test suite (`python -m pytest`).
-4. Build with a code-signing certificate: `.\installer\build.ps1 -PfxPath ... -PfxPassword ...`.
-5. Run `installer\test_install.ps1` (with `/skipdeps` for offline, plus a full online test if possible).
-6. Run the setup again on the test machine and verify the maintenance screen offers **Upgrade / repair**
-   and **Uninstall**.
-7. Verify the signature (`Get-AuthenticodeSignature`) and publish the `.exe` + `.sha256`.
-8. Test on a clean Windows 11 machine with Smart App Control enabled.
 
 ---
 
@@ -416,9 +432,11 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 - 安装条件：目标电脑需要 **Python 3.12+**；安装程序会创建独立虚拟环境，不改动系统 Python。
 - 默认安装到 `C:\Program Files\KungFuWhale`，安装时请求管理员权限；可在位置页选择任意磁盘的父文件夹（例如 `D:\` 会自动创建 `D:\KungFuWhale`）。
 - 安装程序会为当前 Windows 账户授予安装目录写入权限（用于 `.env`、会话、检查点与日志）。
-- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.4.6.exe /uninstall`。
-- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.4.6.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
-- 静默卸载：`KungFuWhale-Setup-0.4.6.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
-- **正式发布必须签名**：未签名的安装包会被 Windows 11 Smart App Control 拦截。使用
-  `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。
-- 自检：`installer\test_install.ps1 -SkipDeps -PrepareVenv`（需要在普通用户权限下运行）。
+- Data Studio 的 SQLite / CSV / JSON / XLSX 数据源开箱即用；SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet 为可选连接器，安装后在安装目录中执行 `& "$env:ProgramFiles\KungFuWhale\runtime\Scripts\pip.exe" install -r "$env:ProgramFiles\KungFuWhale\requirements-data.txt"` 即可（SQL Server / Access 还需匹配的 64 位 ODBC 驱动）。
+- 初次体验：安装后打开 Data Studio（活动栏数据库图标），点击**演示**即可载入四库保险销售工作区，无需 API Key；七个标签页的 90 秒导览见 [Data Studio 指南](../docs/data-studio.md)。
+- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.6.0.exe /uninstall`。
+- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.6.0.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
+- 静默卸载：`KungFuWhale-Setup-0.6.0.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
+- **代码签名**：当前发布的安装包未签名，开启 Windows 11 Smart App Control 的设备会拦截，详见 [CODE_SIGNING.md](../CODE_SIGNING.md)。获得证书后可使用 `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。
+- 自检：在**管理员 PowerShell** 中运行 `installer\test_install.ps1 -SkipDeps -PrepareVenv`。
+- 发布流程见上文 [Publishing a release](#publishing-a-release)；当前签名状态见 [CODE_SIGNING.md](../CODE_SIGNING.md)。

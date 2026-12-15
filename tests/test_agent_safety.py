@@ -520,3 +520,29 @@ def test_message_tokens_counts_tool_calls():
     })
     bare = common.message_tokens({"role": "assistant", "content": None})
     assert with_args > bare
+
+
+# --------------------------------------------------------------------------
+# 15. visual_test requires approval when it starts a command or drives steps.
+# --------------------------------------------------------------------------
+def test_visual_test_permission_for_read_only_captures():
+    import agent
+
+    permission = config.TOOL_PERMISSION["visual_test"]
+    assert permission({"url": "http://127.0.0.1:8000"}) == "auto"
+    assert permission({"urls": ["http://127.0.0.1:8000"], "desktop": True}) == "auto"
+    assert permission({"url": "http://127.0.0.1:8000", "command": "python app.py"}) == "ask"
+    assert permission({"url": "http://127.0.0.1:8000", "steps": [{"action": "click"}]}) == "ask"
+    assert agent._effective_permission("agent", "visual_test", {"command": "python app.py"}) == "auto"
+    assert agent._effective_permission("plan", "visual_test", {"steps": [{"action": "click"}]}) == "plan"
+    assert agent._effective_permission("plan", "visual_test", {"url": "http://127.0.0.1:8000"}) == "auto"
+
+
+def test_visual_test_approval_display_mentions_command():
+    from tools import interactive_tools
+
+    command, description = interactive_tools._approval_display(
+        "visual_test", {"title": "Demo", "command": "python app.py"})
+    assert "visual_test" in command
+    assert "python app.py" in command
+    assert "Demo" in description

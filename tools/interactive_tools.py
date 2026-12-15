@@ -89,6 +89,14 @@ def _tool_permission(name: str, args: dict) -> str:
 
 def _approval_display(name: str, args: dict) -> tuple:
     """Return (command, description) display strings for a non-shell tool approval dialog."""
+    if name == "visual_test":
+        title = (args.get("title") or "Visual test").strip() or "Visual test"
+        command = (args.get("command") or "").strip()
+        steps = args.get("steps") or []
+        detail = "%s (%d interaction step%s)" % (title, len(steps), "" if len(steps) == 1 else "s")
+        if command:
+            return "visual_test -- %s" % command, "Run the visual test %r, which starts: %s" % (title, command)
+        return "visual_test -- %s" % title, "Run an interactive visual test: %s" % detail
     if name == "write_file":
         rel = (args.get("path") or "").strip() or "(missing path)"
         mode = (args.get("mode") or "overwrite").strip().lower()

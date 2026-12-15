@@ -1,0 +1,18 @@
+# Kung Fu Whale — optional Data Studio connector pack
+#
+# SQLite, CSV/TSV/TXT, JSON/JSONL, XLSX and delimited files work with the
+# base install. Install this file only if you need live enterprise connections:
+#
+#   pip install -r requirements-data.txt
+#
+# SQL Server and Microsoft Access additionally need the matching 64-bit ODBC
+# driver installed on Windows (SQL Server: Microsoft ODBC Driver 18; Access:
+# Microsoft Access Database Engine). Linux/macOS need unixODBC and the vendor
+# driver. python-oracledb Thin mode needs no Oracle Client.
+
+pyodbc>=5.1          # SQL Server, Microsoft Access
+oracledb>=2.5        # Oracle Database (Thin mode)
+trino>=0.330         # Trino / Presto
+psycopg[binary]>=3.2 # PostgreSQL
+pymysql>=1.1         # MySQL / MariaDB
+pyarrow>=16          # Parquet data files
