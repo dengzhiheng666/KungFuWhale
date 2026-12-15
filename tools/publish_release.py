@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Publish a signed Kung Fu Whale release to Gitee.
+"""Publish a Kung Fu Whale release to Gitee.
 
 This script assumes the release commit and annotated tag already exist (push them with git).
 It creates/updates the Gitee release, uploads the installer + checksum, then builds and uploads
 ``latest.json`` — the manifest the in-app updater reads.
+
+Unsigned builds require ``--allow-unsigned``. Code signing is optional and requires a certificate;
+see CODE_SIGNING.md for the current signing status.
 
 Requirements:
     GITEE_TOKEN  A Gitee personal access token with repository/release permissions.
                  Do not pass it on the command line in shared environments.
 
 Usage:
-    python tools/publish_release.py --version 0.6.0
+    python tools/publish_release.py --version 0.6.0 --allow-unsigned   # unsigned build
+    python tools/publish_release.py --version 0.6.0                    # signed build
     python tools/publish_release.py --version 0.6.0 --dry-run
-    python tools/publish_release.py --version 0.6.0 --allow-unsigned   # local testing only
 """
 import argparse
 import hashlib
@@ -187,7 +190,7 @@ def main():
     parser.add_argument("--sha256-file", help="Checksum file path")
     parser.add_argument("--build-info", help="installer .build.json path")
     parser.add_argument("--signer-thumbprint", help="Expected code-signing certificate thumbprint")
-    parser.add_argument("--allow-unsigned", action="store_true", help="Allow publishing an unsigned build (testing only)")
+    parser.add_argument("--allow-unsigned", action="store_true", help="Allow publishing an unsigned build")
     parser.add_argument("--dry-run", action="store_true", help="Validate files without calling Gitee")
     parser.add_argument("--token", help="Gitee token (default: GITEE_TOKEN)")
     args = parser.parse_args()
@@ -212,7 +215,7 @@ def main():
     if not signed and not args.allow_unsigned:
         raise SystemExit(
             "Refusing to publish an unsigned installer. Sign the build with -PfxPath/-CertificateThumbprint, "
-            "or pass --allow-unsigned for a local test release.")
+            "or pass --allow-unsigned to publish an unsigned release.")
     if args.allow_unsigned:
         signed = bool(info.get("signed"))
 

@@ -138,7 +138,7 @@ Your browser opens **http://127.0.0.1:8888**:
 | **Notebooks** | VS Code-style `.ipynb`: persistent kernel, streaming output, interrupt/restart and one-click AI fix for failed cells; Python, HTML, Markdown, SQL, Node.js, Bash, PowerShell, TypeScript, R, Julia, C/C++, Go, Rust, Java and more. |
 | **Data & preview** | Highlighting for 60+ languages; CSV/TSV grids; SVG, PDF, Excel and Word preview; SQLite schema, data and relationship diagrams; file diffs. |
 | **Data Studio** | A local analytics workspace behind the activity rail: SQL Editor, Data Manager, Pivot Table, Pivot Chart, Dashboard, Analysis and Automation, with a one-click insurance demo. See [Data Studio](#-data-studio). |
-| **Install & update** | Windows installer + tray launcher; checks Gitee Releases at startup and every 6 hours, then downloads, verifies SHA-256 and signature, installs and reconnects in one click. |
+| **Install & update** | Windows installer + tray launcher; checks Gitee Releases at startup and every 6 hours, then downloads, verifies SHA-256 and, when the manifest carries a signer thumbprint, the Authenticode signature, installs and reconnects in one click. |
 | **Interface** | Chinese/English UI (including Data Studio), follow-system / light / dark themes, a 15-step guided tour with the full insurance demo and cross-database map, quick model switching, and a status bar with live API state, balance and cost. |
 
 ### Screens
@@ -237,24 +237,11 @@ To use your own data, choose **Add data source** and pick a file or connector. O
 
 ## <img src="docs/assets/icons/blocks.svg" width="24" height="24" alt=""> Architecture
 
-```mermaid
-flowchart LR
-  UI["Browser UI<br/>single-page app · streaming chat<br/>Data Studio"] -- "HTTP + SSE" --> SRV["Python backend<br/>http.server"]
-  SRV --> AG["Agent loop<br/>planning · tools · permissions"]
-  AG --> DS["DeepSeek models<br/>Flash / V4 Pro / Auto"]
-  AG --> TOOLS["Local tools<br/>files · shell · tests · web<br/>OCR · visual test · database"]
-  SRV --> STUDIO["Data Studio engine<br/>sources · read-only SQL<br/>catalogue · AI planning"]
-  SRV --> SPEECH["Voice & media<br/>ASR · TTS · FFmpeg"]
-  SRV --> FILES["Files API<br/>upload · dedupe · expiry"]
-  SRV --> NB["Notebook kernels<br/>multi-language subprocesses"]
-  SRV --> SESS["Sessions / checkpoints<br/>local persistence"]
-  STUDIO --> DS
-  STUDIO --> DATA[("SQLite · files · warehouses")]
-  TOOLS --> WS[("Your working folder")]
-  SPEECH --> WS
-  FILES --> DS
-  SPEECH --> DSAPI["DeepSeek tool APIs<br/>ASR / TTS / Files / OCR"]
-```
+<p align="center">
+  <img src="docs/assets/architecture-en.svg" width="100%" alt="Kung Fu Whale architecture: browser UI, local Python backend, local data and the DeepSeek cloud" />
+  <br/>
+  <sub>The browser connects to the local backend over HTTP + SSE; model and tool APIs are called over HTTPS on demand.</sub>
+</p>
 
 - **Agent loop**: model → tools → results → model; SSE streams reasoning, tool calls, phase progress, screenshots and media artifacts.
 - **Tools run locally**: files, shell, lint, tests, SQLite, OCR and visual tests; commands run only inside the working folder.
@@ -345,7 +332,7 @@ No telemetry, no analytics. Full details in [PRIVACY.md](PRIVACY.md).
 3. Run `python -m pytest` and follow the existing code style.
 4. Open a pull request explaining what changed, why, and how you verified it.
 
-**Code signing**: Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Roles, build provenance and release approval are described in [CODE_SIGNING.md](CODE_SIGNING.md).
+**Code signing**: Published builds are not code-signed; the installer and tray launcher are **unsigned**. Current status, build provenance and the release process are described in [CODE_SIGNING.md](CODE_SIGNING.md).
 
 ## <img src="docs/assets/icons/file.svg" width="24" height="24" alt=""> License
 

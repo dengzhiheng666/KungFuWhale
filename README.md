@@ -138,7 +138,7 @@ python app.py
 | **Notebook** | VS Code 风格 `.ipynb`：持久内核、流式输出、中断/重启、失败单元一键 AI 修复；支持 Python、HTML、Markdown、SQL、Node.js、Bash、PowerShell、TypeScript、R、Julia、C/C++、Go、Rust、Java 等。 |
 | **数据与预览** | 60+ 语言高亮；CSV/TSV 表格；SVG、PDF、Excel、Word 预览；SQLite 表结构、数据与关系图；文件差异。 |
 | **Data Studio** | 活动栏中的本地数据工作室：SQL 编辑器、数据管理、透视表、透视图、仪表板、分析与自动化，内置一键加载的保险销售演示。详见 [Data Studio](#-data-studio)。 |
-| **安装与更新** | Windows 安装程序 + 托盘启动器；启动时及每 6 小时检查 Gitee Releases，校验 SHA-256 与签名后一键更新并自动重连。 |
+| **安装与更新** | Windows 安装程序 + 托盘启动器；启动时及每 6 小时检查 Gitee Releases，校验 SHA-256 后一键更新并自动重连；清单提供签名者指纹时还会校验 Authenticode 签名。 |
 | **界面** | 中英双语（含 Data Studio）、跟随系统/浅色/深色主题、15 步新手引导（含保险演示与跨库关系图）、模型快速切换；状态栏实时显示 API 状态、余额与费用。 |
 
 ### 界面
@@ -237,24 +237,11 @@ python app.py
 
 ## <img src="docs/assets/icons/blocks.svg" width="24" height="24" alt=""> 架构
 
-```mermaid
-flowchart LR
-  UI["浏览器 UI<br/>单页应用 · 流式对话<br/>Data Studio"] -- "HTTP + SSE" --> SRV["Python 后端<br/>http.server"]
-  SRV --> AG["Agent 循环<br/>规划 · 工具 · 权限"]
-  AG --> DS["DeepSeek 模型<br/>Flash / V4 Pro / Auto"]
-  AG --> TOOLS["本地工具<br/>文件 · 命令 · 测试 · 网页<br/>OCR · 视觉测试 · 数据库"]
-  SRV --> STUDIO["Data Studio 引擎<br/>数据源 · 只读 SQL<br/>数据目录 · AI 规划"]
-  SRV --> SPEECH["语音与媒体<br/>ASR · TTS · FFmpeg"]
-  SRV --> FILES["Files API<br/>上传 · 去重 · 过期"]
-  SRV --> NB["Notebook 内核<br/>多语言子进程"]
-  SRV --> SESS["会话 / 检查点<br/>本地持久化"]
-  STUDIO --> DS
-  STUDIO --> DATA[("SQLite · 文件 · 数据仓库")]
-  TOOLS --> WS[("你的工作文件夹")]
-  SPEECH --> WS
-  FILES --> DS
-  SPEECH --> DSAPI["DeepSeek 工具 API<br/>ASR / TTS / Files / OCR"]
-```
+<p align="center">
+  <img src="docs/assets/architecture-zh.svg" width="100%" alt="武鲸架构：浏览器 UI、本机 Python 后端、本地数据与 DeepSeek 云端" />
+  <br/>
+  <sub>浏览器通过 HTTP + SSE 连接本机后端；模型与工具 API 按需经 HTTPS 调用。</sub>
+</p>
 
 - **Agent 循环**：模型 → 工具 → 结果 → 模型；SSE 实时推送思考、工具调用、阶段进度、截图与媒体产物。
 - **工具在本地执行**：文件、shell、lint、测试、SQLite、OCR、视觉测试，命令只在工作目录中运行。
@@ -345,7 +332,7 @@ python -m pytest            # 378 项测试，无需 API Key 或网络
 3. 运行 `python -m pytest`，保持现有代码风格。
 4. 提交 Pull Request，说明改动内容、动机与验证方式。
 
-**代码签名**：Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)。角色、构建来源与发布审批见 [CODE_SIGNING.md](CODE_SIGNING.md)。
+**代码签名**：当前发布未使用代码签名，安装包与托盘启动器均为**未签名**构建。当前状态、构建来源与发布流程见 [CODE_SIGNING.md](CODE_SIGNING.md)。
 
 ## <img src="docs/assets/icons/file.svg" width="24" height="24" alt=""> 许可证
 

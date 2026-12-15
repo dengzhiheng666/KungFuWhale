@@ -241,7 +241,7 @@ tests**, checkpoint management and a redesigned README and cover.
 ### Changed
 
 - Added Windows `ProductName` / `ProductVersion` metadata to the launcher and setup binaries.
-- Added the privacy policy, code-signing policy, and GitHub Actions installer build documentation.
+- Added the privacy policy, code-signing documentation, and GitHub Actions installer build documentation.
 - No data migration is required; `.chat-history.json` and existing sessions are preserved.
 
 ### Note
@@ -298,12 +298,12 @@ tests**, checkpoint management and a redesigned README and cover.
   with Back/Next/Skip, keyboard navigation, a “Don’t show on next start” opt-out in `localStorage`,
   and replay from the reference guide.
 - **In-app updates** — Gitee Release checks at startup and every 6 hours, a status-bar update badge,
-  release-notes dialog, download progress, SHA-256 + Authenticode verification, silent install and
-  automatic page reconnect.
+  release-notes dialog, download progress, SHA-256 verification (plus Authenticode verification when
+  the manifest carries a signer thumbprint), silent install and automatic page reconnect.
 - **Upgrade / repair and uninstall maintenance screen** when the setup executable is run again on an
   installed machine; uninstall keeps user data by default.
-- **Release tooling** — signed installer builds with metadata, `latest.json` manifest generation,
-  Gitee release/asset publishing and checksum assets.
+- **Release tooling** — installer builds with optional code-signing support and metadata,
+  `latest.json` manifest generation, Gitee release/asset publishing and checksum assets.
 - **Installer validation** — end-to-end smoke test, Unicode shortcut support for redirected desktops,
   uninstall-target safety checks and engine-level venv/cleanup probes.
 
@@ -316,13 +316,15 @@ tests**, checkpoint management and a redesigned README and cover.
 ### Security
 
 - Update installers are downloaded only over HTTPS from `gitee.com`, checked against the manifest
-  SHA-256, and verified against the release certificate thumbprint before execution.
+  SHA-256, and verified against the release certificate thumbprint when the manifest provides one
+  before execution.
 - Update POST endpoints enforce same-origin requests; shutdown remains token-protected.
 
 ### Notes
 
-- Windows 11 Smart App Control blocks unsigned installers. Production releases must be signed with a
-  trusted code-signing certificate; unsigned local builds are for development/testing only.
+- The v0.4.0 release is unsigned; Windows 11 Smart App Control / SmartScreen may block it. A trusted
+  code-signing certificate is required for signed builds; see
+  [installer/README.md](installer/README.md).
 
 ## [0.3.0] - 2026-11-24
 

@@ -95,12 +95,13 @@ No network access is needed for an unsigned build.
 
 ### Code signing (required for Smart App Control)
 
-Release roles, provenance and the SignPath approval flow are described in
-[CODE_SIGNING.md](../CODE_SIGNING.md); this section covers local signing with `build.ps1`.
+The current code-signing status is documented in [CODE_SIGNING.md](../CODE_SIGNING.md); published
+builds are unsigned. This section covers signing a build locally with `build.ps1`.
 
 **Windows Smart App Control blocks unsigned installers and launchers.** Smart App Control is enabled
 by default on many new Windows 11 installations and cannot be bypassed with "Run anyway"; Microsoft
-SmartScreen also warns on unsigned downloads. A release build must be signed:
+SmartScreen also warns on unsigned downloads. To produce a build that runs on SAC-enabled machines,
+sign it with a certificate:
 
 ```powershell
 # Certificate in a PFX file
@@ -123,7 +124,8 @@ executable (before the checksum is computed), then verifies the signature with
 Control reputation; an OV certificate accumulates reputation over time. Without a certificate, the
 installer works on machines where Smart App Control is off, but will be blocked where it is on.
 
-> The repository's default build is unsigned. Do not distribute it as a production release.
+> The repository's default build is unsigned. Sign it before distributing to users whose machines have
+> Smart App Control enabled.
 
 `-AllowUntrustedSignature` exists only so a local self-signed test build does not fail its own
 verification step. It does **not** make the package trusted: Smart App Control rejects self-signed
@@ -287,33 +289,36 @@ that every URL is on `gitee.com` and that the manifest version matches the relea
 }
 ```
 
-`signer_thumbprint` is mandatory for a production release; the updater checks
-`Get-AuthenticodeSignature` status **and** the publisher thumbprint before running the installer.
-If it is absent, the UI marks the build as unsigned and warns that Smart App Control may block it.
+For a signed release, `signer_thumbprint` must be set to the signing certificate's thumbprint; the
+updater checks `Get-AuthenticodeSignature` status **and** the publisher thumbprint before running the
+installer. If it is absent, the UI marks the build as unsigned and warns that Smart App Control may
+block it.
 
 ## Publishing a release
 
 1. Bump `version` in `pyproject.toml`; update `CHANGELOG.md`, `docs/releases/v<version>.md` and the
    README release badges.
 2. Run the Python test suite: `python -m pytest`.
-3. Build a signed installer (production requires a trusted CA-issued certificate):
+3. Build the installer. Current releases are unsigned; with a certificate, sign the build:
    ```powershell
    .\installer\build.ps1 -PfxPath .\kungfu-whale.pfx -PfxPassword '<password>'
    ```
-   This writes the installer, `.sha256` and `.build.json` (SHA-256, size, signer thumbprint), and
-   verifies the signature with `Get-AuthenticodeSignature`.
+   Both forms write the installer, `.sha256` and `.build.json` (SHA-256, size, signer thumbprint);
+   the signed form also verifies the signature with `Get-AuthenticodeSignature`.
 4. Run `installer\test_install.ps1` (see [Validation](#validation)); run the setup a second time and
    confirm the maintenance screen offers **Upgrade / repair** and **Uninstall**.
 5. Commit the release changes, create the annotated tag, and push `master` + `develop` + the tag.
 6. Set `GITEE_TOKEN` (a Gitee token with repo/release permissions) and publish:
    ```powershell
-   python tools/publish_release.py --version 0.6.0
+   python tools/publish_release.py --version 0.6.0 --allow-unsigned   # unsigned build
+   # omit --allow-unsigned when publishing a signed build
    ```
    The script creates/updates the Gitee release, uploads the installer and checksum, builds
    `latest.json` with the returned attachment URL, and uploads it. Use `--dry-run` to validate paths
-   without calling Gitee. `--allow-unsigned` is only for local testing.
-7. Verify `GET /api/update/check?force=1` on an installed build, test the full in-app update, and
-   install once on a clean Windows 11 machine with Smart App Control enabled before announcing.
+   without calling Gitee. `--allow-unsigned` is required for an unsigned installer.
+7. Verify `GET /api/update/check?force=1` on an installed build and test the full in-app update.
+   If the build is signed, also install once on a clean Windows 11 machine with Smart App Control
+   enabled before announcing.
 
 ## Security model
 
@@ -432,7 +437,6 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 - 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.6.0.exe /uninstall`。
 - 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.6.0.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
 - 静默卸载：`KungFuWhale-Setup-0.6.0.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
-- **正式发布必须签名**：未签名的安装包会被 Windows 11 Smart App Control 拦截。使用
-  `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。
+- **代码签名**：当前发布的安装包未签名，开启 Windows 11 Smart App Control 的设备会拦截，详见 [CODE_SIGNING.md](../CODE_SIGNING.md)。获得证书后可使用 `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。
 - 自检：在**管理员 PowerShell** 中运行 `installer\test_install.ps1 -SkipDeps -PrepareVenv`。
-- 发布流程见上文 [Publishing a release](#publishing-a-release)；签名政策见 [CODE_SIGNING.md](../CODE_SIGNING.md)。
+- 发布流程见上文 [Publishing a release](#publishing-a-release)；当前签名状态见 [CODE_SIGNING.md](../CODE_SIGNING.md)。

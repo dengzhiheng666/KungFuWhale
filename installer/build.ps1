@@ -225,7 +225,7 @@ if ($script:signConfigured) {
     if (-not $TimestampUrl) { Write-Warning 'Code signing without a timestamp server; signatures will expire with the certificate.' }
 }
 else {
-    Write-Warning 'No code-signing certificate supplied. Windows Smart App Control blocks unsigned installers on SAC-enabled machines; use -PfxPath or -CertificateThumbprint for production releases.'
+    Write-Warning 'No code-signing certificate supplied. Windows Smart App Control blocks unsigned installers on SAC-enabled machines; use -PfxPath or -CertificateThumbprint for a signed build.'
 }
 
 if (Test-Path $buildDir) { Remove-Item -LiteralPath $buildDir -Recurse -Force }
