@@ -28,6 +28,8 @@ htmlcov/
 .memory.json
 .chat-history.json
 .chat-history.json.tmp
+.system-prompts.json
+.system-prompts.json.tmp
 .app.pid
 .kungfu-studio/
 .kungfu/

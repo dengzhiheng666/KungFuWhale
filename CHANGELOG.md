@@ -6,6 +6,40 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
+### Added
+
+- **Workspace panel layout toggles** — a pinned footer in the Workspace sidebar now has separate
+  **Editor** and **Agent** icon buttons that collapse or expand the middle editor and the right-hand
+  agent panel. Collapsing frees the panel's width for the workspace file list, opening a file
+  re-expands the editor, and both panel states persist across reloads.
+- **System prompt manager (Settings → System prompts)** — a full split-view editor for all seven
+  built-in prompt families: chat assistant, Agent, Plan (chat only), Plan with project tools,
+  history summarization, dictation polish and skill drafting. Every prompt has independent
+  English and Chinese variants, a pause switch that keeps a custom edit without using it, and a
+  confirmed **Restore original** action for each language plus **Reset all**. The built-in text in
+  `config.py` remains untouched as the canonical original.
+- **Safe prompt workflow** — the editor shows a live side-by-side diff against the original,
+  character/estimated-token/line counts, clickable runtime variables with their current values
+  and warnings when variables are missing; named profiles can be saved, updated, applied,
+  re-applied or deleted; the newest 12 saved revisions per variant can be previewed and restored;
+  and the whole store can be exported/imported as JSON. Edits apply to the next model request and
+  persist locally in `.system-prompts.json` (no migration needed). The prompt store is included
+  in installer upgrades and keep-data uninstalls.
+
+### Changed
+
+- The CUA guide (`docs/computer-use.md`) now includes a complete Chinese translation alongside
+  the English guide.
+- READMEs, the installer guide, the privacy policy and release notes now describe the system
+  prompt manager and the workspace layout toggles; README badges, hero version badges, build
+  examples and tooling examples point at v0.7.0. A new Settings → System prompts screenshot is
+  included in both READMEs.
+- **Release packaging** — the Windows installer ships `system_prompts.py`, preserves
+  `.system-prompts.json` on upgrades and keep-data uninstalls, and is rebuilt from this release.
+  Existing sessions, settings and saved folders need no migration.
+
 ## [0.6.1] - 2026-12-14
 
 ### Added
@@ -426,7 +460,8 @@ tests**, checkpoint management and a redesigned README and cover.
 - Notebook run/fix flow, image viewer, `#` workspace references and HTML code-block preview.
 - Live per-second time, cost, token and balance tracking with per-answer accounting.
 
-[Unreleased]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.6.1...HEAD
+[Unreleased]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.7.0...HEAD
+[0.7.0]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.6.1...v0.7.0
 [0.6.1]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.6.0...v0.6.1
 [0.6.0]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.5.1...v0.6.0
 [0.5.1]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.5.0...v0.5.1

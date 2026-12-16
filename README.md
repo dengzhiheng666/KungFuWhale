@@ -8,7 +8,7 @@
 本地自托管、DeepSeek 驱动的开源 AI 工作台：编程助手写完自动截图验收；内置 Data Studio 完成 SQL 查询、数据透视、仪表板与 AI 分析报告；Auto 路由兼顾质量与成本。</p>
 
 <p>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.6.1"><img src="https://img.shields.io/badge/Release-v0.6.1-0F766E" alt="Release v0.6.1"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Release-v0.7.0-0F766E" alt="Release v0.7.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
@@ -27,7 +27,7 @@
   <a href="README_en.md">English</a>
 </p>
 
-<sub><b>v0.6.1 新增</b>：原生电脑操作（CUA）与逐应用授权 · Windows 原生后端 · CUA 步骤只交给 Flash / Auto — <a href="CHANGELOG.md">更新日志</a> · <a href="docs/computer-use.md">CUA 指南</a></sub>
+<sub><b>v0.7.0 新增</b>：系统提示词管理（中英文独立编辑、对比、暂停、恢复、历史版本、配置方案与 JSON 导入/导出） · 工作区面板折叠 — <a href="CHANGELOG.md">更新日志</a></sub>
 
 </div>
 
@@ -131,7 +131,8 @@ python app.py
 | --- | --- |
 | **对话与 Agent** | 流式回答与思考链、多会话历史、编辑问题后重新生成。历史会话保存完整上下文，换目录或模式后仍能接着问；回答结束后推荐最多 4 个追问，点击即发送。 |
 | **工程闭环** | 读写/编辑/删除文件、grep、glob、lint、pytest、冒烟测试、后台命令与终端；修改前自动创建检查点，一键恢复，支持多选批量删除。 |
-| **技能（Skills）** | 在设置中管理可复用的 `SKILL.md` 指令包：支持项目 `.kungfu/skills`、全局 `~/.kungfu/skills` 与 Claude 兼容目录；Agent 先读取紧凑目录，按需通过 `load_skill` 加载完整指令与资源，可逐个启用/禁用。内置 18 个通用技能，覆盖代码评审、发布准备、文档润色、演示录制、封面制作、提问澄清与 Windows PowerShell 避坑等；其中 `csdn-release-article` 可撰写中文 CSDN 发布稿，并已随 v0.6.1 安装包提供。详见 [技能指南](docs/skills.md)。 |
+| **技能（Skills）** | 在设置中管理可复用的 `SKILL.md` 指令包：支持项目 `.kungfu/skills`、全局 `~/.kungfu/skills` 与 Claude 兼容目录；Agent 先读取紧凑目录，按需通过 `load_skill` 加载完整指令与资源，可逐个启用/禁用。内置 18 个通用技能，覆盖代码评审、发布准备、文档润色、演示录制、封面制作、提问澄清与 Windows PowerShell 避坑等；其中 `csdn-release-article` 可撰写中文 CSDN 发布稿，并已随 v0.7.0 安装包提供。详见 [技能指南](docs/skills.md)。 |
+| **系统提示词** | 在**设置 → 系统提示词**中调整每种 AI 模式背后的指令：聊天、Agent、两种计划模式、历史对话压缩、语音转写润色与技能起草，每种均支持英文和中文独立编辑。可将草稿与内置原始版本对比、暂停自定义版本而不删除、随时恢复原始、从历史版本找回旧稿、保存命名配置方案，并通过 JSON 导入/导出备份或分享。自定义内容保存在 `.system-prompts.json`，从下一次模型请求起生效。 |
 | **视觉验证** | `visual_test` 启动应用，在真实浏览器中滚动整页、点开菜单/标签页/对话框（仅打开型控件；销毁类会跳过）并执行指定交互步骤，报告加载与响应耗时、控制台与网络错误，截图交给视觉模型审查；测试窗口实时显示、结束后自动关闭，截图存入对话。 |
 | **电脑操作（CUA）** | 原生 `computer_use` 让 DeepSeek Flash 自主操作真实桌面应用：列出窗口、截图、聚焦、点击、拖拽、滚动、输入与按键，每次操作后返回最新截图。每个应用按任务单独授权，Plan 模式不可用；可在对话中查看操作截图。详见 [CUA 指南](docs/computer-use.md)。 |
 | **语音输入与 ASR** | 输入框麦克风录音（单次约 2 分钟），自动识别语言、纠错并整理成提示词，**不会自动发送**，可一键恢复原文；音频附件自动转写。 |
@@ -161,6 +162,9 @@ python app.py
   <tr>
     <td align="center"><img src="docs/assets/feature-pdf.jpg" alt="PDF 与 Office 文件预览"><br/><sub><b>交付物预览</b> — PDF、Office、图片与音视频在编辑器内查看</sub></td>
     <td align="center"><img src="docs/assets/tour-zh.png" alt="新手引导：聚光灯与进度"><br/><sub><b>新手引导</b> — 聚光灯分步导览（含演示关系图），可关闭或从帮助中重播</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/assets/system-prompts-zh.png" alt="设置中的系统提示词管理"><br/><sub><b>系统提示词</b> — 分别编辑中英文提示词，支持对比、暂停、恢复原始、配置方案与历史版本</sub></td>
   </tr>
 </table>
 
@@ -262,6 +266,7 @@ kungfu-whale/
 ├── agent.py                # Agent 循环、工具调度、权限、Auto 路由
 ├── skills.py               # 本地技能发现、目录注入、load_skill 与启用状态
 ├── builtin_skills.py       # 内置默认技能（skill-creator 与 Web/App 编程技能）
+├── system_prompts.py       # 可编辑系统提示词的覆盖、修订快照与命名方案
 ├── common.py               # 共享状态、Token 估算、上下文压缩
 ├── config.py               # 模型、定价、提示词、权限与工具配置
 ├── files_api.py            # DeepSeek Files API 客户端与去重缓存
@@ -293,10 +298,10 @@ kungfu-whale/
 
 ```bash
 python -m pip install pytest
-python -m pytest            # 404 项测试，无需 API Key 或网络
+python -m pytest            # 413 项测试，无需 API Key 或网络
 ```
 
-测试覆盖 Agent 安全边界、Auto 路由、电脑操作（CUA）与按应用授权、连接检测、会话上下文、Notebook、本地技能、TTS、ASR、Files API、媒体合成、视觉测试、Data Studio 数据引擎与数据目录、更新逻辑。项目保持“零框架”：后端标准库 + `openai` + 内置 FFmpeg，前端无构建步骤。
+测试覆盖 Agent 安全边界、Auto 路由、电脑操作（CUA）与按应用授权、连接检测、会话上下文、Notebook、本地技能、系统提示词管理、TTS、ASR、Files API、媒体合成、视觉测试、Data Studio 数据引擎与数据目录、更新逻辑。项目保持“零框架”：后端标准库 + `openai` + 内置 FFmpeg，前端无构建步骤。
 
 **Data Studio 可选连接器**（SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet）默认不安装，按需运行 `pip install -r requirements-data.txt`；应用会检测缺失驱动并显示安装指引。
 
@@ -307,6 +312,7 @@ python -m pytest            # 404 项测试，无需 API Key 或网络
 - **API Key**：应用内填写的密钥只保存在内存中；也可放在本机 `.env`（已被 `.gitignore` 忽略）。
 - **工作目录边界**：文件工具只接受工作目录内的路径；`Plan` 模式完全只读，`Ask` 模式在重要操作前确认。
 - **检查点**：修改前自动快照，可在左下角恢复；使用 `Agent` 模式前请备份重要文件。
+- **系统提示词**：自定义内容、历史版本与配置方案仅保存在本机 `.system-prompts.json`，只有你主动导出的 JSON 文件才会带出这些内容。
 - **Data Studio**：源数据保留在本机；SQL 只读且由服务端再次校验；数据库密码仅在浏览器会话内存中；AI 只会看到表结构、少量样本行与聚合结果。
 - **发送到 DeepSeek 的内容**：提示词与附件、录音和 TTS 文本、视觉测试与电脑操作截图、通过 Files API 上传的文件；临时音频在请求完成后删除。
 - **电脑操作（CUA）**：默认要求逐任务授权每个桌面应用；拒绝会被记住。CUA 截图随工具结果发送给模型，并保存在本地 `.kungfu/cua/`。请在授权前核对应用名称与窗口，并遵循 [CUA 指南](docs/computer-use.md) 中的确认与敏感信息规则。

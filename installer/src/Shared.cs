@@ -41,6 +41,7 @@ namespace KungFuWhale
         public const string DataCheckpoints = ".checkpoints";
         public const string DataMemory = ".memory.json";
         public const string DataHistory = ".chat-history.json";
+        public const string DataPrompts = ".system-prompts.json";
         public const int DefaultPort = 8888;
         public const int MinPythonMinor = 12;
 

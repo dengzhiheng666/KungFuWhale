@@ -34,6 +34,7 @@ import studio_ai
 import studio_catalog
 import studio_data
 import studio_demo
+import system_prompts
 import tts_api
 import updates
 from agent import _cancel_run
@@ -104,6 +105,29 @@ def _inject_conversation_context(messages, context_text):
     else:
         messages.insert(0, {"role": "system", "content": CONTEXT_HEADER.lstrip() + text})
     return messages
+
+
+def _resolve_chat_system_prompt(agent_mode, has_folder, plan_mode, zh):
+    """Pick the active built-in (or user-customized) prompt for a chat request.
+
+    The prompt id mirrors the four chat modes: normal chat (``assistant``), Agent with a
+    working folder (``agent``), read-only planning with project tools (``plan_agent``), and
+    planning without a folder (``plan``).  The Agent prompt's runtime limits are substituted
+    here so custom prompts still receive the current settings.
+    """
+    lang = "zh" if zh else "en"
+    if agent_mode and has_folder:
+        prompt_id = "plan_agent" if plan_mode else "agent"
+    elif plan_mode:
+        prompt_id = "plan"
+    else:
+        prompt_id = "assistant"
+    prompt = system_prompts.get_prompt(prompt_id, lang)
+    if prompt_id == "agent":
+        prompt = prompt.replace(
+            "{AGENT_MAX_ATTEMPTS}", str(get_agent_max_iters())).replace(
+            "{EDIT_CHUNK_CHARS}", str(get_edit_chunk_chars()))
+    return prompt
 
 
 # ------------------------- DeepSeek Files API / OCR helpers -------------------------
@@ -678,6 +702,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_terminal_output()
         elif self.path.startswith("/api/skills"):
             self.handle_skills_get()
+        elif self.path.startswith("/api/prompts"):
+            self.handle_prompts_get()
         elif self.path.startswith("/api/settings"):
             self.handle_settings_get()
         elif self.path == "/api/health":
@@ -815,6 +841,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_skills_draft()
         elif self.path == "/api/skills":
             self.handle_skills_post()
+        elif self.path == "/api/prompts":
+            self.handle_prompts_post()
         elif self.path == "/api/settings":
             self.handle_settings_post()
         elif self.path == "/api/memory":
@@ -1599,7 +1627,10 @@ class Handler(BaseHTTPRequestHandler):
         cfg = config.BACKENDS.get("deepseek") or {}
         window = int(cfg.get("context_window") or config.DEFAULT_CONTEXT_WINDOW)
         try:
-            system_tokens = estimate_tokens(config.AGENT_SYSTEM_PROMPT)
+            system_tokens = estimate_tokens(system_prompts.render_prompt(
+                "agent", "en",
+                {"AGENT_MAX_ATTEMPTS": get_agent_max_iters(),
+                 "EDIT_CHUNK_CHARS": get_edit_chunk_chars()}))
             definitions_tokens = estimate_tokens(json.dumps(agent.AGENT_TOOLS, ensure_ascii=False))
         except Exception:
             system_tokens = 0
@@ -1719,6 +1750,117 @@ class Handler(BaseHTTPRequestHandler):
             "continue_max_rounds": get_continue_max_rounds(),
             "api_keys": {name: bool(cfg.get("api_key")) for name, cfg in config.BACKENDS.items()},
         })
+
+    # --- System prompt customization (Settings → System prompts) ---
+    def _prompt_state_payload(self):
+        """Current prompts, customizations, profiles and live variable values for the UI."""
+        data = system_prompts.describe_state()
+        data["variables"] = {
+            "AGENT_MAX_ATTEMPTS": get_agent_max_iters(),
+            "EDIT_CHUNK_CHARS": get_edit_chunk_chars(),
+        }
+        return dict({"ok": True}, **data)
+
+    def handle_prompts_get(self):
+        """GET /api/prompts, /api/prompts/revisions and /api/prompts/export."""
+        parsed = urllib.parse.urlparse(self.path)
+        route = parsed.path.rstrip("/")
+        qs = urllib.parse.parse_qs(parsed.query)
+        try:
+            if route == "/api/prompts/export":
+                body = json.dumps(system_prompts.export_state(), ensure_ascii=False, indent=2).encode("utf-8")
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+                filename = "kungfu-whale-system-prompts-%s.json" % stamp
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Disposition", "attachment; filename=\"%s\"" % filename)
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if route == "/api/prompts/revisions":
+                prompt_id = (qs.get("id") or [""])[0].strip()
+                lang = (qs.get("lang") or [""])[0].strip()
+                if not prompt_id or not lang:
+                    self._send_json(400, {"ok": False, "error": "Missing prompt id or language."})
+                    return
+                items = system_prompts.get_revisions(prompt_id, lang)
+                self._send_json(200, {
+                    "ok": True,
+                    "prompt_id": prompt_id,
+                    "lang": lang,
+                    "items": items,
+                    "revision_limit": system_prompts.MAX_REVISIONS_PER_VARIANT,
+                })
+                return
+            if route != "/api/prompts":
+                self.send_error(404)
+                return
+        except system_prompts.PromptError as e:
+            self._send_json(e.status, {"ok": False, "error": e.message})
+            return
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        try:
+            self._send_json(200, self._prompt_state_payload())
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+
+    def handle_prompts_post(self):
+        """POST /api/prompts — save, toggle, reset, restore revisions, manage profiles or import."""
+        payload, err = self._read_json_body(max_bytes=8 * 1024 * 1024)
+        if err:
+            self.send_error(400, err)
+            return
+        if not isinstance(payload, dict):
+            self._send_json(400, {"ok": False, "error": "Expected a JSON object."})
+            return
+        action = str(payload.get("action") or "").strip()
+        try:
+            if action == "save":
+                result = system_prompts.save_custom(
+                    payload.get("id"), payload.get("lang"), payload.get("text"),
+                    enabled=payload.get("enabled"))
+            elif action == "toggle":
+                result = system_prompts.set_custom_enabled(
+                    payload.get("id"), payload.get("lang"), bool(payload.get("enabled")))
+            elif action == "reset":
+                result = system_prompts.reset_prompt(payload.get("id"), payload.get("lang"))
+            elif action == "reset-all":
+                result = system_prompts.reset_all()
+            elif action == "restore-revision":
+                result = system_prompts.restore_revision(
+                    payload.get("id"), payload.get("lang"), payload.get("revision_id"))
+            elif action == "save-preset":
+                result = system_prompts.save_preset(
+                    payload.get("name"), payload.get("description") or "",
+                    preset_id=payload.get("preset_id"))
+            elif action == "apply-preset":
+                result = system_prompts.apply_preset(payload.get("preset_id"))
+            elif action == "delete-preset":
+                result = system_prompts.delete_preset(payload.get("preset_id"))
+            elif action == "clear-active-preset":
+                result = system_prompts.clear_active_preset()
+            elif action == "import":
+                result = system_prompts.import_state(payload.get("data"))
+            else:
+                self._send_json(400, {"ok": False, "error": "Unknown prompts action."})
+                return
+        except system_prompts.PromptError as e:
+            self._send_json(e.status, {"ok": False, "error": e.message})
+            return
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        try:
+            self._send_json(200, dict({
+                "action": action,
+                "result": result if isinstance(result, dict) else {},
+            }, **self._prompt_state_payload()))
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
 
     # --- Local skills (Settings → Skills) ---
     def _known_skill_ids(self, folder):
@@ -1969,7 +2111,7 @@ class Handler(BaseHTTPRequestHandler):
         joined = "\n".join(item["text"] for item in transcript)
         lang = str(payload.get("lang") or "").strip()
         zh = lang == "zh" or any("\u4e00" <= ch <= "\u9fff" for ch in joined)
-        system = config.PROMPT_SKILL_DRAFT_SYSTEM_ZH if zh else config.PROMPT_SKILL_DRAFT_SYSTEM
+        system = system_prompts.get_prompt("skill_draft", "zh" if zh else "en")
         conversation_parts = []
         for item in transcript:
             if zh:
@@ -2287,7 +2429,7 @@ class Handler(BaseHTTPRequestHandler):
         if not (cfg.get("api_key") or "").strip():
             self._send_json(400, {"ok": False, "error": "DeepSeek API key is not set"})
             return
-        system = config.PROMPT_ENHANCE_SYSTEM_PROMPT_ZH if zh else config.PROMPT_ENHANCE_SYSTEM_PROMPT
+        system = system_prompts.get_prompt("enhance", "zh" if zh else "en")
         messages = [
             {"role": "system", "content": system},
             {"role": "user", "content": "Spoken transcript:\n" + text},
@@ -2965,19 +3107,7 @@ class Handler(BaseHTTPRequestHandler):
 
         # AI programming assistant: inject the system prompt (skip if a system message already exists)
         if not any(m.get("role") == "system" for m in messages):
-            if agent_mode and folder:
-                if plan_mode:
-                    system_prompt = config.PLAN_AGENT_SYSTEM_PROMPT_ZH if zh else config.PLAN_AGENT_SYSTEM_PROMPT
-                else:
-                    # Inject the max attempts and the current piece size so the model knows both limits
-                    base = config.AGENT_SYSTEM_PROMPT_ZH if zh else config.AGENT_SYSTEM_PROMPT
-                    system_prompt = base.replace(
-                        "{AGENT_MAX_ATTEMPTS}", str(get_agent_max_iters())).replace(
-                        "{EDIT_CHUNK_CHARS}", str(get_edit_chunk_chars()))
-            elif plan_mode:
-                system_prompt = config.PLAN_SYSTEM_PROMPT_ZH if zh else config.PLAN_SYSTEM_PROMPT
-            else:
-                system_prompt = config.ASSISTANT_SYSTEM_PROMPT_ZH if zh else config.ASSISTANT_SYSTEM_PROMPT
+            system_prompt = _resolve_chat_system_prompt(agent_mode, bool(folder), plan_mode, zh)
             messages = [{"role": "system", "content": system_prompt}] + messages
 
         # Retained context from earlier turns in this browser-history session. It is deliberately

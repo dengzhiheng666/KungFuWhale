@@ -18,6 +18,7 @@ from pathlib import Path
 from openai import APIConnectionError, APITimeoutError, APIStatusError, OpenAI
 
 import config
+import system_prompts
 
 if getattr(sys, "frozen", False):
     # When bundled with PyInstaller, keep mutable state next to the executable and prefer a
@@ -454,7 +455,7 @@ def _summarize_history(client, cfg, messages, zh=False):
         resp = client.chat.completions.create(
             model=cfg["model"],
             messages=[
-                {"role": "system", "content": config.SUMMARY_SYSTEM_PROMPT_ZH if zh else config.SUMMARY_SYSTEM_PROMPT},
+                {"role": "system", "content": system_prompts.get_prompt("summary", "zh" if zh else "en")},
                 {"role": "user", "content": text},
             ],
             temperature=config.SUMMARY_TEMPERATURE,

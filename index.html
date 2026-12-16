@@ -1459,6 +1459,285 @@
   .skill-editor-foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
   .skill-editor-foot .grow { flex: 1; }
   .skill-editor-hint { font-size: 10.5px; color: var(--text-2); }
+  /* ---------- Settings → System prompts ---------- */
+  .modal.settings-modal.prompts-wide {
+    max-width: 1120px; width: calc(100vw - 40px);
+    height: min(880px, 88vh); max-height: 88vh;
+  }
+  .settings-modal.prompts-wide .settings-layout { min-height: 0; }
+  .settings-modal.prompts-wide .settings-content {
+    display: flex; flex-direction: column; overflow: hidden;
+    padding: 4px 10px 2px 16px;
+  }
+  .settings-modal.prompts-wide .settings-foot { display: none; }
+  .settings-section[data-section="prompts"] { height: 100%; min-height: 0; }
+  .settings-section[data-section="prompts"].active { display: flex; flex-direction: column; }
+  .prompt-manager {
+    --pm-warn: #f59e0b;
+    --pm-warn-bg: color-mix(in srgb, var(--pm-warn) 9%, transparent);
+    --pm-warn-border: color-mix(in srgb, var(--pm-warn) 38%, transparent);
+    display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 9px;
+  }
+  :root[data-theme="light"] .prompt-manager { --pm-warn: #b45309; }
+  .pm-topbar {
+    flex: none; display: flex; align-items: center; gap: 11px; padding: 9px 11px;
+    border: 1px solid var(--border); border-radius: 14px;
+    background: linear-gradient(130deg, color-mix(in srgb, var(--emerald) 9%, var(--bg-2)) 0%, var(--bg-2) 58%);
+  }
+  .pm-topbar-icon {
+    flex: none; width: 33px; height: 33px; border-radius: 10px; display: grid; place-items: center;
+    color: var(--emerald); background: color-mix(in srgb, var(--emerald) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--emerald) 28%, transparent);
+  }
+  .pm-topbar-icon .ico { width: 18px; height: 18px; }
+  .pm-topbar-copy { flex: 1; min-width: 130px; }
+  .pm-topbar-title { font-size: 12.5px; font-weight: 650; color: var(--text-0); }
+  .pm-topbar-desc { margin-top: 2px; font-size: 11px; line-height: 1.5; color: var(--text-2); }
+  .pm-topbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 5px; flex-wrap: wrap; }
+  .pm-topbtn, .pm-tool, .pm-mini-btn, .pm-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    border: 1px solid var(--border-strong); background: var(--bg-1); color: var(--text-1);
+    font: inherit; cursor: pointer; white-space: nowrap;
+    transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+  }
+  .pm-topbtn { height: 28px; padding: 0 9px; border-radius: 8px; font-size: 11px; font-weight: 550; }
+  .pm-topbtn .ico, .pm-tool .ico, .pm-mini-btn .ico, .pm-btn .ico { width: 12px; height: 12px; flex: none; }
+  .pm-topbtn:hover:not(:disabled), .pm-tool:hover:not(:disabled), .pm-mini-btn:hover:not(:disabled), .pm-btn:hover:not(:disabled) {
+    color: var(--text-0); border-color: var(--border-strong); background: var(--bg-3);
+  }
+  .pm-topbtn:disabled, .pm-tool:disabled, .pm-mini-btn:disabled, .pm-btn:disabled {
+    opacity: .42; cursor: not-allowed;
+  }
+  .pm-topbtn.primary { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 35%, transparent); background: color-mix(in srgb, var(--emerald) 7%, var(--bg-1)); }
+  .pm-topbtn.primary:hover:not(:disabled) { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 55%, transparent); background: color-mix(in srgb, var(--emerald) 12%, var(--bg-1)); }
+  .pm-topbtn.danger:hover:not(:disabled) { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); background: color-mix(in srgb, var(--red) 8%, transparent); }
+  .pm-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 212px minmax(0, 1fr); gap: 11px; }
+  .pm-sidebar { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
+  .pm-summary {
+    flex: none; display: flex; align-items: center; gap: 6px; padding: 0 2px;
+    font-size: 10.5px; line-height: 1.45; color: var(--text-2);
+  }
+  .pm-summary-mark { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 0 3px color-mix(in srgb, var(--emerald) 13%, transparent); flex: none; }
+  .pm-summary b { color: var(--text-0); font-weight: 650; }
+  .pm-list { flex: 1; min-height: 0; overflow-y: auto; padding: 1px 3px 1px 1px; display: flex; flex-direction: column; gap: 5px; }
+  .pm-list::-webkit-scrollbar, .pm-profiles, .pm-diff-body, .pm-history-list, .pm-textarea { scrollbar-width: thin; scrollbar-color: var(--bg-3) transparent; }
+  .pm-list::-webkit-scrollbar, .pm-diff-body::-webkit-scrollbar, .pm-history-list::-webkit-scrollbar, .pm-textarea::-webkit-scrollbar { width: 6px; height: 6px; }
+  .pm-list::-webkit-scrollbar-thumb, .pm-diff-body::-webkit-scrollbar-thumb, .pm-history-list::-webkit-scrollbar-thumb, .pm-textarea::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 6px; }
+  .pm-group-label {
+    margin: 6px 4px 0; font-size: 9px; font-weight: 700; letter-spacing: .075em; text-transform: uppercase;
+    color: var(--text-2); opacity: .82;
+  }
+  .pm-group-label:first-child { margin-top: 0; }
+  .pm-item {
+    width: 100%; display: flex; align-items: flex-start; gap: 8px; padding: 8px;
+    text-align: left; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2);
+    color: var(--text-1); cursor: pointer; font: inherit;
+    transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  .pm-item:hover { background: var(--bg-3); border-color: var(--border-strong); }
+  .pm-item.active {
+    background: var(--bg-1); border-color: color-mix(in srgb, var(--emerald) 42%, var(--border-strong));
+    box-shadow: inset 2px 0 0 var(--emerald);
+  }
+  .pm-item-icon {
+    flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+    color: var(--text-1); background: var(--bg-3); border: 1px solid var(--border);
+  }
+  .pm-item-icon .ico { width: 14px; height: 14px; }
+  .pm-item.active .pm-item-icon {
+    color: var(--emerald); background: color-mix(in srgb, var(--emerald) 10%, var(--bg-2));
+    border-color: color-mix(in srgb, var(--emerald) 26%, transparent);
+  }
+  .pm-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
+  .pm-item-name { font-size: 12px; font-weight: 600; line-height: 1.35; color: var(--text-0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pm-item-desc { font-size: 10px; line-height: 1.4; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pm-item-dot { flex: none; width: 7px; height: 7px; margin-top: 4px; border-radius: 50%; border: 1.5px solid var(--border-strong); background: transparent; }
+  .pm-item-dot.custom { background: var(--emerald); border-color: var(--emerald); box-shadow: 0 0 0 3px color-mix(in srgb, var(--emerald) 14%, transparent); }
+  .pm-item-dot.paused { background: color-mix(in srgb, var(--pm-warn) 22%, transparent); border-color: var(--pm-warn); }
+  .pm-profiles {
+    flex: none; display: flex; flex-direction: column; gap: 6px; padding: 9px 1px 1px;
+    border-top: 1px solid var(--border);
+  }
+  .pm-profiles-head { display: flex; align-items: center; gap: 5px; padding: 0 2px; font-size: 9px; font-weight: 700; letter-spacing: .075em; text-transform: uppercase; color: var(--text-2); }
+  .pm-profiles-head .ico { width: 11px; height: 11px; }
+  .pm-select {
+    width: 100%; height: 28px; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 8px;
+    background: var(--bg-2); color: var(--text-0); font: inherit; font-size: 11px; padding: 0 7px; outline: none;
+  }
+  .pm-select:focus { border-color: var(--emerald); }
+  .pm-profile-status { min-height: 14px; padding: 0 2px; font-size: 10px; line-height: 1.45; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pm-profile-status .edited { color: var(--pm-warn); }
+  .pm-profile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .pm-mini-btn { height: 25px; padding: 0 7px; border-radius: 7px; border-color: var(--border); background: transparent; font-size: 10px; font-weight: 550; color: var(--text-2); }
+  .pm-mini-btn.primary { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 30%, transparent); background: color-mix(in srgb, var(--emerald) 6%, transparent); }
+  .pm-mini-btn.primary:hover:not(:disabled) { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 50%, transparent); background: color-mix(in srgb, var(--emerald) 11%, transparent); }
+  .pm-mini-btn.danger { padding: 0 6px; }
+  .pm-mini-btn.danger:hover:not(:disabled) { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, transparent); background: color-mix(in srgb, var(--red) 7%, transparent); }
+  .pm-profile-form {
+    display: flex; flex-direction: column; gap: 5px; padding: 7px;
+    border: 1px solid var(--border); border-radius: 9px; background: var(--bg-2);
+  }
+  .pm-input {
+    width: 100%; height: 27px; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 7px;
+    background: var(--bg-1); color: var(--text-0); padding: 0 8px; font: inherit; font-size: 11px; outline: none;
+  }
+  .pm-input:focus { border-color: var(--emerald); }
+  .pm-form-actions { display: flex; justify-content: flex-end; gap: 5px; }
+  .pm-editor {
+    min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+    border: 1px solid var(--border); border-radius: 14px; background: var(--bg-1);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .12);
+  }
+  .pm-editor-head {
+    flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px 9px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--bg-2), color-mix(in srgb, var(--bg-2) 45%, var(--bg-1)));
+  }
+  .pm-editor-icon {
+    flex: none; width: 31px; height: 31px; border-radius: 9px; display: grid; place-items: center;
+    color: var(--emerald); background: color-mix(in srgb, var(--emerald) 10%, var(--bg-2));
+    border: 1px solid color-mix(in srgb, var(--emerald) 25%, var(--border));
+  }
+  .pm-editor-icon .ico { width: 17px; height: 17px; }
+  .pm-editor-headcopy { flex: 1; min-width: 0; }
+  .pm-editor-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .pm-editor-title { font-size: 14px; font-weight: 650; letter-spacing: -.006em; color: var(--text-0); line-height: 1.3; }
+  .pm-badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--text-2); font-size: 9px; font-weight: 650;
+    letter-spacing: .02em; white-space: nowrap;
+  }
+  .pm-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .8; }
+  .pm-badge.custom { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 35%, transparent); background: color-mix(in srgb, var(--emerald) 8%, transparent); }
+  .pm-badge.paused { color: var(--pm-warn); border-color: var(--pm-warn-border); background: var(--pm-warn-bg); }
+  .pm-editor-desc { margin-top: 2px; font-size: 11px; line-height: 1.5; color: var(--text-1); }
+  .pm-editor-use { margin-top: 2px; font-size: 10px; line-height: 1.45; color: var(--text-2); }
+  .pm-editor-use b { color: var(--text-1); font-weight: 600; }
+  .pm-head-controls { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; padding-top: 2px; }
+  .pm-profile-status b { color: var(--text-1); font-weight: 600; }
+  .pm-switch { position: relative; display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 550; color: var(--text-1); cursor: pointer; user-select: none; }
+  .pm-switch.disabled { color: var(--text-2); cursor: not-allowed; }
+  .pm-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .pm-switch-track {
+    position: relative; flex: none; width: 30px; height: 17px; border-radius: 999px;
+    border: 1px solid var(--border-strong); background: var(--bg-3);
+    transition: background .16s ease, border-color .16s ease;
+  }
+  .pm-switch-track::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--text-2); transition: transform .16s ease, background .16s ease;
+  }
+  .pm-switch input:checked + .pm-switch-track { background: color-mix(in srgb, var(--emerald) 26%, var(--bg-3)); border-color: color-mix(in srgb, var(--emerald) 62%, transparent); }
+  .pm-switch input:checked + .pm-switch-track::after { transform: translateX(13px); background: var(--emerald); }
+  .pm-switch input:focus-visible + .pm-switch-track { outline: 2px solid var(--emerald); outline-offset: 2px; }
+  .pm-switch input:disabled + .pm-switch-track { opacity: .45; }
+  .pm-editor-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 9px 13px 11px; }
+  .pm-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 7px; flex-wrap: wrap; }
+  .pm-lang-tabs { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg-2); }
+  .pm-lang-tab {
+    display: inline-flex; align-items: center; gap: 5px; height: 25px; padding: 0 9px; border: 0; border-radius: 7px;
+    background: transparent; color: var(--text-2); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+    transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+  }
+  .pm-lang-tab:hover { color: var(--text-1); }
+  .pm-lang-tab.active { background: var(--bg-1); color: var(--text-0); box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
+  .pm-lang-mark { width: 5px; height: 5px; border-radius: 50%; border: 1px solid var(--border-strong); background: transparent; }
+  .pm-lang-mark.custom { background: var(--emerald); border-color: var(--emerald); }
+  .pm-lang-mark.paused { background: var(--pm-warn); border-color: var(--pm-warn); }
+  .pm-bar-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .pm-tool { height: 27px; padding: 0 8px; border-radius: 8px; border-color: var(--border); background: var(--bg-1); color: var(--text-2); font-size: 10.5px; font-weight: 550; }
+  .pm-tool.active { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 38%, transparent); background: color-mix(in srgb, var(--emerald) 7%, transparent); }
+  .pm-count-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: var(--bg-3); color: var(--text-2); font-size: 9px; font-weight: 700; }
+  .pm-tool.active .pm-count-pill { color: var(--emerald); background: color-mix(in srgb, var(--emerald) 15%, transparent); }
+  .pm-notices { flex: none; display: flex; flex-direction: column; gap: 5px; }
+  .pm-notices:empty { display: none; }
+  .pm-notice {
+    display: flex; align-items: flex-start; gap: 7px; padding: 6px 8px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--bg-2); color: var(--text-1);
+    font-size: 10.5px; line-height: 1.5;
+  }
+  .pm-notice .ico { width: 12px; height: 12px; flex: none; margin-top: 1px; }
+  .pm-notice.warn { color: var(--text-1); border-color: var(--pm-warn-border); background: var(--pm-warn-bg); }
+  .pm-notice.warn .ico { color: var(--pm-warn); }
+  .pm-notice.error { border-color: color-mix(in srgb, var(--red) 35%, transparent); background: color-mix(in srgb, var(--red) 7%, transparent); }
+  .pm-notice.error .ico { color: var(--red); }
+  .pm-notice b { color: var(--text-0); font-weight: 600; }
+  .pm-vars { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+  .pm-vars-label { margin-right: 2px; font-size: 9px; font-weight: 700; letter-spacing: .065em; text-transform: uppercase; color: var(--text-2); }
+  .pm-var {
+    display: inline-flex; align-items: center; gap: 5px; height: 23px; padding: 0 7px; border-radius: 7px;
+    border: 1px dashed color-mix(in srgb, var(--emerald) 40%, var(--border)); background: color-mix(in srgb, var(--emerald) 5%, transparent);
+    color: var(--emerald); font: 10px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; cursor: pointer;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  .pm-var:hover { background: color-mix(in srgb, var(--emerald) 11%, transparent); border-style: solid; }
+  .pm-var-value { padding-left: 5px; margin-left: 1px; border-left: 1px solid var(--border); color: var(--text-2); font-size: 9px; }
+  .pm-main { flex: 1; min-height: 0; display: flex; }
+  .pm-textarea {
+    flex: 1; width: 100%; min-height: 0; max-height: none; align-self: stretch; box-sizing: border-box; resize: none;
+    border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-2); color: var(--text-0);
+    padding: 10px 12px; outline: none; tab-size: 2; overflow: auto;
+    font: 12px/1.62 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .pm-textarea:focus { border-color: color-mix(in srgb, var(--emerald) 68%, var(--border-strong)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--emerald) 9%, transparent); }
+  .pm-textarea::selection { background: color-mix(in srgb, var(--emerald) 28%, transparent); }
+  .pm-diff { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-2); }
+  .pm-diff-head { flex: none; display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); background: var(--bg-3); color: var(--text-2); font-size: 9px; font-weight: 700; letter-spacing: .065em; text-transform: uppercase; }
+  .pm-diff-head > span { padding: 6px 9px; }
+  .pm-diff-head > span + span { border-left: 1px solid var(--border); }
+  .pm-diff-body { flex: 1; min-height: 0; overflow: auto; font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .pm-diff-row { display: grid; grid-template-columns: 1fr 1fr; }
+  .pm-diff-cell { position: relative; min-height: 17px; padding: 1px 9px 1px 23px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-1); }
+  .pm-diff-cell + .pm-diff-cell { border-left: 1px solid var(--border); }
+  .pm-diff-cell.added { background: color-mix(in srgb, var(--emerald) 11%, transparent); color: var(--text-0); }
+  .pm-diff-cell.added::before { content: "+"; position: absolute; left: 8px; color: var(--emerald); font-weight: 700; }
+  .pm-diff-cell.removed { background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--text-1); }
+  .pm-diff-cell.removed::before { content: "−"; position: absolute; left: 8px; color: var(--red); font-weight: 700; }
+  .pm-diff-cell.empty { background: color-mix(in srgb, var(--bg-3) 55%, transparent); }
+  .pm-diff-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 20px; text-align: center; color: var(--text-2); font-size: 11px; }
+  .pm-diff-empty .ico { width: 22px; height: 22px; color: var(--emerald); opacity: .8; }
+  .pm-foot { flex: none; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 1px; }
+  .pm-stats { min-width: 0; font-size: 10px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .pm-stats b { color: var(--text-1); font-weight: 600; }
+  .pm-foot-spacer { flex: 1; }
+  .pm-dirty-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--pm-warn-border); background: var(--pm-warn-bg); color: var(--pm-warn); font-size: 9px; font-weight: 650; white-space: nowrap; }
+  .pm-dirty-chip::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+  .pm-dirty-chip[hidden] { display: none; }
+  .pm-btn { height: 28px; padding: 0 10px; border-radius: 8px; font-size: 10.5px; font-weight: 600; }
+  .pm-btn.subtle { border-color: var(--border); background: transparent; color: var(--text-2); font-weight: 550; }
+  .pm-btn.danger-outline { color: var(--red); border-color: color-mix(in srgb, var(--red) 30%, transparent); background: transparent; font-weight: 550; }
+  .pm-btn.danger-outline:hover:not(:disabled) { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 7%, transparent); }
+  .pm-btn.primary { color: var(--on-emerald); background: var(--emerald); border-color: var(--emerald); }
+  .pm-btn.primary:hover:not(:disabled) { color: var(--on-emerald); background: color-mix(in srgb, var(--emerald) 88%, var(--text-0)); border-color: var(--emerald); box-shadow: 0 3px 10px color-mix(in srgb, var(--emerald) 20%, transparent); }
+  .pm-btn.primary:disabled { color: var(--on-emerald); background: var(--emerald); border-color: var(--emerald); }
+  .pm-state { flex: 1; min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; color: var(--text-2); font-size: 12px; line-height: 1.6; }
+  .pm-state b { color: var(--text-0); font-size: 13px; }
+  .pm-state-actions { display: flex; gap: 6px; }
+  .pm-spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--emerald) 25%, transparent); border-top-color: var(--emerald); animation: spin .8s linear infinite; }
+  /* Revision history dialog (opened above Settings, below the confirm dialog). */
+  #promptHistoryModal { z-index: 62; }
+  .modal.prompt-history-modal { max-width: 690px; max-height: 82vh; display: flex; flex-direction: column; overflow: hidden; }
+  .pm-history-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+  .pm-history-head .icon-btn { flex: none; }
+  .pm-history-title { font-size: 15px; font-weight: 650; color: var(--text-0); }
+  .pm-history-sub { margin-top: 2px; font-size: 11px; color: var(--text-2); }
+  .pm-history-hint { margin: 0 0 9px; font-size: 10.5px; line-height: 1.55; color: var(--text-2); }
+  .pm-history-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 72px; padding-right: 3px; }
+  .pm-history-row { display: flex; align-items: flex-start; gap: 9px; padding: 8px 9px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2); }
+  .pm-history-main { flex: 1; min-width: 0; }
+  .pm-history-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 10px; color: var(--text-2); }
+  .pm-history-meta b { color: var(--text-0); font-size: 10.5px; font-weight: 600; }
+  .pm-history-source { display: inline-flex; align-items: center; padding: 1px 5px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-3); color: var(--text-2); font-size: 9px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+  .pm-history-source.current { color: var(--emerald); border-color: color-mix(in srgb, var(--emerald) 30%, transparent); background: color-mix(in srgb, var(--emerald) 7%, transparent); }
+  .pm-history-preview {
+    margin-top: 4px; padding: 5px 7px; max-height: 74px; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere;
+    border: 1px solid var(--border); border-radius: 7px; background: var(--bg-1); color: var(--text-1);
+    font: 10px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .pm-history-row .pm-btn { flex: none; }
+  .pm-history-empty { padding: 22px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; text-align: center; color: var(--text-2); font-size: 11px; line-height: 1.6; }
+  .pm-history-error { padding: 12px; border: 1px solid color-mix(in srgb, var(--red) 35%, transparent); border-radius: 10px; color: var(--text-1); background: color-mix(in srgb, var(--red) 7%, transparent); font-size: 11px; line-height: 1.55; }
   .about-brand {
     display: flex; align-items: center; gap: 14px; padding: 14px;
     background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 16px;
@@ -2398,6 +2677,36 @@
   }
   .workspace-choose:hover { background: var(--cta-hover); border-color: var(--cta-hover); }
   .workspace-choose .ico { width: 14px; height: 14px; }
+  /* Pinned Workspace footer: collapse / expand the Editor and Agent sections. */
+  .workspace-panel-controls {
+    flex: none; display: flex; align-items: center; gap: 6px;
+    padding-top: 9px; border-top: 1px solid var(--border);
+  }
+  .workspace-panel-toggle {
+    flex: none; width: 30px; height: 30px; padding: 0;
+    display: grid; place-items: center;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg-2); color: var(--text-2);
+    cursor: pointer;
+    transition: background .14s ease, border-color .14s ease, color .14s ease;
+  }
+  .workspace-panel-toggle > .ico { width: 15px; height: 15px; color: currentColor; }
+  .workspace-panel-toggle[aria-expanded="true"] {
+    color: var(--emerald);
+    background: color-mix(in srgb, var(--emerald) 8%, var(--bg-2));
+    border-color: color-mix(in srgb, var(--emerald) 30%, var(--border));
+  }
+  .workspace-panel-toggle:hover {
+    color: var(--text-0); background: var(--bg-3); border-color: var(--border-strong);
+  }
+  .workspace-panel-toggle[aria-expanded="true"]:hover { color: var(--emerald); }
+  .workspace-panel-toggle:active { transform: translateY(1px); }
+  /* A collapsed section gives its horizontal space to the Workspace panel. */
+  body.editor-collapsed .editor-overlay { display: none; }
+  body.agent-collapsed main { display: none; }
+  body.editor-collapsed #fileExplorer { flex: 1 1 auto; }
+  body.editor-collapsed #resizerLeft { display: none; }
+  body.agent-collapsed #resizerRight { display: none; }
   /* Shared folder-picker modal controls (the Workspace panel uses .workspace-path). */
   .explorer-toolbar { display: flex; gap: 8px; }
   .explorer-toolbar input {
@@ -3665,6 +3974,33 @@
     .editor-overlay.open { display: flex; }
     #editorClose { display: grid; }
   }
+
+  /* System-prompt manager: keep the editor usable on narrower windows. */
+  @media (max-width: 1000px) {
+    .pm-topbar { flex-wrap: wrap; }
+    .pm-topbar-actions { width: 100%; justify-content: flex-start; }
+    .modal.settings-modal.prompts-wide .settings-nav { width: 140px; }
+    .pm-body { grid-template-columns: 190px minmax(0, 1fr); }
+    .pm-editor-use { display: none; }
+  }
+  @media (max-width: 760px) {
+    .modal.settings-modal.prompts-wide { width: calc(100vw - 16px); height: 94vh; max-height: 94vh; }
+    .settings-modal.prompts-wide .settings-layout { flex-direction: column; }
+    .settings-modal.prompts-wide .settings-nav {
+      width: 100%; flex-direction: row; overflow-x: auto; overflow-y: hidden;
+      border-right: 0; border-bottom: 1px solid var(--border);
+    }
+    .settings-modal.prompts-wide .settings-nav-item { flex: none; padding: 7px 10px; }
+    .pm-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-width: 0; overflow: hidden; }
+    .pm-sidebar { width: 100%; max-height: 190px; overflow: hidden; }
+    .pm-list { width: 100%; min-width: 0; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+    .pm-group-label { display: none; }
+    .pm-item { flex: none; width: 178px; }
+    .pm-profiles { flex-direction: row; flex-wrap: wrap; align-items: center; }
+    .pm-profiles-head { width: 100%; }
+    .pm-select { flex: 1; min-width: 130px; width: auto; }
+    .pm-profile-status { width: 100%; }
+  }
 </style>
 <link rel="stylesheet" href="/studio.css">
 </head>
@@ -3738,6 +4074,9 @@
     <symbol id="icon-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r="0.5"/></symbol>
     <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
     <symbol id="icon-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v11M14.6 9c-.7-1.4-2-2.1-3.2-2.1-1.3 0-2.4.8-2.4 2 0 1.1.9 1.7 2.4 2.2 1.7.6 3 1.2 3 2.9 0 1.4-1.2 2.3-3 2.3-1.5 0-3.1-.8-3.9-2.2"/></symbol>
+    <symbol id="icon-prompt" viewBox="0 0 24 24"><path d="M21 14a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8M8 12h5"/></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/></symbol>
+    <symbol id="icon-compare" viewBox="0 0 24 24"><path d="M12 3v18"/><rect x="3" y="6" width="5" height="12" rx="1.5"/><rect x="16" y="6" width="5" height="12" rx="1.5"/></symbol>
     <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M3 20h18M5 20V9M10 20V5M15 20v-6M20 20V7"/></symbol>
     <symbol id="icon-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
@@ -3755,6 +4094,7 @@
           <button class="settings-nav-item active" data-section="model" data-i18n="settings.nav.model">Model</button>
           <button class="settings-nav-item" data-section="generation" data-i18n="settings.nav.generation">Generation</button>
           <button class="settings-nav-item" data-section="agent" data-i18n="settings.nav.agent">Agent</button>
+          <button class="settings-nav-item" data-section="prompts" data-i18n="settings.nav.prompts">System prompts</button>
           <button class="settings-nav-item" data-section="skills" data-i18n="settings.nav.skills">Skills</button>
           <button class="settings-nav-item" data-section="voice" data-i18n="settings.nav.voice">Voice</button>
           <button class="settings-nav-item" data-section="account" data-i18n="settings.nav.account">Account</button>
@@ -3871,6 +4211,12 @@
               <input type="number" id="editChunkChars" class="settings-input" min="200" max="100000" step="500" value="4000">
               <div class="hint" data-i18n="settings.editChunkHint">Big files are written piece by piece; the size shrinks automatically when a piece fails.</div>
             </div>
+          </div>
+
+          <div class="settings-section" data-section="prompts">
+            <div class="settings-section-title" data-i18n="settings.nav.prompts">System prompts</div>
+            <div class="prompt-manager" id="promptManager"></div>
+            <input type="file" id="promptImportFile" accept=".json,application/json" hidden>
           </div>
 
           <div class="settings-section" data-section="skills">
@@ -4272,6 +4618,20 @@
   </div>
   <div class="skill-row-menu" id="skillRowMenu" role="menu" hidden></div>
 
+  <div class="modal-overlay" id="promptHistoryModal" aria-hidden="true">
+    <div class="modal prompt-history-modal" role="dialog" aria-modal="true" aria-labelledby="promptHistoryTitle">
+      <div class="pm-history-head">
+        <div>
+          <div class="pm-history-title" id="promptHistoryTitle">Revision history</div>
+          <div class="pm-history-sub" id="promptHistorySubtitle"></div>
+        </div>
+        <button class="icon-btn" id="promptHistoryClose" type="button" title="Close" data-i18n-title="common.close"><svg class="ico"><use href="#icon-close"></use></svg></button>
+      </div>
+      <div class="pm-history-hint" id="promptHistoryHint"></div>
+      <div class="pm-history-list" id="promptHistoryList"></div>
+    </div>
+  </div>
+
   <div class="tour-overlay" id="tourOverlay" aria-hidden="true">
     <div class="tour-spotlight" id="tourSpotlight" hidden></div>
     <section class="tour-card" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourBody" tabindex="-1">
@@ -4507,7 +4867,7 @@
     <button type="button" role="menuitemradio" data-theme-mode="dark" aria-checked="false"><svg class="ico" aria-hidden="true"><use href="#icon-moon"></use></svg><span data-i18n="theme.dark">Dark</span><span class="rail-menu-check" aria-hidden="true">✓</span></button>
   </div>
 
-  <main data-min="280">
+  <main id="mainPanel" data-min="280">
     <div class="session-bar" id="sessionBar">
       <div id="sessionList" class="session-tabs"></div>
       <span class="conn-pill checking" id="apiStatus" role="status" title="DeepSeek API status">
@@ -4717,6 +5077,14 @@
       <div class="checkpoint-list" id="checkpointList">
         <div class="checkpoint-empty" data-i18n="checkpoint.empty">No checkpoints yet</div>
       </div>
+    </div>
+    <div class="workspace-panel-controls" id="workspacePanelControls" role="group" aria-label="Editor and agent panels" data-i18n-label="explorer.panelControls">
+      <button type="button" class="workspace-panel-toggle" id="editorToggleBtn" aria-controls="editorOverlay" aria-expanded="true" title="Collapse editor" aria-label="Collapse editor">
+        <svg class="ico" aria-hidden="true"><use href="#icon-code"></use></svg>
+      </button>
+      <button type="button" class="workspace-panel-toggle" id="agentToggleBtn" aria-controls="mainPanel" aria-expanded="true" title="Collapse agent" aria-label="Collapse agent">
+        <svg class="ico" aria-hidden="true"><use href="#icon-agent"></use></svg>
+      </button>
     </div>
   </aside>
 
@@ -5017,6 +5385,113 @@
     "settings.nav.model": { en: "Model" },
     "settings.nav.generation": { en: "Generation" },
     "settings.nav.agent": { en: "Agent" },
+    "settings.nav.prompts": { en: "System prompts" },
+    "prompts.intro": { en: "Fine-tune the instructions behind each AI mode. Changes are global, apply from your next message, and the built-in originals are always kept for a safe restore." },
+    "prompts.import": { en: "Import" },
+    "prompts.export": { en: "Export" },
+    "prompts.resetAll": { en: "Reset all" },
+    "prompts.loading": { en: "Loading system prompts…" },
+    "prompts.loadFailed": { en: "Could not load system prompts: {error}" },
+    "prompts.retry": { en: "Retry" },
+    "prompts.summary": { en: "{customized} of {total} language variants customized" },
+    "prompts.group.core": { en: "Core behavior" },
+    "prompts.group.utility": { en: "Utility tasks" },
+    "prompts.state.custom": { en: "Customized" },
+    "prompts.state.paused": { en: "Customization paused" },
+    "prompts.state.default": { en: "Original" },
+    "prompts.badge.customActive": { en: "Custom active" },
+    "prompts.badge.original": { en: "Original" },
+    "prompts.badge.paused": { en: "Custom paused" },
+    "prompts.useCustom": { en: "Use custom" },
+    "prompts.useCustomHint": { en: "Turn off to keep your edit but use the original for now." },
+    "prompts.useCustomUnavailable": { en: "Edit the prompt below and save to create a custom version." },
+    "prompts.pausedNotice": { en: "This custom prompt is paused. The built-in original is active right now." },
+    "prompts.appliesTo": { en: "Applies to" },
+    "prompts.compare": { en: "Compare" },
+    "prompts.compareHint": { en: "Compare the current draft with the built-in original." },
+    "prompts.history": { en: "History" },
+    "prompts.historyTitle": { en: "Revision history" },
+    "prompts.historySubtitle": { en: "{prompt} · {language}" },
+    "prompts.historyHint": { en: "The newest {n} saved versions are kept. Restoring adds a new revision and never deletes older ones." },
+    "prompts.historyLoading": { en: "Loading history…" },
+    "prompts.historyEmpty": { en: "No saved revisions yet. Save a custom prompt and it will appear here." },
+    "prompts.historyLoadFailed": { en: "Could not load revision history: {error}" },
+    "prompts.charsOnly": { en: "{chars} chars" },
+    "prompts.source.save": { en: "Saved edit" },
+    "prompts.source.restore": { en: "Restored" },
+    "prompts.source.preset": { en: "Profile" },
+    "prompts.source.import": { en: "Imported" },
+    "prompts.currentVersion": { en: "Current" },
+    "prompts.restore": { en: "Restore" },
+    "prompts.restoreTitle": { en: "Restore this revision?" },
+    "prompts.restoreMsg": { en: "This text becomes the active custom prompt. The current version stays in revision history." },
+    "prompts.restoreMsgDirty": { en: "This text becomes the active custom prompt. Your unsaved edits in the editor will be discarded." },
+    "prompts.restoreDone": { en: "Revision restored." },
+    "prompts.restoreFailed": { en: "Could not restore that revision: {error}" },
+    "prompts.original": { en: "Original" },
+    "prompts.yourVersion": { en: "Your version" },
+    "prompts.diffEmpty": { en: "This draft matches the built-in original." },
+    "prompts.variables": { en: "Variables" },
+    "prompts.insertHint": { en: "Click to insert at the cursor" },
+    "prompts.currentValue": { en: "Current value" },
+    "prompts.missingVar": { en: "The original prompt uses {tokens}. The app replaces these variables automatically; without them the model will not see the current values." },
+    "prompts.emptyError": { en: "The prompt cannot be empty. Restore the original or add text before saving." },
+    "prompts.stats": { en: "{chars} chars · ~{tokens} tokens · Lines: {lines}" },
+    "prompts.discard": { en: "Discard" },
+    "prompts.save": { en: "Save changes" },
+    "prompts.saving": { en: "Saving…" },
+    "prompts.saved": { en: "Prompt saved. It will be used from your next message." },
+    "prompts.savedOriginal": { en: "Matches the original — customization removed." },
+    "prompts.savedPaused": { en: "Prompt saved, but the custom version is still paused." },
+    "prompts.saveFailed": { en: "Could not save the prompt: {error}" },
+    "prompts.reset": { en: "Restore original" },
+    "prompts.resetHint": { en: "Restore the built-in original for this language." },
+    "prompts.resetConfirmTitle": { en: "Restore original prompt?" },
+    "prompts.resetConfirmMsg": { en: "Your custom {language} prompt will stop being used. You can still bring it back from revision history." },
+    "prompts.resetDone": { en: "Original prompt restored." },
+    "prompts.resetFailed": { en: "Could not restore the original: {error}" },
+    "prompts.resetAllConfirmTitle": { en: "Reset all prompts?" },
+    "prompts.resetAllConfirmMsg": { en: "All custom prompts stop being used and the built-in originals take over. Saved profiles and revision history are kept." },
+    "prompts.resetAllDone": { en: "All prompts restored to their originals." },
+    "prompts.toggleOn": { en: "Custom prompt enabled." },
+    "prompts.toggleOff": { en: "Custom prompt paused — the original is used for now." },
+    "prompts.toggleFailed": { en: "Could not update the custom prompt: {error}" },
+    "prompts.unsavedLeaveTitle": { en: "Discard unsaved changes?" },
+    "prompts.unsavedLeaveMsg": { en: "Your edits to this prompt have not been saved." },
+    "prompts.unsavedOk": { en: "Discard changes" },
+    "prompts.dirty": { en: "Unsaved changes" },
+    "prompts.profile": { en: "Profile" },
+    "prompts.profileNone": { en: "No profile applied" },
+    "prompts.profileEdited": { en: "edited" },
+    "prompts.profileSaveNew": { en: "Save as…" },
+    "prompts.profileUpdate": { en: "Update" },
+    "prompts.profileDelete": { en: "Delete profile" },
+    "prompts.profileName": { en: "Profile name" },
+    "prompts.profileNamePh": { en: "e.g. concise reviewer" },
+    "prompts.profileSave": { en: "Save profile" },
+    "prompts.profileApplied": { en: "Profile applied." },
+    "prompts.profileDetached": { en: "Profile detached; current custom prompts are kept." },
+    "prompts.profileCreated": { en: "Profile “{name}” saved." },
+    "prompts.profileUpdated": { en: "Profile “{name}” updated." },
+    "prompts.profileDeleted": { en: "Profile “{name}” deleted." },
+    "prompts.profileDeleteTitle": { en: "Delete profile “{name}”?" },
+    "prompts.profileDeleteMsg": { en: "The profile is removed. Your current custom prompts are not changed." },
+    "prompts.profileNeedCustom": { en: "Customize at least one prompt before saving a profile." },
+    "prompts.profileNeedSavedDraft": { en: "Save or discard your prompt edits before saving a profile." },
+    "prompts.profileNameRequired": { en: "Enter a profile name." },
+    "prompts.profileExists": { en: "A profile named “{name}” already exists." },
+    "prompts.profileApplyTitle": { en: "Apply profile “{name}”?" },
+    "prompts.profileApplyMsg": { en: "This replaces all current custom prompts with the profile. Save unsaved prompt edits or the current set as a profile first if you want to keep them." },
+    "prompts.profileApply": { en: "Apply" },
+    "prompts.profileReapply": { en: "Apply the saved profile again" },
+    "prompts.profileFailed": { en: "Profile action failed: {error}" },
+    "prompts.importTitle": { en: "Import prompt customizations?" },
+    "prompts.importMsg": { en: "This export contains {versions} customized prompt variants and {profiles} profiles. Importing replaces all current custom prompts, profiles and revision history." },
+    "prompts.importInvalid": { en: "This file is not a valid system-prompt export." },
+    "prompts.importDone": { en: "Prompt customizations imported." },
+    "prompts.importFailed": { en: "Import failed: {error}" },
+    "prompts.exportDone": { en: "Prompt customizations exported." },
+    "prompts.exportFailed": { en: "Export failed: {error}" },
     "settings.nav.skills": { en: "Skills" },
     "settings.skillsHint": { en: "Skills are reusable SKILL.md instruction packs. The agent sees their names and descriptions, and loads the full instructions only when a task matches." },
     "settings.skillsReload": { en: "Reload" },
@@ -5459,6 +5934,11 @@
     "explorer.notSelected": { en: "No folder selected" },
     "explorer.agentNeedFolder": { en: "Agent mode needs a working folder: type a path in the left panel and press Enter (folder-picker mode cannot read/write files)." },
     "explorer.hint": { en: "Choose or type a folder to browse" },
+    "explorer.panelControls": { en: "Editor and agent panels" },
+    "explorer.collapseEditor": { en: "Collapse editor" },
+    "explorer.expandEditor": { en: "Expand editor" },
+    "explorer.collapseAgent": { en: "Collapse agent" },
+    "explorer.expandAgent": { en: "Expand agent" },
     "checkpoint.title": { en: "Checkpoints" },
     "checkpoint.addTitle": { en: "Create checkpoint (snapshot current folder state)" },
     "checkpoint.create": { en: "Save checkpoint" },
@@ -5884,6 +6364,113 @@
     "settings.nav.model": "模型",
     "settings.nav.generation": "生成",
     "settings.nav.agent": "Agent",
+    "settings.nav.prompts": "系统提示词",
+    "prompts.intro": "精细调整每一种 AI 模式背后的指令。修改为全局设置，从下一条消息起生效；内置原始版本始终保留，可随时安全恢复。",
+    "prompts.import": "导入",
+    "prompts.export": "导出",
+    "prompts.resetAll": "全部还原",
+    "prompts.loading": "正在加载系统提示词…",
+    "prompts.loadFailed": "无法加载系统提示词：{error}",
+    "prompts.retry": "重试",
+    "prompts.summary": "已自定义 {customized}/{total} 个语言版本",
+    "prompts.group.core": "核心行为",
+    "prompts.group.utility": "辅助任务",
+    "prompts.state.custom": "已自定义",
+    "prompts.state.paused": "自定义已停用",
+    "prompts.state.default": "原始版本",
+    "prompts.badge.customActive": "自定义生效中",
+    "prompts.badge.original": "原始版本",
+    "prompts.badge.paused": "自定义已停用",
+    "prompts.useCustom": "使用自定义",
+    "prompts.useCustomHint": "关闭后保留编辑内容，但暂时使用原始提示词。",
+    "prompts.useCustomUnavailable": "编辑下方提示词并保存，即可创建自定义版本。",
+    "prompts.pausedNotice": "该自定义提示词已停用，当前使用内置原始版本。",
+    "prompts.appliesTo": "适用范围",
+    "prompts.compare": "对比",
+    "prompts.compareHint": "将当前草稿与内置原始版本对比。",
+    "prompts.history": "历史版本",
+    "prompts.historyTitle": "历史版本",
+    "prompts.historySubtitle": "{prompt} · {language}",
+    "prompts.historyHint": "保留最近 {n} 个已保存版本；恢复会新增一条记录，不会删除旧版本。",
+    "prompts.historyLoading": "正在加载历史版本…",
+    "prompts.historyEmpty": "暂无历史版本。保存自定义提示词后会显示在这里。",
+    "prompts.historyLoadFailed": "无法加载历史版本：{error}",
+    "prompts.charsOnly": "{chars} 字符",
+    "prompts.source.save": "保存修改",
+    "prompts.source.restore": "恢复历史版本",
+    "prompts.source.preset": "应用配置方案",
+    "prompts.source.import": "导入",
+    "prompts.currentVersion": "当前",
+    "prompts.restore": "恢复",
+    "prompts.restoreTitle": "恢复这个历史版本？",
+    "prompts.restoreMsg": "该文本将成为生效的自定义提示词；当前版本仍保留在历史版本中。",
+    "prompts.restoreMsgDirty": "该文本将成为生效的自定义提示词；编辑器中未保存的修改将被放弃。",
+    "prompts.restoreDone": "已恢复该历史版本。",
+    "prompts.restoreFailed": "无法恢复该历史版本：{error}",
+    "prompts.original": "原始版本",
+    "prompts.yourVersion": "你的版本",
+    "prompts.diffEmpty": "当前草稿与内置原始版本一致。",
+    "prompts.variables": "变量",
+    "prompts.insertHint": "点击插入到光标处",
+    "prompts.currentValue": "当前值",
+    "prompts.missingVar": "原始提示词使用了 {tokens}。应用会在运行时自动替换这些变量；如果删除，模型将看不到当前值。",
+    "prompts.emptyError": "提示词不能为空。请恢复原始版本，或先添加内容再保存。",
+    "prompts.stats": "{chars} 字符 · 约 {tokens} tokens · {lines} 行",
+    "prompts.discard": "放弃修改",
+    "prompts.save": "保存修改",
+    "prompts.saving": "正在保存…",
+    "prompts.saved": "提示词已保存，将从下一条消息起生效。",
+    "prompts.savedOriginal": "与原始版本一致，自定义已移除。",
+    "prompts.savedPaused": "提示词已保存，但自定义版本仍处于停用状态。",
+    "prompts.saveFailed": "无法保存提示词：{error}",
+    "prompts.reset": "恢复原始",
+    "prompts.resetHint": "恢复该语言的内置原始提示词。",
+    "prompts.resetConfirmTitle": "恢复原始提示词？",
+    "prompts.resetConfirmMsg": "你的{language}自定义提示词将不再使用；仍可从历史版本中找回。",
+    "prompts.resetDone": "已恢复原始提示词。",
+    "prompts.resetFailed": "无法恢复原始提示词：{error}",
+    "prompts.resetAllConfirmTitle": "还原全部提示词？",
+    "prompts.resetAllConfirmMsg": "所有自定义提示词都将停止使用，改为内置原始版本；已保存的配置方案和历史版本会保留。",
+    "prompts.resetAllDone": "全部提示词已恢复为原始版本。",
+    "prompts.toggleOn": "已启用自定义提示词。",
+    "prompts.toggleOff": "已停用自定义提示词，暂时使用原始版本。",
+    "prompts.toggleFailed": "无法更新自定义提示词：{error}",
+    "prompts.unsavedLeaveTitle": "放弃未保存的修改？",
+    "prompts.unsavedLeaveMsg": "你对当前提示词的修改尚未保存。",
+    "prompts.unsavedOk": "放弃修改",
+    "prompts.dirty": "有未保存的修改",
+    "prompts.profile": "配置方案",
+    "prompts.profileNone": "未应用配置方案",
+    "prompts.profileEdited": "已修改",
+    "prompts.profileSaveNew": "另存为方案…",
+    "prompts.profileUpdate": "更新方案",
+    "prompts.profileDelete": "删除方案",
+    "prompts.profileName": "方案名称",
+    "prompts.profileNamePh": "例如：简洁审阅者",
+    "prompts.profileSave": "保存方案",
+    "prompts.profileApplied": "已应用配置方案。",
+    "prompts.profileDetached": "已取消关联方案，当前自定义提示词仍保留。",
+    "prompts.profileCreated": "已保存配置方案「{name}」。",
+    "prompts.profileUpdated": "已更新配置方案「{name}」。",
+    "prompts.profileDeleted": "已删除配置方案「{name}」。",
+    "prompts.profileDeleteTitle": "删除配置方案「{name}」？",
+    "prompts.profileDeleteMsg": "该方案将被删除；当前自定义提示词不会改变。",
+    "prompts.profileNeedCustom": "请先自定义至少一个提示词，再保存配置方案。",
+    "prompts.profileNeedSavedDraft": "请先保存或放弃当前提示词的修改，再保存配置方案。",
+    "prompts.profileNameRequired": "请输入方案名称。",
+    "prompts.profileExists": "已存在名为「{name}」的配置方案。",
+    "prompts.profileApplyTitle": "应用配置方案「{name}」？",
+    "prompts.profileApplyMsg": "这会用该方案替换当前所有自定义提示词。如需保留，请先保存提示词修改或将当前设置另存为方案。",
+    "prompts.profileApply": "应用",
+    "prompts.profileReapply": "重新应用已保存的方案",
+    "prompts.profileFailed": "配置方案操作失败：{error}",
+    "prompts.importTitle": "导入提示词自定义内容？",
+    "prompts.importMsg": "该导出文件包含 {versions} 个自定义提示词版本和 {profiles} 个配置方案。导入后将替换当前所有自定义提示词、配置方案和历史版本。",
+    "prompts.importInvalid": "该文件不是有效的系统提示词导出文件。",
+    "prompts.importDone": "已导入提示词自定义内容。",
+    "prompts.importFailed": "导入失败：{error}",
+    "prompts.exportDone": "已导出提示词自定义内容。",
+    "prompts.exportFailed": "导出失败：{error}",
     "settings.nav.skills": "技能",
     "settings.skillsHint": "技能是可复用的 SKILL.md 指令包。Agent 只看到名称与描述，任务匹配时才加载完整指令。",
     "settings.skillsReload": "刷新",
@@ -6243,6 +6830,11 @@
     "explorer.notSelected": "未选择文件夹",
     "explorer.agentNeedFolder": "Agent 模式需要工作文件夹：在左侧面板输入路径并按回车（文件夹选择器模式无法读写文件）。",
     "explorer.hint": "选择或输入文件夹以浏览",
+    "explorer.panelControls": "编辑器与 Agent 面板",
+    "explorer.collapseEditor": "收起编辑器",
+    "explorer.expandEditor": "展开编辑器",
+    "explorer.collapseAgent": "收起 Agent",
+    "explorer.expandAgent": "展开 Agent",
     "checkpoint.title": "检查点",
     "checkpoint.addTitle": "创建检查点（快照当前文件夹状态）",
     "checkpoint.create": "保存检查点",
@@ -6816,6 +7408,7 @@
     document.title = t("app.name");
     syncLangUI();
     applyI18n(document);
+    syncWorkspacePanelControls();
     renderBackendOptions();
     refreshSummary();
     applyBackendUI();
@@ -7032,8 +7625,19 @@
     fetchBalance(); // refresh the Account section when Settings opens
     const activeSection = document.querySelector(".settings-nav-item.active");
     if (activeSection && activeSection.dataset.section === "skills") loadSkillsPanel();
+    if (activeSection && activeSection.dataset.section === "prompts") loadPromptPanel();
   }
   async function closeSettings() {
+    if (promptDraftDirty()) {
+      const discard = await askConfirm({
+        title: t("prompts.unsavedLeaveTitle"),
+        message: t("prompts.unsavedLeaveMsg"),
+        okLabel: t("prompts.unsavedOk"),
+        danger: true,
+      });
+      if (!discard) return;
+      promptDiscardDraftSilently();
+    }
     saveCurrentModelParams();
     saveSettings();
     applyParamsToUI(getModelParams(backend));
@@ -7049,11 +7653,30 @@
       else openKeyModal(data);
     }
   }
-  function showSettingsSection(id) {
+  async function showSettingsSection(id) {
+    const activeNav = document.querySelector(".settings-nav-item.active");
+    const activeId = activeNav && activeNav.dataset.section;
+    if (activeId === "prompts" && id !== "prompts" && promptDraftDirty()) {
+      const discard = await askConfirm({
+        title: t("prompts.unsavedLeaveTitle"),
+        message: t("prompts.unsavedLeaveMsg"),
+        okLabel: t("prompts.unsavedOk"),
+        danger: true,
+      });
+      if (!discard) return;
+      promptDiscardDraftSilently();
+    }
     document.querySelectorAll(".settings-nav-item").forEach((b) => b.classList.toggle("active", b.dataset.section === id));
     document.querySelectorAll(".settings-section").forEach((s) => s.classList.toggle("active", s.dataset.section === id));
+    const settingsDialog = settingsModal.querySelector(".settings-modal");
+    if (settingsDialog) settingsDialog.classList.toggle("prompts-wide", id === "prompts");
+    const activeNavButton = document.querySelector(".settings-nav-item.active");
+    if (activeNavButton && activeNavButton.scrollIntoView) {
+      try { activeNavButton.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}
+    }
     if (id === "files") loadFilesManager(false);
     if (id === "skills") loadSkillsPanel();
+    if (id === "prompts") loadPromptPanel();
     if (id === "about") renderUpdateUI();
   }
   document.querySelectorAll(".settings-nav-item").forEach((btn) => {
@@ -7779,6 +8402,1024 @@
         && (document.querySelector(".settings-nav-item.active") || {}).dataset?.section === "skills") {
       loadSkillsPanel();
     }
+  });
+
+  // ---------- System prompts manager (Settings → System prompts) ----------
+  // The built-in originals come from config.py; user overrides, revision snapshots and named
+  // profiles are stored by system_prompts.py. The manager keeps one draft per selected
+  // prompt + language, with explicit save/discard so switches never lose typing by accident.
+  const promptManagerEl = $("promptManager");
+  const promptImportFileEl = $("promptImportFile");
+  const promptHistoryModal = $("promptHistoryModal");
+  const promptHistoryTitleEl = $("promptHistoryTitle");
+  const promptHistorySubtitleEl = $("promptHistorySubtitle");
+  const promptHistoryHintEl = $("promptHistoryHint");
+  const promptHistoryListEl = $("promptHistoryList");
+  const promptHistoryCloseBtn = $("promptHistoryClose");
+  const PM_LANGS = ["en", "zh"];
+  const PM_ICONS = {
+    assistant: "chat", agent: "agent", plan: "plan", plan_agent: "search",
+    summary: "history", enhance: "mic", skill_draft: "skill",
+  };
+  let pmState = null;            // last /api/prompts payload
+  let pmLoading = false;
+  let pmLoadError = "";
+  let pmSelectedId = null;
+  let pmSelectedLang = lang === "zh" ? "zh" : "en";
+  let pmDraft = "";
+  let pmCompare = false;
+  let pmBusy = false;
+  let pmProfileFormOpen = false;
+  let pmProfileName = "";
+  let pmHistoryTarget = null;
+  let pmHistoryLastFocus = null;
+
+  function pmEsc(value) {
+    return escapeHtml(String(value == null ? "" : value));
+  }
+  function pmAttr(value) {
+    return pmEsc(value).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function pmLoc(obj) {
+    if (!obj) return "";
+    if (typeof obj === "string") return obj;
+    return obj[lang] || obj.en || obj.zh || "";
+  }
+  function pmLangLabel(code) { return code === "zh" ? "中文" : "English"; }
+  function pmIconName(id) { return PM_ICONS[id] || "prompt"; }
+  function pmErrorMessage(e) { return String(e && e.message ? e.message : e); }
+  function pmPromptById(id) {
+    return (pmState && (pmState.prompts || []).find((item) => item.id === id)) || null;
+  }
+  function pmCurrentPrompt() { return pmPromptById(pmSelectedId); }
+  function pmVariantOf(prompt, code) {
+    return prompt && prompt.variants ? (prompt.variants[code] || null) : null;
+  }
+  // The editor always shows the saved custom text (even while it is paused), or the built-in
+  // original when no custom version exists.
+  function pmSavedText(prompt, code) {
+    const variant = pmVariantOf(prompt, code);
+    if (!variant) return "";
+    return variant.has_custom ? variant.custom : variant.default;
+  }
+  function pmBaseText() { return pmSavedText(pmCurrentPrompt(), pmSelectedLang); }
+  function pmIsDirty() { return !!pmState && !!pmCurrentPrompt() && pmDraft !== pmBaseText(); }
+  function promptDraftDirty() { return !!pmState && pmIsDirty(); }
+  function promptDiscardDraftSilently() {
+    if (pmState) pmDraft = pmBaseText();
+  }
+  function pmBadgeInfo(variant) {
+    if (!variant || !variant.has_custom) return { cls: "", key: "prompts.badge.original" };
+    return variant.enabled
+      ? { cls: "custom", key: "prompts.badge.customActive" }
+      : { cls: "paused", key: "prompts.badge.paused" };
+  }
+  function pmFormatDate(iso) {
+    try {
+      const date = new Date(iso);
+      if (!isFinite(date.getTime())) return String(iso || "");
+      return date.toLocaleString(lang === "zh" ? "zh-CN" : "en-US", {
+        year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+      });
+    } catch (e) { return String(iso || ""); }
+  }
+  function pmStatsText(text) {
+    const chars = (text || "").length;
+    const tokens = estimateTokens(text || "");
+    const lines = text ? text.split("\n").length : 0;
+    return t("prompts.stats")
+      .replace("{chars}", chars.toLocaleString())
+      .replace("{tokens}", tokens.toLocaleString())
+      .replace("{lines}", lines.toLocaleString());
+  }
+
+  // ----- Markup builders -----
+  function pmVarsHtml(prompt) {
+    const placeholders = prompt.placeholders || [];
+    if (!placeholders.length) return "";
+    const values = (pmState && pmState.variables) || {};
+    return '<span class="pm-vars-label">' + pmEsc(t("prompts.variables")) + "</span>" +
+      placeholders.map((placeholder) => {
+        const token = placeholder.token || "";
+        const bare = token.replace(/[{}]/g, "");
+        const hasValue = Object.prototype.hasOwnProperty.call(values, bare);
+        const value = hasValue ? values[bare] : null;
+        let title = pmLoc(placeholder.description);
+        title += "\n" + t("prompts.insertHint");
+        if (hasValue) title += "\n" + t("prompts.currentValue") + ": " + value;
+        return '<button type="button" class="pm-var" data-pm-action="insert-var" data-token="' +
+          pmAttr(token) + '" title="' + pmAttr(title) + '"><span>' + pmEsc(token) + "</span>" +
+          (hasValue ? '<span class="pm-var-value">' + pmEsc(value) + "</span>" : "") + "</button>";
+      }).join("");
+  }
+  function pmNoticesHtml(prompt, variant) {
+    const parts = [];
+    if (variant && variant.has_custom && !variant.enabled) {
+      parts.push('<div class="pm-notice warn"><svg class="ico"><use href="#icon-alert"></use></svg><span>' +
+        pmEsc(t("prompts.pausedNotice")) + "</span></div>");
+    }
+    if (!pmDraft.trim()) {
+      parts.push('<div class="pm-notice error"><svg class="ico"><use href="#icon-alert"></use></svg><span>' +
+        pmEsc(t("prompts.emptyError")) + "</span></div>");
+    }
+    const missing = (prompt.placeholders || []).filter((placeholder) => placeholder.token &&
+      pmDraft.indexOf(placeholder.token) < 0);
+    if (missing.length && pmDraft.trim()) {
+      parts.push('<div class="pm-notice warn"><svg class="ico"><use href="#icon-alert"></use></svg><span>' +
+        pmEsc(t("prompts.missingVar").replace("{tokens}", missing.map((item) => item.token).join(", "))) +
+        "</span></div>");
+    }
+    return parts.join("");
+  }
+  function pmFootHtml(prompt, variant) {
+    const dirty = pmIsDirty();
+    const empty = !pmDraft.trim();
+    const cannotReset = !variant || !variant.has_custom || pmBusy;
+    return '<span class="pm-stats">' + pmEsc(pmStatsText(pmDraft)) + "</span>" +
+      '<span class="pm-dirty-chip" id="pmDirtyChip"' + (dirty ? "" : " hidden") + ">" +
+        pmEsc(t("prompts.dirty")) + "</span>" +
+      '<span class="pm-foot-spacer"></span>' +
+      '<button type="button" class="pm-btn danger-outline" data-pm-action="reset"' +
+        (cannotReset ? " disabled" : "") + ' title="' + pmAttr(t("prompts.resetHint")) + '">' +
+        pmEsc(t("prompts.reset")) + "</button>" +
+      (dirty ? '<button type="button" class="pm-btn subtle" data-pm-action="discard"' +
+        (pmBusy ? " disabled" : "") + ">" + pmEsc(t("prompts.discard")) + "</button>" : "") +
+      '<button type="button" class="pm-btn primary" data-pm-action="save"' +
+        ((!dirty || empty || pmBusy) ? " disabled" : "") + ">" +
+        pmEsc(pmBusy ? t("prompts.saving") : t("prompts.save")) + "</button>";
+  }
+  function pmDiffRows(original, current) {
+    const left = String(original || "").split("\n");
+    const right = String(current || "").split("\n");
+    const n = left.length, m = right.length;
+    const rows = [];
+    if (original === current) {
+      for (let i = 0; i < n; i++) rows.push({ l: left[i], r: right[i], lc: "", rc: "" });
+      return rows;
+    }
+    if (n * m > 1200000) {
+      const len = Math.max(n, m);
+      for (let i = 0; i < len; i++) {
+        rows.push({
+          l: i < n ? left[i] : null, r: i < m ? right[i] : null,
+          lc: i < n ? "removed" : "empty", rc: i < m ? "added" : "empty",
+        });
+      }
+      return rows;
+    }
+    const dp = [];
+    for (let i = 0; i <= n; i++) dp.push(new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        dp[i][j] = left[i] === right[j]
+          ? dp[i + 1][j + 1] + 1
+          : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
+    }
+    const ops = [];
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (left[i] === right[j]) { ops.push({ t: "eq", a: left[i] }); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ t: "del", a: left[i] }); i++; }
+      else { ops.push({ t: "ins", b: right[j] }); j++; }
+    }
+    while (i < n) ops.push({ t: "del", a: left[i++] });
+    while (j < m) ops.push({ t: "ins", b: right[j++] });
+    let k = 0;
+    while (k < ops.length) {
+      if (ops[k].t === "eq") {
+        rows.push({ l: ops[k].a, r: ops[k].a, lc: "", rc: "" });
+        k++;
+        continue;
+      }
+      const dels = [], inss = [];
+      while (k < ops.length && ops[k].t !== "eq") {
+        if (ops[k].t === "del") dels.push(ops[k].a);
+        else inss.push(ops[k].b);
+        k++;
+      }
+      const len = Math.max(dels.length, inss.length);
+      for (let x = 0; x < len; x++) {
+        rows.push({
+          l: x < dels.length ? dels[x] : null,
+          r: x < inss.length ? inss[x] : null,
+          lc: x < dels.length ? "removed" : "empty",
+          rc: x < inss.length ? "added" : "empty",
+        });
+      }
+    }
+    return rows;
+  }
+  function pmDiffHtml(original, draft) {
+    const head = '<div class="pm-diff-head"><span>' + pmEsc(t("prompts.original")) + "</span><span>" +
+      pmEsc(t("prompts.yourVersion")) + "</span></div>";
+    if (original === draft) {
+      return '<div class="pm-diff">' + head +
+        '<div class="pm-diff-empty"><svg class="ico"><use href="#icon-check"></use></svg><span>' +
+        pmEsc(t("prompts.diffEmpty")) + "</span></div></div>";
+    }
+    const rows = pmDiffRows(original, draft).map((row) => (
+      '<div class="pm-diff-row">' +
+      '<div class="pm-diff-cell ' + (row.lc || "") + '">' + (row.l == null ? "" : pmEsc(row.l)) + "</div>" +
+      '<div class="pm-diff-cell ' + (row.rc || "") + '">' + (row.r == null ? "" : pmEsc(row.r)) + "</div>" +
+      "</div>"
+    )).join("");
+    return '<div class="pm-diff">' + head + '<div class="pm-diff-body">' + rows + "</div></div>";
+  }
+  function pmPromptItemHtml(prompt) {
+    const en = pmVariantOf(prompt, "en"), zh = pmVariantOf(prompt, "zh");
+    const hasActive = (en && en.is_custom_active) || (zh && zh.is_custom_active);
+    const hasAny = (en && en.has_custom) || (zh && zh.has_custom);
+    const dotClass = hasActive ? " custom" : (hasAny ? " paused" : "");
+    const dotTitle = hasActive ? t("prompts.state.custom")
+      : (hasAny ? t("prompts.state.paused") : t("prompts.state.default"));
+    const active = prompt.id === pmSelectedId;
+    return '<button type="button" class="pm-item' + (active ? " active" : "") +
+      '" data-pm-action="select-prompt" data-id="' + pmAttr(prompt.id) +
+      '" aria-pressed="' + (active ? "true" : "false") + '">' +
+      '<span class="pm-item-icon"><svg class="ico"><use href="#icon-' + pmIconName(prompt.id) +
+      '"></use></svg></span>' +
+      '<span class="pm-item-main"><span class="pm-item-name">' + pmEsc(pmLoc(prompt.name)) +
+      '</span><span class="pm-item-desc">' + pmEsc(pmLoc(prompt.description)) + "</span></span>" +
+      '<span class="pm-item-dot' + dotClass + '" title="' + pmAttr(dotTitle) + '"></span></button>';
+  }
+  function pmProfilesHtml() {
+    const presets = (pmState && pmState.presets) || [];
+    const active = presets.find((item) => item.active) || null;
+    const options = ['<option value="">' + pmEsc(t("prompts.profileNone")) + "</option>"]
+      .concat(presets.map((item) =>
+        '<option value="' + pmAttr(item.id) + '"' + (item.active ? " selected" : "") + ">" +
+        pmEsc(item.name) + "</option>")).join("");
+    let status = pmEsc(t("prompts.profileNone"));
+    if (active) {
+      status = "<b>" + pmEsc(active.name) + "</b>" +
+        (active.matches_current ? "" : ' <span class="edited">· ' + pmEsc(t("prompts.profileEdited")) + "</span>");
+    }
+    let html = '<div class="pm-profiles"><div class="pm-profiles-head"><svg class="ico"><use href="#icon-save"></use></svg><span>' +
+      pmEsc(t("prompts.profile")) + "</span></div>" +
+      '<select class="pm-select" id="pmPresetSelect" aria-label="' + pmAttr(t("prompts.profile")) + '"' +
+      (presets.length ? "" : " disabled") + ">" + options + "</select>" +
+      '<div class="pm-profile-status">' + status + "</div>";
+    if (pmProfileFormOpen) {
+      html += '<div class="pm-profile-form">' +
+        '<input class="pm-input" id="pmProfileName" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="' +
+        pmAttr(t("prompts.profileNamePh")) + '" value="' + pmAttr(pmProfileName) + '" aria-label="' +
+        pmAttr(t("prompts.profileName")) + '">' +
+        '<div class="pm-form-actions"><button type="button" class="pm-mini-btn" data-pm-action="cancel-profile-form">' +
+        pmEsc(t("common.cancel")) + '</button><button type="button" class="pm-mini-btn primary" data-pm-action="save-profile-form">' +
+        pmEsc(t("prompts.profileSave")) + "</button></div></div>";
+    } else {
+      let actions = "";
+      if (active && !active.matches_current) {
+        actions += '<button type="button" class="pm-mini-btn primary" data-pm-action="reapply-profile" title="' +
+          pmAttr(t("prompts.profileReapply")) + '">' + pmEsc(t("prompts.profileApply")) + "</button>";
+      }
+      if (active) {
+        actions += '<button type="button" class="pm-mini-btn" data-pm-action="update-profile"' +
+          (active.matches_current ? " disabled" : "") + ">" + pmEsc(t("prompts.profileUpdate")) + "</button>";
+      }
+      actions += '<button type="button" class="pm-mini-btn" data-pm-action="open-profile-form">' +
+        pmEsc(t("prompts.profileSaveNew")) + "</button>";
+      if (active) {
+        actions += '<button type="button" class="pm-mini-btn danger" data-pm-action="delete-profile" title="' +
+          pmAttr(t("prompts.profileDelete")) + '" aria-label="' + pmAttr(t("prompts.profileDelete")) +
+          '"><svg class="ico"><use href="#icon-trash"></use></svg></button>';
+      }
+      html += '<div class="pm-profile-actions">' + actions + "</div>";
+    }
+    return html + "</div>";
+  }
+  function pmSidebarHtml() {
+    const state = pmState;
+    const groups = state.groups || {};
+    const groupIds = Object.keys(groups).sort((a, b) =>
+      (Number(groups[a].order) || 0) - (Number(groups[b].order) || 0));
+    let listHtml = "";
+    const seen = new Set();
+    groupIds.forEach((gid) => {
+      const items = (state.prompts || []).filter((prompt) => (prompt.group || "core") === gid);
+      if (!items.length) return;
+      seen.add(gid);
+      const groupName = pmLoc(groups[gid].name) || t("prompts.group." + gid);
+      listHtml += '<div class="pm-group-label">' + pmEsc(groupName) + "</div>" +
+        items.map(pmPromptItemHtml).join("");
+    });
+    (state.prompts || []).forEach((prompt) => {
+      if (!seen.has(prompt.group || "core")) listHtml += pmPromptItemHtml(prompt);
+    });
+    const summary = t("prompts.summary")
+      .replace("{customized}", Number(state.customized_variants || 0).toLocaleString())
+      .replace("{total}", Number(state.total_variants || 0).toLocaleString());
+    return '<div class="pm-summary"><span class="pm-summary-mark"></span><span>' + pmEsc(summary) + "</span></div>" +
+      '<div class="pm-list" id="pmList">' + listHtml + "</div>" + pmProfilesHtml();
+  }
+  function pmEditorHtml() {
+    const prompt = pmCurrentPrompt();
+    if (!prompt) return '<div class="pm-state"><span>' + pmEsc(t("prompts.historyEmpty")) + "</span></div>";
+    const variant = pmVariantOf(prompt, pmSelectedLang);
+    if (!variant) return "";
+    const badge = pmBadgeInfo(variant);
+    const switchTitle = variant.has_custom ? t("prompts.useCustomHint") : t("prompts.useCustomUnavailable");
+    const tabs = PM_LANGS.map((code) => {
+      const langVariant = pmVariantOf(prompt, code);
+      const markClass = langVariant && langVariant.has_custom
+        ? (langVariant.enabled ? " custom" : " paused") : "";
+      const markTitle = langVariant && langVariant.has_custom
+        ? (langVariant.enabled ? t("prompts.state.custom") : t("prompts.state.paused"))
+        : t("prompts.state.default");
+      return '<button type="button" class="pm-lang-tab' + (code === pmSelectedLang ? " active" : "") +
+        '" data-pm-action="select-lang" data-lang="' + code + '" aria-pressed="' +
+        (code === pmSelectedLang ? "true" : "false") + '">' + pmEsc(pmLangLabel(code)) +
+        '<span class="pm-lang-mark' + markClass + '" title="' + pmAttr(markTitle) + '"></span></button>';
+    }).join("");
+    const varsHtml = pmVarsHtml(prompt);
+    const mainHtml = pmCompare
+      ? pmDiffHtml(variant.default, pmDraft)
+      : '<textarea id="pmTextarea" class="pm-textarea" spellcheck="false" wrap="soft" aria-label="' +
+        pmAttr(pmLoc(prompt.name) + " · " + pmLangLabel(pmSelectedLang)) + '" maxlength="' +
+        Number(pmState.max_prompt_chars || 100000) + '">' + pmEsc(pmDraft) + "</textarea>";
+    return '<section class="pm-editor" aria-label="' + pmAttr(pmLoc(prompt.name)) + '">' +
+      '<div class="pm-editor-head">' +
+        '<span class="pm-editor-icon"><svg class="ico"><use href="#icon-' + pmIconName(prompt.id) + '"></use></svg></span>' +
+        '<div class="pm-editor-headcopy">' +
+          '<div class="pm-editor-title-row"><div class="pm-editor-title">' + pmEsc(pmLoc(prompt.name)) +
+            '</div><span class="pm-badge' + (badge.cls ? " " + badge.cls : "") + '">' + pmEsc(t(badge.key)) + "</span></div>" +
+          '<div class="pm-editor-desc">' + pmEsc(pmLoc(prompt.description)) + "</div>" +
+          '<div class="pm-editor-use"><b>' + pmEsc(t("prompts.appliesTo")) + ":</b> " + pmEsc(pmLoc(prompt.use)) + "</div>" +
+        "</div>" +
+        '<div class="pm-head-controls"><label class="pm-switch' + (variant.has_custom ? "" : " disabled") +
+          '" title="' + pmAttr(switchTitle) + '"><input type="checkbox" id="pmUseCustom"' +
+          (variant.has_custom && variant.enabled ? " checked" : "") + (variant.has_custom ? "" : " disabled") +
+          ' aria-label="' + pmAttr(t("prompts.useCustom")) + '"><span class="pm-switch-track" aria-hidden="true"></span>' +
+          "<span>" + pmEsc(t("prompts.useCustom")) + "</span></label></div>" +
+      "</div>" +
+      '<div class="pm-editor-body">' +
+        '<div class="pm-bar"><div class="pm-lang-tabs" role="group">' + tabs + "</div>" +
+          '<div class="pm-bar-actions">' +
+            '<button type="button" class="pm-tool' + (pmCompare ? " active" : "") +
+              '" data-pm-action="toggle-compare" aria-pressed="' + (pmCompare ? "true" : "false") +
+              '" title="' + pmAttr(t("prompts.compareHint")) + '"><svg class="ico"><use href="#icon-compare"></use></svg><span>' +
+              pmEsc(t("prompts.compare")) + "</span></button>" +
+            '<button type="button" class="pm-tool" data-pm-action="open-history"' +
+              (variant.revision_count ? "" : " disabled") + ' title="' + pmAttr(t("prompts.history")) +
+              '"><svg class="ico"><use href="#icon-history"></use></svg><span>' + pmEsc(t("prompts.history")) + "</span>" +
+              (variant.revision_count ? '<span class="pm-count-pill">' + variant.revision_count + "</span>" : "") +
+            "</button>" +
+          "</div></div>" +
+        (varsHtml ? '<div class="pm-vars" id="pmVars">' + varsHtml + "</div>" : "") +
+        '<div class="pm-notices" id="pmNotices">' + pmNoticesHtml(prompt, variant) + "</div>" +
+        '<div class="pm-main">' + mainHtml + "</div>" +
+        '<div class="pm-foot" id="pmFoot">' + pmFootHtml(prompt, variant) + "</div>" +
+      "</div></section>";
+  }
+  function pmTopbarHtml() {
+    const customized = Number((pmState && pmState.customized_variants) || 0);
+    return '<div class="pm-topbar">' +
+      '<span class="pm-topbar-icon"><svg class="ico"><use href="#icon-prompt"></use></svg></span>' +
+      '<div class="pm-topbar-copy"><div class="pm-topbar-desc">' + pmEsc(t("prompts.intro")) + "</div></div>" +
+      '<div class="pm-topbar-actions">' +
+        '<button type="button" class="pm-topbtn" data-pm-action="import"><svg class="ico"><use href="#icon-upload"></use></svg><span>' +
+          pmEsc(t("prompts.import")) + "</span></button>" +
+        '<button type="button" class="pm-topbtn" data-pm-action="export"><svg class="ico"><use href="#icon-download"></use></svg><span>' +
+          pmEsc(t("prompts.export")) + "</span></button>" +
+        '<button type="button" class="pm-topbtn danger" data-pm-action="reset-all"' +
+          (customized ? "" : " disabled") + '><svg class="ico"><use href="#icon-refresh"></use></svg><span>' +
+          pmEsc(t("prompts.resetAll")) + "</span></button>" +
+      "</div></div>";
+  }
+  function pmRender() {
+    if (!promptManagerEl) return;
+    if (!pmState) {
+      if (pmLoading || !pmLoadError) {
+        promptManagerEl.innerHTML = '<div class="pm-state"><div class="pm-spinner"></div><span>' +
+          pmEsc(t("prompts.loading")) + "</span></div>";
+      } else {
+        promptManagerEl.innerHTML = '<div class="pm-state"><b>' + pmEsc(t("settings.nav.prompts")) +
+          "</b><span>" + pmEsc(t("prompts.loadFailed").replace("{error}", pmLoadError)) +
+          '</span><div class="pm-state-actions"><button type="button" class="pm-btn" data-pm-action="retry-load">' +
+          pmEsc(t("prompts.retry")) + "</button></div></div>";
+      }
+      return;
+    }
+    const oldList = $("pmList"), oldTextarea = $("pmTextarea");
+    const listScroll = oldList ? oldList.scrollTop : 0;
+    const textareaScroll = oldTextarea ? oldTextarea.scrollTop : 0;
+    promptManagerEl.innerHTML = pmTopbarHtml() +
+      '<div class="pm-body"><aside class="pm-sidebar">' + pmSidebarHtml() + "</aside>" +
+      pmEditorHtml() + "</div>";
+    const newList = $("pmList"), newTextarea = $("pmTextarea");
+    if (newList) newList.scrollTop = listScroll;
+    if (newTextarea) newTextarea.scrollTop = textareaScroll;
+  }
+  function pmUpdateEditorStatus() {
+    const prompt = pmCurrentPrompt();
+    const variant = pmVariantOf(prompt, pmSelectedLang);
+    if (!prompt || !variant) return;
+    const notices = $("pmNotices"), foot = $("pmFoot");
+    if (notices) notices.innerHTML = pmNoticesHtml(prompt, variant);
+    if (foot) foot.innerHTML = pmFootHtml(prompt, variant);
+  }
+
+  // ----- State and network helpers -----
+  async function pmPost(payload) {
+    const res = await fetch("/api/prompts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok || !data || data.ok === false) {
+      throw new Error((data && data.error) || ("HTTP " + res.status));
+    }
+    return data;
+  }
+  function pmAcceptState(data, options) {
+    if (!data || !Array.isArray(data.prompts)) throw new Error("Invalid system-prompt response");
+    pmState = data;
+    pmLoadError = "";
+    if (!pmSelectedId || !pmPromptById(pmSelectedId)) {
+      pmSelectedId = data.prompts.length ? data.prompts[0].id : null;
+    }
+    if (pmSelectedLang !== "en" && pmSelectedLang !== "zh") pmSelectedLang = "en";
+    if (!(options && options.keepDraft)) {
+      pmDraft = pmPromptById(pmSelectedId) ? pmBaseText() : "";
+    }
+    pmRender();
+  }
+  async function loadPromptPanel(force) {
+    if (!promptManagerEl || pmLoading) return;
+    if (pmState && !force) { pmRender(); return; }
+    if (force) { pmState = null; pmLoadError = ""; }
+    pmLoading = true;
+    if (!pmState) pmRender();
+    try {
+      const res = await fetch("/api/prompts");
+      let data = {};
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok || !data || data.ok === false) {
+        throw new Error((data && data.error) || ("HTTP " + res.status));
+      }
+      pmLoading = false;
+      pmState = data;
+      if (!pmSelectedId || !pmPromptById(pmSelectedId)) {
+        pmSelectedId = data.prompts.length ? data.prompts[0].id : null;
+        pmSelectedLang = lang === "zh" ? "zh" : "en";
+      }
+      if (pmSelectedLang !== "en" && pmSelectedLang !== "zh") pmSelectedLang = "en";
+      pmDraft = pmPromptById(pmSelectedId) ? pmBaseText() : "";
+      pmRender();
+    } catch (e) {
+      pmLoading = false;
+      pmLoadError = pmErrorMessage(e);
+      pmRender();
+    }
+  }
+
+  // ----- Draft / save / reset -----
+  async function pmConfirmDiscardDraft() {
+    if (!pmIsDirty()) return true;
+    return askConfirm({
+      title: t("prompts.unsavedLeaveTitle"),
+      message: t("prompts.unsavedLeaveMsg"),
+      okLabel: t("prompts.unsavedOk"),
+      danger: true,
+    });
+  }
+  function pmDiscardDraft() {
+    if (!pmState) return;
+    pmDraft = pmBaseText();
+    pmRender();
+  }
+  async function pmSelectPrompt(id) {
+    if (pmBusy || id === pmSelectedId) return;
+    const target = pmPromptById(id);
+    if (!target) return;
+    if (!(await pmConfirmDiscardDraft())) return;
+    pmSelectedId = id;
+    pmCompare = false;
+    pmProfileFormOpen = false;
+    pmDraft = pmSavedText(target, pmSelectedLang);
+    pmRender();
+  }
+  async function pmSelectLang(code) {
+    if (pmBusy || code === pmSelectedLang || PM_LANGS.indexOf(code) < 0) return;
+    const prompt = pmCurrentPrompt();
+    if (!prompt) return;
+    if (!(await pmConfirmDiscardDraft())) return;
+    pmSelectedLang = code;
+    pmProfileFormOpen = false;
+    pmDraft = pmSavedText(prompt, code);
+    pmRender();
+  }
+  function pmToggleCompare() {
+    if (pmBusy) return;
+    pmCompare = !pmCompare;
+    pmRender();
+  }
+  function pmInsertVariable(token) {
+    if (!token || pmBusy) return;
+    const textarea = $("pmTextarea");
+    if (!textarea) {
+      pmCompare = false;
+      pmDraft += token;
+      pmRender();
+      return;
+    }
+    const start = textarea.selectionStart == null ? pmDraft.length : textarea.selectionStart;
+    const end = textarea.selectionEnd == null ? start : textarea.selectionEnd;
+    pmDraft = pmDraft.slice(0, start) + token + pmDraft.slice(end);
+    textarea.value = pmDraft;
+    const caret = start + token.length;
+    textarea.focus();
+    try { textarea.setSelectionRange(caret, caret); } catch (e) {}
+    pmUpdateEditorStatus();
+  }
+  async function pmSaveCurrent() {
+    if (pmBusy) return;
+    const prompt = pmCurrentPrompt();
+    if (!prompt) return;
+    if (!pmDraft.trim()) { showToast(t("prompts.emptyError"), "error", 5000); return; }
+    const promptId = prompt.id, code = pmSelectedLang, text = pmDraft;
+    pmBusy = true;
+    const button = promptManagerEl.querySelector('[data-pm-action="save"]');
+    if (button) { button.disabled = true; button.textContent = t("prompts.saving"); }
+    try {
+      const data = await pmPost({ action: "save", id: promptId, lang: code, text: text });
+      pmBusy = false;
+      pmProfileFormOpen = false;
+      // Keep any keystrokes typed while the save request was in flight.
+      const editedDuringSave = pmSelectedId === promptId && pmSelectedLang === code && pmDraft !== text;
+      pmAcceptState(data, { keepDraft: editedDuringSave });
+      const matchedDefault = data.result && data.result.matched_default;
+      const savedVariant = pmVariantOf(pmPromptById(promptId), code);
+      const stillPaused = savedVariant && savedVariant.has_custom && !savedVariant.enabled;
+      showToast((matchedDefault && !editedDuringSave) ? t("prompts.savedOriginal")
+        : (stillPaused ? t("prompts.savedPaused") : t("prompts.saved")));
+    } catch (e) {
+      pmBusy = false;
+      pmUpdateEditorStatus();
+      showToast(t("prompts.saveFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+    }
+  }
+  async function pmResetCurrent() {
+    if (pmBusy) return;
+    const prompt = pmCurrentPrompt();
+    const variant = pmVariantOf(prompt, pmSelectedLang);
+    if (!prompt || !variant || !variant.has_custom) return;
+    const ok = await askConfirm({
+      title: t("prompts.resetConfirmTitle"),
+      message: t("prompts.resetConfirmMsg").replace("{language}", pmLangLabel(pmSelectedLang)),
+      okLabel: t("prompts.reset"),
+      danger: true,
+    });
+    if (!ok) return;
+    pmBusy = true;
+    try {
+      const data = await pmPost({ action: "reset", id: prompt.id, lang: pmSelectedLang });
+      pmBusy = false;
+      pmAcceptState(data, { keepDraft: false });
+      showToast(t("prompts.resetDone"));
+    } catch (e) {
+      pmBusy = false;
+      pmRender();
+      showToast(t("prompts.resetFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+    }
+  }
+  async function pmResetAll() {
+    if (pmBusy || !pmState || !pmState.customized_variants) return;
+    const ok = await askConfirm({
+      title: t("prompts.resetAllConfirmTitle"),
+      message: t("prompts.resetAllConfirmMsg"),
+      okLabel: t("prompts.resetAll"),
+      danger: true,
+    });
+    if (!ok) return;
+    pmBusy = true;
+    try {
+      const data = await pmPost({ action: "reset-all" });
+      pmBusy = false;
+      pmCompare = false;
+      pmProfileFormOpen = false;
+      pmAcceptState(data, { keepDraft: false });
+      showToast(t("prompts.resetAllDone"));
+    } catch (e) {
+      pmBusy = false;
+      pmRender();
+      showToast(t("prompts.resetFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+    }
+  }
+  async function pmToggleCustom(enabled) {
+    if (pmBusy) return;
+    const prompt = pmCurrentPrompt();
+    const variant = pmVariantOf(prompt, pmSelectedLang);
+    if (!prompt || !variant || !variant.has_custom) return;
+    pmBusy = true;
+    try {
+      const data = await pmPost({ action: "toggle", id: prompt.id, lang: pmSelectedLang, enabled: enabled });
+      pmBusy = false;
+      pmAcceptState(data, { keepDraft: true });
+      showToast(enabled ? t("prompts.toggleOn") : t("prompts.toggleOff"));
+    } catch (e) {
+      pmBusy = false;
+      pmRender();
+      showToast(t("prompts.toggleFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+    }
+  }
+
+  // ----- Profiles -----
+  function pmOpenProfileForm() {
+    if (pmBusy) return;
+    if (pmIsDirty()) { showToast(t("prompts.profileNeedSavedDraft")); return; }
+    if (!pmState.customized_variants) { showToast(t("prompts.profileNeedCustom")); return; }
+    pmProfileFormOpen = true;
+    pmProfileName = "";
+    pmRender();
+    const input = $("pmProfileName");
+    if (input) input.focus();
+  }
+  function pmCancelProfileForm() {
+    pmProfileFormOpen = false;
+    pmProfileName = "";
+    pmRender();
+  }
+  async function pmCreateProfile() {
+    if (pmBusy) return;
+    const input = $("pmProfileName");
+    const name = String((input ? input.value : pmProfileName) || "").trim();
+    pmProfileName = name;
+    if (!name) {
+      showToast(t("prompts.profileNameRequired"), "error", 4000);
+      if (input) input.focus();
+      return;
+    }
+    if (pmIsDirty()) { showToast(t("prompts.profileNeedSavedDraft")); return; }
+    if (!pmState.customized_variants) { showToast(t("prompts.profileNeedCustom")); return; }
+    if ((pmState.presets || []).some((item) => item.name.toLowerCase() === name.toLowerCase())) {
+      showToast(t("prompts.profileExists").replace("{name}", name), "error", 5000);
+      if (input) input.focus();
+      return;
+    }
+    pmBusy = true;
+    try {
+      const data = await pmPost({ action: "save-preset", name: name });
+      pmBusy = false;
+      pmProfileFormOpen = false;
+      pmProfileName = "";
+      pmAcceptState(data, { keepDraft: true });
+      showToast(t("prompts.profileCreated").replace("{name}", name));
+    } catch (e) {
+      pmBusy = false;
+      showToast(t("prompts.profileFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+    }
+  }
+  async function pmUpdateProfile() {
+    if (pmBusy) return;
+    const active = (pmState.presets || []).find((item) => item.active);
+    if (!active) return;
+    if (pmIsDirty()) { showToast(t("prompts.profileNeedSavedDraft")); return; }
+    if (!pmState.customized_variants) { showToast(t("prompts.profileNeedCustom")); return; }
+    pmBusy = true;
+    try {
+      const data = await pmPost({ action: "save-preset", name: active.name, preset_id: active.id });
+      pmBusy = false;
+      pmAcceptState(data, { keepDraft: true });
+      showToast(t("prompts.profileUpdated").replace("{name}", active.name));
+    } catch (e) {
+      pmBusy = false;
+      showToast(t("prompts.profileFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+    }
+  }
+  async function pmDeleteProfile() {
+    if (pmBusy) return;
+    const active = (pmState.presets || []).find((item) => item.active);
+    if (!active) return;
+    const ok = await askConfirm({
+      title: t("prompts.profileDeleteTitle").replace("{name}", active.name),
+      message: t("prompts.profileDeleteMsg"),
+      okLabel: t("prompts.profileDelete"),
+      danger: true,
+    });
+    if (!ok) return;
+    pmBusy = true;
+    try {
+      const data = await pmPost({ action: "delete-preset", preset_id: active.id });
+      pmBusy = false;
+      pmAcceptState(data, { keepDraft: true });
+      showToast(t("prompts.profileDeleted").replace("{name}", active.name));
+    } catch (e) {
+      pmBusy = false;
+      pmRender();
+      showToast(t("prompts.profileFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+    }
+  }
+  async function pmApplyPreset(preset) {
+    if (!preset || pmBusy) return false;
+    if (!(await pmConfirmDiscardDraft())) return false;
+    const ok = await askConfirm({
+      title: t("prompts.profileApplyTitle").replace("{name}", preset.name),
+      message: t("prompts.profileApplyMsg"),
+      okLabel: t("prompts.profileApply"),
+    });
+    if (!ok) return false;
+    pmBusy = true;
+    try {
+      const data = await pmPost({ action: "apply-preset", preset_id: preset.id });
+      pmBusy = false;
+      pmProfileFormOpen = false;
+      pmCompare = false;
+      pmAcceptState(data, { keepDraft: false });
+      showToast(t("prompts.profileApplied"));
+      return true;
+    } catch (e) {
+      pmBusy = false;
+      pmRender();
+      showToast(t("prompts.profileFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+      return false;
+    }
+  }
+  async function pmReapplyProfile() {
+    const active = (pmState.presets || []).find((item) => item.active);
+    if (!active) return;
+    await pmApplyPreset(active);
+  }
+  async function pmOnPresetChange(value) {
+    if (pmBusy) return;
+    const presets = (pmState && pmState.presets) || [];
+    const active = presets.find((item) => item.active) || null;
+    if (!value) {
+      if (!active) return;
+      pmBusy = true;
+      try {
+        const data = await pmPost({ action: "clear-active-preset" });
+        pmBusy = false;
+        pmAcceptState(data, { keepDraft: true });
+        showToast(t("prompts.profileDetached"));
+      } catch (e) {
+        pmBusy = false;
+        pmRender();
+        showToast(t("prompts.profileFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+      }
+      return;
+    }
+    const preset = presets.find((item) => item.id === value);
+    if (!preset) return;
+    if (active && active.id === preset.id) return;
+    const applied = await pmApplyPreset(preset);
+    if (!applied) pmRender();
+  }
+
+  // ----- Revision history -----
+  function pmRenderHistoryList(items) {
+    if (!promptHistoryListEl) return;
+    if (!items || !items.length) {
+      promptHistoryListEl.innerHTML = '<div class="pm-history-empty">' + pmEsc(t("prompts.historyEmpty")) + "</div>";
+      return;
+    }
+    const currentText = pmHistoryTarget ? pmHistoryTarget.currentText : null;
+    promptHistoryListEl.innerHTML = items.map((item) => {
+      const isCurrent = currentText !== null && item.text === currentText;
+      const sourceKey = "prompts.source." + (item.source || "save");
+      let sourceLabel = t(sourceKey);
+      if (sourceLabel === sourceKey) sourceLabel = t("prompts.source.save");
+      const chars = t("prompts.charsOnly").replace("{chars}", String((item.text || "").length).toLocaleString());
+      const preview = (item.text || "").length > 360 ? item.text.slice(0, 360) + "…" : (item.text || "");
+      return '<div class="pm-history-row"><div class="pm-history-main">' +
+        '<div class="pm-history-meta"><b>' + pmEsc(pmFormatDate(item.saved_at)) + "</b>" +
+        '<span class="pm-history-source' + (isCurrent ? " current" : "") + '">' +
+        pmEsc(isCurrent ? t("prompts.currentVersion") : sourceLabel) + "</span><span>" + pmEsc(chars) + "</span></div>" +
+        '<div class="pm-history-preview">' + pmEsc(preview) + "</div></div>" +
+        '<button type="button" class="pm-btn subtle" data-pm-history-restore="' + pmAttr(item.id) + '"' +
+        (isCurrent || pmBusy ? " disabled" : "") + ">" + pmEsc(t("prompts.restore")) + "</button></div>";
+    }).join("");
+  }
+  function pmCloseHistory() {
+    if (!promptHistoryModal) return;
+    promptHistoryModal.classList.remove("open");
+    promptHistoryModal.setAttribute("aria-hidden", "true");
+    pmHistoryTarget = null;
+    if (pmHistoryLastFocus && typeof pmHistoryLastFocus.focus === "function") {
+      try { pmHistoryLastFocus.focus(); } catch (e) {}
+    }
+    pmHistoryLastFocus = null;
+  }
+  async function pmOpenHistory() {
+    if (pmBusy) return;
+    const prompt = pmCurrentPrompt();
+    const variant = pmVariantOf(prompt, pmSelectedLang);
+    if (!prompt || !variant) return;
+    if (!variant.revision_count) {
+      promptHistoryListEl.innerHTML = '<div class="pm-history-empty">' + pmEsc(t("prompts.historyEmpty")) + "</div>";
+      return;
+    }
+    const target = {
+      promptId: prompt.id,
+      lang: pmSelectedLang,
+      currentText: variant.has_custom ? variant.custom : null,
+    };
+    pmHistoryTarget = target;
+    pmHistoryLastFocus = document.activeElement;
+    promptHistoryTitleEl.textContent = t("prompts.historyTitle");
+    promptHistorySubtitleEl.textContent = t("prompts.historySubtitle")
+      .replace("{prompt}", pmLoc(prompt.name)).replace("{language}", pmLangLabel(pmSelectedLang));
+    promptHistoryHintEl.textContent = t("prompts.historyHint")
+      .replace("{n}", String((pmState && pmState.revision_limit) || 12));
+    promptHistoryListEl.innerHTML = '<div class="pm-history-empty">' + pmEsc(t("prompts.historyLoading")) + "</div>";
+    promptHistoryModal.classList.add("open");
+    promptHistoryModal.setAttribute("aria-hidden", "false");
+    if (promptHistoryCloseBtn) { try { promptHistoryCloseBtn.focus(); } catch (e) {} }
+    try {
+      const res = await fetch("/api/prompts/revisions?id=" + encodeURIComponent(target.promptId) +
+        "&lang=" + encodeURIComponent(target.lang));
+      let data = {};
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok || !data || data.ok === false) {
+        throw new Error((data && data.error) || ("HTTP " + res.status));
+      }
+      if (!pmHistoryTarget || pmHistoryTarget.promptId !== target.promptId ||
+          pmHistoryTarget.lang !== target.lang) return;
+      pmRenderHistoryList(data.items || []);
+    } catch (e) {
+      if (promptHistoryListEl) {
+        promptHistoryListEl.innerHTML = '<div class="pm-history-error">' +
+          pmEsc(t("prompts.historyLoadFailed").replace("{error}", pmErrorMessage(e))) + "</div>";
+      }
+    }
+  }
+  async function pmRestoreRevision(revisionId) {
+    if (pmBusy || !pmHistoryTarget) return;
+    const target = Object.assign({}, pmHistoryTarget);
+    const dirty = pmIsDirty();
+    const ok = await askConfirm({
+      title: t("prompts.restoreTitle"),
+      message: t(dirty ? "prompts.restoreMsgDirty" : "prompts.restoreMsg"),
+      okLabel: t("prompts.restore"),
+    });
+    if (!ok) return;
+    pmBusy = true;
+    try {
+      const data = await pmPost({
+        action: "restore-revision", id: target.promptId, lang: target.lang, revision_id: revisionId,
+      });
+      pmBusy = false;
+      pmCompare = false;
+      pmProfileFormOpen = false;
+      pmSelectedId = target.promptId;
+      pmSelectedLang = target.lang;
+      pmAcceptState(data, { keepDraft: false });
+      pmCloseHistory();
+      showToast(t("prompts.restoreDone"));
+    } catch (e) {
+      pmBusy = false;
+      if (promptHistoryListEl) {
+        const button = promptHistoryListEl.querySelector('[data-pm-history-restore="' +
+          (window.CSS && CSS.escape ? CSS.escape(String(revisionId)) : String(revisionId)) + '"]');
+        if (button) button.disabled = false;
+      }
+      showToast(t("prompts.restoreFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+    }
+  }
+
+  // ----- Import / export -----
+  async function pmExport() {
+    try {
+      const res = await fetch("/api/prompts/export");
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const filename = match ? match[1] : "kungfu-whale-system-prompts.json";
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast(t("prompts.exportDone"));
+    } catch (e) {
+      showToast(t("prompts.exportFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+    }
+  }
+  async function pmImportFile(file) {
+    if (!file || pmBusy) return;
+    let data;
+    try {
+      data = JSON.parse(await file.text());
+    } catch (e) {
+      showToast(t("prompts.importInvalid"), "error", 5000);
+      return;
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      showToast(t("prompts.importInvalid"), "error", 5000);
+      return;
+    }
+    let versions = 0;
+    if (data.overrides && typeof data.overrides === "object" && !Array.isArray(data.overrides)) {
+      Object.keys(data.overrides).forEach((key) => {
+        const langs = data.overrides[key];
+        if (langs && typeof langs === "object" && !Array.isArray(langs)) versions += Object.keys(langs).length;
+      });
+    }
+    const profiles = Array.isArray(data.presets) ? data.presets.length : 0;
+    if (!(await pmConfirmDiscardDraft())) return;
+    const ok = await askConfirm({
+      title: t("prompts.importTitle"),
+      message: t("prompts.importMsg")
+        .replace("{versions}", String(versions)).replace("{profiles}", String(profiles)),
+      okLabel: t("prompts.import"),
+    });
+    if (!ok) return;
+    pmBusy = true;
+    try {
+      const result = await pmPost({ action: "import", data: data });
+      pmBusy = false;
+      pmCompare = false;
+      pmProfileFormOpen = false;
+      pmAcceptState(result, { keepDraft: false });
+      showToast(t("prompts.importDone"));
+    } catch (e) {
+      pmBusy = false;
+      showToast(t("prompts.importFailed").replace("{error}", pmErrorMessage(e)), "error", 6000);
+    }
+  }
+
+  // ----- Event wiring (the manager root survives innerHTML re-renders) -----
+  async function pmHandleAction(action, element) {
+    if (!action || pmBusy) return;
+    if (action === "select-prompt") await pmSelectPrompt(element.dataset.id);
+    else if (action === "select-lang") await pmSelectLang(element.dataset.lang);
+    else if (action === "toggle-compare") pmToggleCompare();
+    else if (action === "open-history") await pmOpenHistory();
+    else if (action === "insert-var") pmInsertVariable(element.dataset.token);
+    else if (action === "save") await pmSaveCurrent();
+    else if (action === "discard") pmDiscardDraft();
+    else if (action === "reset") await pmResetCurrent();
+    else if (action === "reset-all") await pmResetAll();
+    else if (action === "import") { if (promptImportFileEl) promptImportFileEl.click(); }
+    else if (action === "export") await pmExport();
+    else if (action === "retry-load") await loadPromptPanel(true);
+    else if (action === "open-profile-form") pmOpenProfileForm();
+    else if (action === "cancel-profile-form") pmCancelProfileForm();
+    else if (action === "save-profile-form") await pmCreateProfile();
+    else if (action === "update-profile") await pmUpdateProfile();
+    else if (action === "delete-profile") await pmDeleteProfile();
+    else if (action === "reapply-profile") await pmReapplyProfile();
+  }
+  if (promptManagerEl) {
+    promptManagerEl.addEventListener("click", (event) => {
+      const target = event.target.closest("[data-pm-action]");
+      if (!target) return;
+      pmHandleAction(target.dataset.pmAction, target);
+    });
+    promptManagerEl.addEventListener("input", (event) => {
+      if (!event.target) return;
+      if (event.target.id === "pmTextarea") {
+        pmDraft = event.target.value;
+        pmUpdateEditorStatus();
+      } else if (event.target.id === "pmProfileName") {
+        pmProfileName = event.target.value;
+      }
+    });
+    promptManagerEl.addEventListener("change", (event) => {
+      if (!event.target) return;
+      if (event.target.id === "pmUseCustom") pmToggleCustom(event.target.checked);
+      else if (event.target.id === "pmPresetSelect") pmOnPresetChange(event.target.value);
+    });
+    promptManagerEl.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === "s" || event.key === "S")) {
+        event.preventDefault();
+        pmSaveCurrent();
+      } else if (event.target && event.target.id === "pmProfileName" &&
+                 event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        pmCreateProfile();
+      }
+    });
+  }
+  if (promptImportFileEl) {
+    promptImportFileEl.addEventListener("change", () => {
+      const file = promptImportFileEl.files && promptImportFileEl.files[0];
+      promptImportFileEl.value = "";
+      if (file) pmImportFile(file);
+    });
+  }
+  if (promptHistoryListEl) {
+    promptHistoryListEl.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-pm-history-restore]");
+      if (!button || button.disabled) return;
+      pmRestoreRevision(button.dataset.pmHistoryRestore);
+    });
+  }
+  if (promptHistoryCloseBtn) promptHistoryCloseBtn.addEventListener("click", pmCloseHistory);
+  if (promptHistoryModal) {
+    promptHistoryModal.addEventListener("click", (event) => {
+      if (event.target === promptHistoryModal) pmCloseHistory();
+    });
+  }
+  document.addEventListener("kf:langchange", () => {
+    if (promptManagerEl && (pmState || pmLoading || pmLoadError)) pmRender();
   });
 
   // ---------- Files manager (DeepSeek Files API) ----------
@@ -9231,6 +10872,7 @@
     settingsModal: "settingsClose", historyModal: "historyClose", folderIntroModal: "folderIntroClose",
     guideModal: "guideClose", keyModal: "keyModalClose", welcomeModal: "welcomeStart", visualTestModal: "vtClose",
     skillDraftModal: "skillDraftClose", skillEditorModal: "skillEditorClose",
+    promptHistoryModal: "promptHistoryClose",
   };
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -18550,11 +20192,15 @@
     loadFileIntoEditor();
   }
 
-  function openEditor() { editorOverlay.classList.add("open"); }
+  function openEditor() {
+    if (workspacePanelState.editor) setWorkspacePanelCollapsed("editor", false);
+    editorOverlay.classList.add("open");
+  }
   function closeEditor() {
     if (runController) runController.abort();
     if (termSessionId) stopTerminalSession();
     editorOverlay.classList.remove("open");
+    setWorkspacePanelCollapsed("editor", true);
     closeInterpreterMenu();
     closePreview();
   }
@@ -20835,6 +22481,56 @@
   }
   setupResizer($("resizerLeft"), $("fileExplorer"), 1, "explorer");
   setupResizer($("resizerRight"), document.querySelector("main"), -1, "assistant");
+
+  // ---------- Workspace footer: collapse / expand the Editor and Agent sections ----------
+  const PANEL_LAYOUT_KEY = "llm-panel-layout-v1";
+  const workspacePanelState = { editor: false, agent: false }; // true = collapsed
+  const editorToggleBtn = $("editorToggleBtn");
+  const agentToggleBtn = $("agentToggleBtn");
+  function loadPanelLayout() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PANEL_LAYOUT_KEY) || "{}");
+      workspacePanelState.editor = saved.editor === true;
+      workspacePanelState.agent = saved.agent === true;
+    } catch (e) {}
+  }
+  function savePanelLayout() {
+    try { localStorage.setItem(PANEL_LAYOUT_KEY, JSON.stringify(workspacePanelState)); } catch (e) {}
+  }
+  function syncPanelToggleButton(btn, collapsed, expandKey, collapseKey) {
+    if (!btn) return;
+    btn.classList.toggle("collapsed", collapsed);
+    btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    const label = t(collapsed ? expandKey : collapseKey);
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+  }
+  function syncWorkspacePanelControls() {
+    syncPanelToggleButton(editorToggleBtn, workspacePanelState.editor, "explorer.expandEditor", "explorer.collapseEditor");
+    syncPanelToggleButton(agentToggleBtn, workspacePanelState.agent, "explorer.expandAgent", "explorer.collapseAgent");
+  }
+  function applyWorkspacePanelLayout(save) {
+    document.body.classList.toggle("editor-collapsed", workspacePanelState.editor);
+    document.body.classList.toggle("agent-collapsed", workspacePanelState.agent);
+    syncWorkspacePanelControls();
+    if (save) savePanelLayout();
+  }
+  function setWorkspacePanelCollapsed(which, collapsed) {
+    if (which === "editor") workspacePanelState.editor = !!collapsed;
+    else if (which === "agent") workspacePanelState.agent = !!collapsed;
+    else return;
+    applyWorkspacePanelLayout(true);
+  }
+  function toggleWorkspacePanel(which) {
+    setWorkspacePanelCollapsed(which, !workspacePanelState[which]);
+  }
+  if (editorToggleBtn) editorToggleBtn.addEventListener("click", () => {
+    if (workspacePanelState.editor) openEditor();
+    else setWorkspacePanelCollapsed("editor", true);
+  });
+  if (agentToggleBtn) agentToggleBtn.addEventListener("click", () => toggleWorkspacePanel("agent"));
+  loadPanelLayout();
+  applyWorkspacePanelLayout(false);
 
   // ---------- Editor / terminal vertical splitter (drag to resize terminal height; editor resizes accordingly) ----------
   const TERM_H_KEY = "llm-term-h-v1";

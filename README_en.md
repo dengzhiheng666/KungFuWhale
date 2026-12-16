@@ -8,7 +8,7 @@
 An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistant that screenshots and reviews its own output, plus a built-in Data Studio for SQL, pivots, dashboards and AI-written reports. Auto routing balances quality and cost.</p>
 
 <p>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.6.1"><img src="https://img.shields.io/badge/Release-v0.6.1-0F766E" alt="Release v0.6.1"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Release-v0.7.0-0F766E" alt="Release v0.7.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
@@ -27,7 +27,7 @@ An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistan
   <a href="README.md">中文</a>
 </p>
 
-<sub><b>New in v0.6.1</b>: native Computer Use (CUA) with per-app approval · Windows-native backend · CUA steps routed only to Flash / Auto — <a href="CHANGELOG.md">changelog</a> · <a href="docs/computer-use.md">CUA guide</a></sub>
+<sub><b>New in v0.7.0</b>: System prompts manager (English/Chinese editing, diff, pause, restore, revision history, profiles and JSON import/export) · collapsible workspace panels — <a href="CHANGELOG.md">changelog</a></sub>
 
 </div>
 
@@ -131,7 +131,8 @@ Your browser opens **http://127.0.0.1:8888**:
 | --- | --- |
 | **Chat & agent** | Streaming answers with reasoning, multi-session history, edit a question and regenerate. History chats keep their full context, so follow-ups work after changing folder or mode; up to four follow-up suggestions appear after each answer — click to send. |
 | **Engineering loop** | Read/write/edit/delete files, grep, glob, lint, pytest, smoke tests, background commands and a terminal; automatic checkpoints before edits with one-click restore and multi-select deletion. |
-| **Skills** | Manage reusable `SKILL.md` instruction packs in Settings: project `.kungfu/skills`, global `~/.kungfu/skills` and Claude-compatible folders. The agent gets a compact catalog and loads full instructions/resources on demand via `load_skill`, with per-skill enable/disable. Eighteen built-in skills cover code review, release preparation, docs polish, demo recording, cover composition, clarifying questions, Windows PowerShell pitfalls and more; `csdn-release-article` drafts Chinese CSDN release posts and ships in the v0.6.1 installer. See the [skills guide](docs/skills.md). |
+| **Skills** | Manage reusable `SKILL.md` instruction packs in Settings: project `.kungfu/skills`, global `~/.kungfu/skills` and Claude-compatible folders. The agent gets a compact catalog and loads full instructions/resources on demand via `load_skill`, with per-skill enable/disable. Eighteen built-in skills cover code review, release preparation, docs polish, demo recording, cover composition, clarifying questions, Windows PowerShell pitfalls and more; `csdn-release-article` drafts Chinese CSDN release posts and ships in the v0.7.0 installer. See the [skills guide](docs/skills.md). |
+| **System prompts** | Tune the instructions behind every AI mode in **Settings → System prompts**: chat, Agent, both Plan variants, history summarization, dictation polish and skill drafting, each with separate English and Chinese text. Compare a draft with the built-in original, pause a custom version without deleting it, restore the original, recover earlier saves from revision history, save named profiles, and back up or share everything with JSON export/import. Custom text lives in `.system-prompts.json` and applies from the next model request. |
 | **Visual verification** | `visual_test` launches the app and drives it in a real browser — scrolling whole pages, opening menu/tab/dialog triggers (opening controls only; destructive-looking ones are skipped) and running scripted steps — reports load and response timings plus console/network errors, and has a vision model review every screenshot; the test window is shown live, closes automatically, and screenshots stay in the chat. |
 | **Computer Use (CUA)** | Native `computer_use` lets DeepSeek Flash operate real desktop apps: list windows, screenshot, focus, click, drag, scroll, type and press keys, receiving a fresh screenshot after every action. Each app is approved separately per task and Plan mode has no CUA; screenshots stay in the conversation. See the [CUA guide](docs/computer-use.md). |
 | **Voice input & ASR** | Record from the composer (~2 min per take); language detection, correction and polishing into a prompt that is **never sent automatically**, with one-click restore of the raw transcript; audio attachments are transcribed automatically. |
@@ -161,6 +162,9 @@ Your browser opens **http://127.0.0.1:8888**:
   <tr>
     <td align="center"><img src="docs/assets/feature-pdf.jpg" alt="PDF and Office preview"><br/><sub><b>Deliverable preview</b> — PDF, Office, images and media open in the editor</sub></td>
     <td align="center"><img src="docs/assets/tour-en.png" alt="Guided tour with spotlight and progress"><br/><sub><b>Guided tour</b> — spotlight steps, including the demo relationship map; opt out or replay from Help</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/assets/system-prompts-en.png" alt="System prompts manager in Settings"><br/><sub><b>System prompts</b> — edit, compare, pause and restore prompts in English or Chinese, with profiles and revision history</sub></td>
   </tr>
 </table>
 
@@ -262,6 +266,7 @@ kungfu-whale/
 ├── agent.py                # agent loop, tool dispatch, permissions, Auto routing
 ├── skills.py               # local skill discovery, catalog, load_skill and enable state
 ├── builtin_skills.py       # built-in default skills (skill-creator + web/app programming set)
+├── system_prompts.py       # editable prompt overrides, revision snapshots and named profiles
 ├── common.py               # shared state, token estimates, context compaction
 ├── config.py               # models, pricing, prompts, permissions and tool config
 ├── files_api.py            # DeepSeek Files API client and dedupe cache
@@ -293,10 +298,10 @@ kungfu-whale/
 
 ```bash
 python -m pip install pytest
-python -m pytest            # 404 tests, no API key or network needed
+python -m pytest            # 413 tests, no API key or network needed
 ```
 
-Tests cover agent safety boundaries, Auto routing, Computer Use (CUA) and per-app consent, connection checks, session context, notebooks, local skills, TTS, ASR, Files API, media composition, visual tests, the Data Studio source engine and catalogue, and updates. The project stays framework-free: standard library + `openai` + bundled FFmpeg on the backend, no build step on the frontend.
+Tests cover agent safety boundaries, Auto routing, Computer Use (CUA) and per-app consent, connection checks, session context, notebooks, local skills, editable system prompts, TTS, ASR, Files API, media composition, visual tests, the Data Studio source engine and catalogue, and updates. The project stays framework-free: standard library + `openai` + bundled FFmpeg on the backend, no build step on the frontend.
 
 **Optional Data Studio connectors** (SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet) are not installed by default. Install them with `pip install -r requirements-data.txt`; the app detects missing drivers and shows the relevant setup guidance.
 
@@ -307,6 +312,7 @@ Tests cover agent safety boundaries, Auto routing, Computer Use (CUA) and per-ap
 - **API key**: keys entered in the app stay in memory; you can also keep one in the local `.env` (ignored by `.gitignore`).
 - **Folder boundary**: file tools accept only paths inside the working folder; `Plan` is fully read-only and `Ask` confirms important steps.
 - **Checkpoints**: automatic snapshots before edits, restorable from the bottom-left; back up important files before using `Agent` mode.
+- **System prompts**: customizations, revision history and saved profiles stay in the local `.system-prompts.json` file and are included only in JSON exports you make yourself.
 - **Data Studio**: source data stays local; SQL is read-only and re-validated on the server; database passwords live in browser memory for the session; the AI sees only the schema, a small row sample and aggregates.
 - **What goes to DeepSeek**: prompts and attachments, recordings and TTS text, visual-test and Computer Use screenshots, and files uploaded via the Files API; temporary audio is deleted after each request.
 - **Computer Use (CUA)**: each desktop app needs approval per task and denials are remembered. CUA screenshots are sent to the model in tool results and saved locally under `.kungfu/cua/`. Check the app name and window before approving, and follow the confirmation and secret-handling rules in the [CUA guide](docs/computer-use.md).
