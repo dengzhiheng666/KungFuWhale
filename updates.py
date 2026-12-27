@@ -45,6 +45,10 @@ MAX_JSON_BYTES = 2 * 1024 * 1024
 MAX_INSTALLER_BYTES = 300 * 1024 * 1024
 USER_AGENT = "KungFuWhale/%s" % config.APP_VERSION
 DOWNLOAD_DIR = Path(tempfile.gettempdir()) / "KungFuWhale-Update"
+SECURITY_BLOCKED_ERROR = (
+    "The installer disappeared while downloading. A security scanner (for example Windows Defender) "
+    "may have blocked the unsigned installer. Allow the installer in your security software and retry."
+)
 
 _CACHE_LOCK = threading.Lock()
 _CACHE = {"ts": 0.0, "ok": False, "info": None}
@@ -771,9 +775,7 @@ def _curl_download(url, target, expected_size, timeout=900):
             raise FileNotFoundError(str(target))
         downloaded = target.stat().st_size
     except OSError:
-        raise RuntimeError(
-            "The installer disappeared while downloading. A security scanner may have blocked the unsigned installer."
-        )
+        raise RuntimeError(SECURITY_BLOCKED_ERROR)
     if downloaded > MAX_INSTALLER_BYTES:
         raise ValueError("The installer is unexpectedly large.")
     if expected_size and downloaded != int(expected_size):
@@ -831,9 +833,7 @@ def _download_worker(info):
             try:
                 actual_sha = _sha256_file(part)
             except OSError:
-                raise RuntimeError(
-                    "The installer disappeared while downloading. A security scanner may have blocked the unsigned installer."
-                )
+                raise RuntimeError(SECURITY_BLOCKED_ERROR)
         else:
             request = urllib.request.Request(url, headers={
                 "User-Agent": USER_AGENT,
@@ -879,7 +879,14 @@ def _download_worker(info):
             if not ok:
                 raise ValueError("The installer signature check failed: %s" % detail)
             signature_state = "verified"
-        os.replace(part, target)
+        try:
+            os.replace(part, target)
+        except OSError:
+            # Some security scanners quarantine the unsigned installer right after it is
+            # written, so the rename fails because the file is already gone.
+            if not part.exists():
+                raise RuntimeError(SECURITY_BLOCKED_ERROR)
+            raise
         part = None
         _set_state(phase="ready", progress=100, downloaded=downloaded, total=downloaded or expected_size,
                    signature=signature_state, sha256=expected_sha, filename=target.name)

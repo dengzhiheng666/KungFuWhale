@@ -328,6 +328,84 @@ def test_download_uses_curl_when_available(monkeypatch, tmp_path):
     assert (tmp_path / "KungFuWhale-Setup-9.0.0.exe").read_bytes() == payload
 
 
+class _FakeCurlProcess:
+    """A curl process that reports success without writing the output file."""
+
+    def __init__(self, url):
+        self.returncode = 0
+        self._out = "200\t%s\t0" % url
+
+    def wait(self, timeout=None):
+        return 0
+
+    def communicate(self):
+        return self._out, ""
+
+    def poll(self):
+        return self.returncode
+
+    def kill(self):
+        pass
+
+
+def test_curl_download_reports_scanner_removal(monkeypatch, tmp_path):
+    info = _installer_info(b"installer payload for scanner tests")
+    url = info["installer"]["url"]
+    part = tmp_path / "KungFuWhale-Setup-9.0.0.exe.part"
+    monkeypatch.setattr(updates, "_curl_binary", lambda: "curl.exe")
+    monkeypatch.setattr(updates.subprocess, "Popen", lambda *args, **kwargs: _FakeCurlProcess(url))
+    with pytest.raises(RuntimeError) as excinfo:
+        updates._curl_download(url, part, len(b"installer payload for scanner tests"))
+    assert "security scanner" in str(excinfo.value).lower()
+    assert "unsigned installer" in str(excinfo.value).lower()
+
+
+def test_download_reports_security_scanner_removal(monkeypatch, tmp_path):
+    """A scanner quarantining the .part file must surface a clear error and clean up."""
+    payload = b"installer payload for scanner tests"
+    info = _installer_info(payload)
+    monkeypatch.setattr(updates, "DOWNLOAD_DIR", tmp_path)
+    monkeypatch.setattr(updates, "_curl_binary", lambda: "curl.exe")
+
+    def fake_curl_download(url, target, expected_size, timeout=900):
+        target.write_bytes(payload)
+        target.unlink()  # Windows Defender quarantines the unsigned .part file
+        return len(payload)
+
+    monkeypatch.setattr(updates, "_curl_download", fake_curl_download)
+    updates._reset_state()
+    updates._download_worker(info)
+    state = updates.status()
+    assert state["phase"] == "error"
+    assert state["error"] == updates.SECURITY_BLOCKED_ERROR
+    assert state["progress"] == 0
+    assert not (tmp_path / "KungFuWhale-Setup-9.0.0.exe.part").exists()
+    assert not (tmp_path / "KungFuWhale-Setup-9.0.0.exe").exists()
+
+
+def test_download_reports_security_scanner_removal_before_replace(monkeypatch, tmp_path):
+    """The urllib fallback also gets the clear message if the file vanishes before os.replace."""
+    payload = b"installer payload for scanner tests"
+    info = _installer_info(payload)
+    url = info["installer"]["url"]
+    monkeypatch.setattr(updates, "DOWNLOAD_DIR", tmp_path)
+    monkeypatch.setattr(updates.shutil, "which", lambda name: "")
+    monkeypatch.setattr(updates.urllib.request, "urlopen", lambda request, timeout=30: _FakeResponse(payload, url))
+
+    def fake_replace(src, dst):
+        src.unlink()
+        raise FileNotFoundError(str(src))
+
+    monkeypatch.setattr(updates.os, "replace", fake_replace)
+    updates._reset_state()
+    updates._download_worker(info)
+    state = updates.status()
+    assert state["phase"] == "error"
+    assert state["error"] == updates.SECURITY_BLOCKED_ERROR
+    assert state["progress"] == 0
+    assert not (tmp_path / "KungFuWhale-Setup-9.0.0.exe").exists()
+
+
 def test_install_requires_ready_state(monkeypatch):
     updates._reset_state()
     result = updates.install()
