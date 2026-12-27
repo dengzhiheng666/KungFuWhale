@@ -45,7 +45,7 @@ def _detect_app_version():
         with open(Path(__file__).resolve().parent / "pyproject.toml", "rb") as fh:
             return str(tomllib.load(fh)["project"]["version"])
     except Exception:
-        return "0.7.0"
+        return "0.8.0"
 
 
 APP_VERSION = _detect_app_version()
@@ -1002,7 +1002,7 @@ EDIT_CHUNK_CHARS_MAX = int(os.environ.get("LLM_EDIT_CHUNK_CHARS_MAX", "100000"))
 EDIT_CHUNK_SHRINK_FACTOR = float(os.environ.get("LLM_EDIT_CHUNK_SHRINK_FACTOR", "0.5"))
 
 # Concurrency limits: maximum simultaneous generation requests and maximum wait time (seconds).
-# Independent chats run concurrently; the default is 3, configurable via LLM_MAX_CONCURRENT
+# Independent chats run concurrently; the default is 4, configurable via LLM_MAX_CONCURRENT
 # (0 restores the previous unlimited behaviour). MAX_WAIT > 0 bounds how long a request waits
 # for a free slot; <= 0 waits until one is available.
 MAX_CONCURRENT = int(os.environ.get("LLM_MAX_CONCURRENT", "4"))

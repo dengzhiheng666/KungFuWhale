@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/assets/hero-en.jpg" alt="Kung Fu Whale — AI coding assistant and Data Studio powered by DeepSeek" width="100%" />
+<img src="docs/assets/hero-en.jpg" alt="Kung Fu Whale — AI coding, data and video workspace powered by DeepSeek" width="100%" />
 
 <h1>Kung Fu Whale</h1>
 
 <p><b>It writes the code, checks its work, and analyzes your data.</b><br/>
-An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistant that screenshots and reviews its own output, plus a built-in Data Studio for SQL, pivots, dashboards and AI-written reports. Auto routing balances quality and cost.</p>
+An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistant that screenshots and reviews its own output, a built-in Data Studio for SQL, pivots, dashboards and AI-written reports, and a Video Studio that takes ideas from script and voice to subtitles, timeline editing and eight-platform delivery. Auto routing balances quality and cost.</p>
 
 <p>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Release-v0.7.0-0F766E" alt="Release v0.7.0"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.8.0"><img src="https://img.shields.io/badge/Release-v0.8.0-0F766E" alt="Release v0.8.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
@@ -27,7 +27,7 @@ An open-source, self-hosted workspace powered by DeepSeek: an AI coding assistan
   <a href="README.md">中文</a>
 </p>
 
-<sub><b>New in v0.7.0</b>: System prompts manager (English/Chinese editing, diff, pause, restore, revision history, profiles and JSON import/export) · collapsible workspace panels — <a href="CHANGELOG.md">changelog</a></sub>
+<sub><b>New in v0.8.0</b>: Video Studio (Manim / HTML rendering, timeline, subtitles and eight-platform delivery) · DeepSeek-aligned context accounting and concurrent chats · command-run windows, safe file operations and auto-save checkpoints — <a href="CHANGELOG.md">changelog</a></sub>
 
 </div>
 
@@ -121,7 +121,7 @@ Your browser opens **http://127.0.0.1:8888**:
 
 > **Tip:** copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY` to load it at startup. If the port is busy, run `python app.py --port 8080`.
 >
-> FFmpeg ships with `imageio-ffmpeg`, so there is nothing extra to install. **Node.js 22.x LTS** is only needed for JavaScript / TypeScript notebook cells.
+> FFmpeg ships with `imageio-ffmpeg`, so there is nothing extra to install. **Node.js 22.x LTS** powers JavaScript / TypeScript notebook cells and Video Studio's HTML/CSS/GSAP scenes. For a source checkout, run `npm ci` before rendering HTML scenes and use an installed Chrome / Edge or `npx playwright install chromium`; Manim scenes are optional and covered in the [Video Studio guide](docs/video-studio.md).
 
 ---
 
@@ -334,6 +334,8 @@ No telemetry, no analytics. Full details in [PRIVACY.md](PRIVACY.md).
 | Visual test fails | Make sure Chrome or Edge is installed. |
 | Media composition fails | Re-run `pip install -r requirements.txt` (`imageio-ffmpeg` provides FFmpeg). |
 | JS / TS notebook cells unavailable | Install **Node.js 22.x LTS** and make sure `node --version` works. |
+| HTML/CSS/GSAP scenes unavailable | Install Node.js 22.x LTS; run `npm ci` in a source checkout; install Chrome / Edge or run `npx playwright install chromium`. The installer bundles GSAP and playwright-core. |
+| Manim scenes unavailable | Run `pip install -r requirements-manim.txt` in the Python environment that runs KFW; formula-heavy scenes also need LaTeX and dvisvgm. See the [Video Studio guide](docs/video-studio.md). |
 | Data Studio connector says a driver is missing | Run `pip install -r requirements-data.txt`; SQL Server and Access also need the matching 64-bit ODBC driver. |
 
 ---

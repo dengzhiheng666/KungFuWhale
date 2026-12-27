@@ -6,6 +6,8 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
 ### Added
 
 - **DeepSeek 一致的上下文计量与多会话并发调度** — 上下文条改为使用 DeepSeek 官方离线 tokenizer 与 V4 prompt 编码器（`deepseek_tokenizer/`，含 `deepseek_tokens.py` 适配层），本地预检计入 `reasoning_content`、工具调用/结果、工具定义与图片上限；每次成功响应后用 API 返回的 `usage.prompt_tokens` 校准显示。Agent 每步按真实提示词 + 完整 `max_tokens` 预留 + 安全余量预算，超限前自动释放较早的工具输出并保留工具调用/结果配对，仍保留按轮摘要；服务端确认 context overflow 时可自动缩减并重试。默认最多 4 个独立会话并行生成（`LLM_MAX_CONCURRENT`，设置中可实时调整，0 为不限），其余按 FIFO 排队并显示位置，可取消；同目录并行允许但会提示冲突。新增 `generation_gate.py`、`tests/test_context_accounting.py`、`tests/test_generation_gate.py`；安装脚本与依赖（`tokenizers`）已同步。
@@ -86,8 +88,9 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 - **`汉字视频制作` 不再作为内置技能** — 已从 `builtin_skills` 的 `BUILTIN_SKILLS` / `BUILTIN_SKILL_BUNDLES` 注册表移除，技能列表、Agent 目录与 `load_skill` 不再出现重复的“内置”条目；项目 `.kungfu/skills/汉字视频制作`（例如 `D:\汉字` 下的副本）仍作为可编辑的项目技能加载。内置技能数从 21 调整为 20，README、技能指南与回归测试同步；`builtin_skill_bundles/汉字视频制作` 资源目录保留作项目副本/测试参考，但不再注册或展示为内置技能。
 - **Checkpoints now live inside the working folder** — each workspace owns its snapshots at `<working folder>\.checkpoints\<32-hex checkpoint id>\` with a per-folder `index.json` (previously `<KFW>\.checkpoints\<hash>\` on the application drive). Failed copies clean up their partial snapshot, and the workspace watcher ignores `.checkpoints`; docs and regression tests updated. The checkpoint panel also has a new folder button that opens the current workspace's checkpoint directory (`POST /api/checkpoint/open`).
-- **Generation concurrency now matches DSH** — DSH has no global model-generation gate, so KFW's default cap of 2 simultaneous generations and 60-second slot wait are now unlimited (0). Set `LLM_MAX_CONCURRENT` to a positive integer to opt into a cap; `LLM_MAX_WAIT` (seconds, > 0) then bounds the slot wait, while 0 waits indefinitely. Chat, Agent runs and parallel 汉字 projects no longer fail with 「服务器繁忙，请稍后再试」 after two active runs.
+- **Generation concurrency now defaults to four chats** — KFW's previous cap of 2 simultaneous generations and 60-second slot wait is replaced by four concurrent independent chats with FIFO queueing. Set `LLM_MAX_CONCURRENT` to a positive integer to tune the cap (0 is unlimited); `LLM_MAX_WAIT` (seconds, > 0) bounds the slot wait, while 0 waits indefinitely. Chat, Agent runs and parallel 汉字 projects no longer fail with 「服务器繁忙，请稍后再试」 after two active runs.
 - **Agent max attempts now defaults to 500** — raised the default and configurable ceiling from 200 to 500 across backend validation, the Settings number input, and its save clamp. `LLM_AGENT_MAX_ITERS` and `LLM_AGENT_MAX_ITERS_CAP` still override the defaults. Regression coverage added in `tests/test_agent_max_iters.py`.
+- **Release packaging** — the Windows installer now ships every v0.8.0 runtime module, Manim assets, the DeepSeek tokenizer and the HTML renderer dependencies (GSAP and playwright-core); keep-data uninstall preserves the API key, chats, prompts, Data Studio workspace, command-run transcripts, visual evidence and local skills. READMEs, the installer guide, privacy policy and bilingual release notes are updated to v0.8.0, and the all-platform build workflow installs the renderer dependencies before packaging.
 
 ### Fixed
 
@@ -552,7 +555,8 @@ tests**, checkpoint management and a redesigned README and cover.
 - Notebook run/fix flow, image viewer, `#` workspace references and HTML code-block preview.
 - Live per-second time, cost, token and balance tracking with per-answer accounting.
 
-[Unreleased]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.7.0...HEAD
+[Unreleased]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.8.0...HEAD
+[0.8.0]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.7.0...v0.8.0
 [0.7.0]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.6.1...v0.7.0
 [0.6.1]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.6.0...v0.6.1
 [0.6.0]: https://gitee.com/zhihengdeng/kungfu-whale/compare/v0.5.1...v0.6.0

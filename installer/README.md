@@ -11,7 +11,7 @@ non-elevated tray/server can keep writing `.env`, sessions, checkpoints and logs
 
 The installer is intentionally **slim**: the target machine must have **Python 3.12 or newer**
 installed. Setup creates an isolated virtual environment for the app, so the system Python is never
-modified. This keeps the download at ~1 MB instead of bundling a 200 MB Python runtime.
+modified. This keeps the download small instead of bundling a 200 MB Python runtime.
 
 ## What gets installed
 
@@ -27,10 +27,12 @@ modified. This keeps the download at ~1 MB instead of bundling a 200 MB Python r
 | Sessions / memory | `<install>\.sessions`, `<install>\.memory.json` |
 | Checkpoints | `<working folder>\.checkpoints` (each workspace owns its snapshots) |
 | System prompt customizations | `<install>\.system-prompts.json` (custom prompts, revision history and saved profiles) |
+| Command-run transcripts | `<install>\.command_runs` (stdout/stderr and metadata for retained command cards) |
 | Data Studio workspace | `<install>\.kungfu-studio` (saved workspace, exports, uploads and demo databases) |
+| Video Studio runtime | `<install>\node_modules` (bundled GSAP and playwright-core); optional Manim installs into `<install>\runtime` |
 | Local skills | `<install>\.kungfu\skills`; global skills and enable state live in `%USERPROFILE%\.kungfu\skills` and `%USERPROFILE%\.kungfu\skills.json` |
 | Visual-test evidence | `<install>\.visual_tests` (screenshots, logs and reports produced by `visual_test`) |
-| Documentation | `<install>\docs` (Computer Use, Data Studio and Skills guides) |
+| Documentation | `<install>\docs` (Computer Use, Data Studio, Skills, Command runs, Process groups and Video Studio guides) |
 | Launcher and server logs | `<install>\logs` (last 10 app logs) |
 
 The install folder is writable by the installing Windows account (ACL applied by setup); the local
@@ -64,7 +66,12 @@ rail) and click **Demo** to load a four-database insurance workspace — no API 
   default options is ideal). The wizard detects `py.exe`, the registry, `PATH` and common install
   folders, or lets the user browse for `python.exe`.
 - Internet access for the one-time `pip install` (PyPI, or the Tsinghua/Aliyun mirror selectable in
-  the wizard). If Node.js is missing, only the JavaScript/TypeScript notebook cells are affected.
+  the wizard).
+- **Node.js 22.x LTS** for JavaScript/TypeScript notebook cells and Video Studio's HTML/CSS/GSAP
+  scenes. The installer ships GSAP and playwright-core; an installed Chromium, Chrome or Edge
+  provides the rendering engine.
+- Manim scenes are optional: install `requirements-manim.txt` into the app runtime, plus LaTeX and
+  dvisvgm for formula typesetting. Video Studio shows missing requirements and the install hint.
 
 **Computer Use (CUA)**
 
@@ -85,6 +92,8 @@ and platform requirements.
 
 - Windows, PowerShell 5.1+, and the .NET Framework 4.x C# compiler
   (`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, present on every supported Windows).
+- Node.js 22.x LTS with npm; run `npm ci --omit=dev` in the repository root once so the payload can
+  include `node_modules\gsap` and `node_modules\playwright-core`.
 - Python + Pillow only when regenerating the icon (`-RebuildIcon`) or when
   `installer\assets\app.ico` is missing.
 - `signtool.exe` (Windows SDK) only when signing a release.
@@ -92,6 +101,9 @@ and platform requirements.
 ## Build
 
 ```powershell
+# Install the bundled HTML/GSAP renderer dependencies (once per checkout)
+npm ci --omit=dev
+
 # Default build (uses pyproject.toml version, reusable icon, unsigned)
 .\installer\build.ps1
 
@@ -103,13 +115,13 @@ and platform requirements.
 Output:
 
 ```text
-dist\KungFuWhale-Setup-0.7.0.exe
-dist\KungFuWhale-Setup-0.7.0.exe.sha256
+dist\KungFuWhale-Setup-0.8.0.exe
+dist\KungFuWhale-Setup-0.8.0.exe.sha256
 ```
 
 The script stages the payload, compiles the tray launcher, compresses the payload into the setup
 executable as an embedded resource, embeds the icon and `LICENSE`, and writes a SHA-256 checksum.
-No network access is needed for an unsigned build.
+Once `node_modules` is present, no network access is needed for an unsigned build.
 
 ### Code signing (required for Smart App Control)
 
@@ -159,7 +171,7 @@ the build machine.
   </tr>
 </table>
 
-Double-click `KungFuWhale-Setup-0.7.0.exe` and accept the Windows UAC prompt. Setup requests
+Double-click `KungFuWhale-Setup-0.8.0.exe` and accept the Windows UAC prompt. Setup requests
 administrator rights so it can write to Program Files or any drive (for example `D:\KungFuWhale`).
 
 1. Welcome and Apache-2.0 license.
@@ -199,30 +211,30 @@ instead of reinstalling:
 <img src="../docs/assets/installer-maintenance-zh.png" width="520" alt="同一安装程序的维护界面：升级/修复或卸载" />
 
 - **Upgrade / repair** continues into the normal wizard and keeps `.env`, sessions, checkpoints and
-  your settings.
+  your settings and local data.
 - **Uninstall Kung Fu Whale** opens the uninstall confirmation, where you can keep your API key and
-  chat history or remove everything.
+  local data or remove everything.
 
 The same commands work from a terminal:
 
 ```powershell
-KungFuWhale-Setup-0.7.0.exe /uninstall                     # interactive
-KungFuWhale-Setup-0.7.0.exe /uninstall /silent             # silent, removes user data
-KungFuWhale-Setup-0.7.0.exe /uninstall /silent /keepdata   # keeps .env, sessions, checkpoints
+KungFuWhale-Setup-0.8.0.exe /uninstall                     # interactive
+KungFuWhale-Setup-0.8.0.exe /uninstall /silent             # silent, removes user data
+KungFuWhale-Setup-0.8.0.exe /uninstall /silent /keepdata   # keeps .env and local user data
 
 uninstall.exe /uninstall                                   # equivalent, from <install>
 ```
 
 The Add/Remove Programs entry runs `<install>\uninstall.exe` (the same binary, copied during
 installation) directly in uninstall mode, so all three routes use the same uninstaller. The
-uninstall confirmation keeps the API key, sessions and checkpoints by default:
+uninstall confirmation keeps the API key, chats, prompts, projects and local settings by default:
 
 <img src="../docs/assets/installer-uninstall-zh.png" width="560" alt="卸载确认页面" />
 
 ## Silent installation and deployment
 
 ```powershell
-KungFuWhale-Setup-0.7.0.exe /silent /dir="D:\KungFuWhale" `
+KungFuWhale-Setup-0.8.0.exe /silent /dir="D:\KungFuWhale" `
     /python="C:\Users\me\AppData\Local\Programs\Python\Python312\python.exe" `
     /mirror=tsinghua /desktop=1 /startmenu=1 /log="C:\Temp\kfw-install.log"
 ```
@@ -239,20 +251,21 @@ KungFuWhale-Setup-0.7.0.exe /silent /dir="D:\KungFuWhale" `
 | `/noopen` | With `/launch`, start the tray app without opening a browser (used by in-app updates). |
 | `/skipdeps` | Skip venv/pip (offline testing only; the app will not run). |
 | `/uninstall` | Open the uninstall flow (the same setup binary). Combine with `/silent`. |
-| `/keepdata` | During uninstall, keep `.env`, sessions and checkpoints. |
+| `/keepdata` | During uninstall, keep `.env` and local user data (chats, prompts, Data Studio workspace, command transcripts, evidence and local skills). |
 | `/log=<file>` | Setup log path (default `%TEMP%\KungFuWhale-Setup-<timestamp>.log`). |
 | `/lang=zh\|en` | Override UI language. |
 | `/help` | Show the option summary. |
 
-The interactive uninstaller defaults to **keeping** the API key, sessions and checkpoints and shows
-the folder where they remain. `/silent` without `/keepdata` removes everything.
+The interactive uninstaller defaults to **keeping** the API key and local data and shows the folder
+where they remain. `/silent` without `/keepdata` removes everything.
 
 ## Upgrading
 
 Run the setup again and choose **Upgrade / repair** (or use `/silent` for an unattended upgrade).
 Setup stops the tray app and server, replaces the application files, reuses the Python environment,
-refreshes dependencies and shortcuts, and keeps `.env`, sessions, checkpoints and memory. The Python
-interpreter is not re-detected unless the existing `runtime` is missing or broken.
+refreshes dependencies and shortcuts, and keeps local user data (`.env`, sessions, memory, prompts,
+Data Studio workspace, command logs, visual evidence and local skills). The Python interpreter is
+not re-detected unless the existing `runtime` is missing or broken.
 
 ## In-app updates
 
@@ -291,15 +304,15 @@ that every URL is on `gitee.com` and that the manifest version matches the relea
 
 ```json
 {
-  "version": "0.7.0",
-  "tag": "v0.7.0",
+  "version": "0.8.0",
+  "tag": "v0.8.0",
   "channel": "stable",
   "published_at": "2026-12-15T22:00:00+00:00",
-  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.7.0",
+  "release_url": "https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.8.0",
   "notes": "Release notes markdown…",
   "installer": {
-    "filename": "KungFuWhale-Setup-0.7.0.exe",
-    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.7.0.exe",
+    "filename": "KungFuWhale-Setup-0.8.0.exe",
+    "url": "https://gitee.com/zhihengdeng/kungfu-whale/attach_files/…/download/KungFuWhale-Setup-0.8.0.exe",
     "sha256": "…64 hex characters…",
     "size": 901234
   },
@@ -317,7 +330,8 @@ block it.
 1. Bump `version` in `pyproject.toml`; update `CHANGELOG.md`, `docs/releases/v<version>.md` and the
    README release badges.
 2. Run the Python test suite: `python -m pytest`.
-3. Build the installer. Current releases are unsigned; with a certificate, sign the build:
+3. Run `npm ci --omit=dev`, then build the installer. Current releases are unsigned; with a
+   certificate, sign the build:
    ```powershell
    .\installer\build.ps1 -PfxPath .\kungfu-whale.pfx -PfxPassword '<password>'
    ```
@@ -328,7 +342,7 @@ block it.
 5. Commit the release changes, create the annotated tag, and push `master` + `develop` + the tag.
 6. Set `GITEE_TOKEN` (a Gitee token with repo/release permissions) and publish:
    ```powershell
-   python tools/publish_release.py --version 0.7.0 --allow-unsigned   # unsigned build
+   python tools/publish_release.py --version 0.8.0 --allow-unsigned   # unsigned build
    # omit --allow-unsigned when publishing a signed build
    ```
    The script creates/updates the Gitee release, uploads the installer and checksum, builds
@@ -442,7 +456,7 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 | “Application Control policy blocked this file” | Smart App Control blocked an unsigned build. Sign the setup and launcher (see **Code signing**), or disable Smart App Control (not recommended, and one-way). |
 | SmartScreen warning | Expected for unsigned/low-reputation publishers; signing with an EV certificate removes it. |
 | Port 8888 already in use | The app reuses 8888 by design and closes a stale instance. Set `LLM_CHAT_PORT` in `.env` before launching if another service needs that port. |
-| Uninstall left a folder | The interactive uninstaller keeps `.env`, `.sessions`, `.checkpoints` and `.memory.json` by default. Uncheck “Keep my API key, sessions and checkpoints” in the confirmation, run `/uninstall /silent` (without `/keepdata`), or delete the folder manually. |
+| Uninstall left a folder | The interactive uninstaller keeps `.env` and local data (sessions, memory, prompts, Data Studio workspace, command logs, evidence and local skills) by default. Uncheck “Keep my API key and local data” in the confirmation, run `/uninstall /silent` (without `/keepdata`), or delete the folder manually. |
 | Shortcut missing on a redirected desktop | Setup uses the Unicode `IShellLinkW` API; if a policy still blocks it, the Start Menu shortcut is created independently. |
 
 ---
@@ -450,15 +464,15 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 ## 中文速览
 
 - 构建：`powershell -ExecutionPolicy Bypass -File installer\build.ps1`，产物在 `dist\`。
-- 安装条件：目标电脑需要 **Python 3.12+**；安装程序会创建独立虚拟环境，不改动系统 Python。
+- 安装条件：目标电脑需要 **Python 3.12+**；安装程序会创建独立虚拟环境，不改动系统 Python。HTML/CSS/GSAP 分镜还需要 **Node.js 22.x LTS** 与可用的 Chromium / Chrome / Edge（安装包已内置 GSAP 与 playwright-core）；Manim 分镜为可选组件，按 [Video Studio 指南](../docs/video-studio.md) 安装。
 - 默认安装到 `C:\Program Files\KungFuWhale`，安装时请求管理员权限；可在位置页选择任意磁盘的父文件夹（例如 `D:\` 会自动创建 `D:\KungFuWhale`）。
 - 安装程序会为当前 Windows 账户授予安装目录写入权限（用于 `.env`、会话、检查点与日志）。
 - Data Studio 的 SQLite / CSV / JSON / XLSX 数据源开箱即用；SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet 为可选连接器，安装后在安装目录中执行 `& "$env:ProgramFiles\KungFuWhale\runtime\Scripts\pip.exe" install -r "$env:ProgramFiles\KungFuWhale\requirements-data.txt"` 即可（SQL Server / Access 还需匹配的 64 位 ODBC 驱动）。
 - 初次体验：安装后打开 Data Studio（活动栏数据库图标），点击**演示**即可载入四库保险销售工作区，无需 API Key；七个标签页的 90 秒导览见 [Data Studio 指南](../docs/data-studio.md)。
 - 本版内置原生电脑操作（CUA）：在 DeepSeek Flash 或 Auto 下操作真实桌面应用，每个应用按任务单独授权；CUA 截图保存在工作目录的 `.kungfu\cua\` 下。Windows 原生支持路径为 Windows 11 x64，详见 [CUA 指南](../docs/computer-use.md)。
-- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.7.0.exe /uninstall`。
-- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.7.0.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
-- 静默卸载：`KungFuWhale-Setup-0.7.0.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、会话与检查点。
+- 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.8.0.exe /uninstall`。
+- 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.8.0.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。
+- 静默卸载：`KungFuWhale-Setup-0.8.0.exe /uninstall /silent`；加 `/keepdata` 可保留 API Key、对话、提示词、Data Studio 工作区、命令记录、测试证据与本地技能。
 - **代码签名**：当前发布的安装包未签名，开启 Windows 11 Smart App Control 的设备会拦截，详见 [CODE_SIGNING.md](../CODE_SIGNING.md)。获得证书后可使用 `-PfxPath`/`-PfxPassword` 或 `-CertificateThumbprint` 参数签名，建议使用 EV 代码签名证书。
 - 自检：在**管理员 PowerShell** 中运行 `installer\test_install.ps1 -SkipDeps -PrepareVenv`。
 - 发布流程见上文 [Publishing a release](#publishing-a-release)；当前签名状态见 [CODE_SIGNING.md](../CODE_SIGNING.md)。

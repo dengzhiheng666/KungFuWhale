@@ -123,7 +123,16 @@ try {
     $installed = $true
 
     Write-Step 'Verify payload'
-    foreach ($relative in @('app.py', 'index.html', 'server.py', 'requirements.txt', 'tools\computer_tools.py', 'docs\computer-use.md', 'KungFuWhale.exe', 'uninstall.exe')) {
+    $requiredPayload = @(
+        'app.py', 'index.html', 'server.py', 'requirements.txt', 'requirements-manim.txt',
+        'chat_followups.py', 'command_runs.py', 'video_studio.py', 'video_studio.js',
+        'video_html.py', 'video_delivery.py', 'video_web_render.cjs', 'package.json',
+        'tools\computer_tools.py', 'docs\computer-use.md', 'docs\video-studio.md',
+        'deepseek_tokenizer\tokenizer.json', 'manim_assets\ATTRIBUTION.md',
+        'node_modules\gsap\dist\gsap.min.js', 'node_modules\playwright-core\package.json',
+        'KungFuWhale.exe', 'uninstall.exe'
+    )
+    foreach ($relative in $requiredPayload) {
         Assert-True (Test-Path -LiteralPath (Join-Path $Dir $relative)) "installed $relative"
     }
     $launcher = Join-Path $Dir 'KungFuWhale.exe'

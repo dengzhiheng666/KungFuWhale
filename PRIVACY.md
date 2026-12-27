@@ -1,6 +1,6 @@
 # Privacy Policy — Kung Fu Whale
 
-**Effective date:** 2026-12-15
+**Effective date:** 2026-12-27
 
 Kung Fu Whale (武鲸) is a local-first desktop AI coding assistant. This policy describes how the
 application handles data. It is provided by the Kung Fu Whale project maintainers.
@@ -52,6 +52,7 @@ Depending on the features used, the installation folder may contain:
 - `.memory.json` — remembered working folder and the auto-checkpoint switch
 - `.chat-history.json` — local chat-history backup
 - `.system-prompts.json` — custom system prompts, revision history and saved prompt profiles
+- `.command_runs/` — saved command, test, lint and package-install transcripts for the command-run cards
 - `.kungfu-studio/` — Data Studio workspace (`studio.json`), exports, uploads and demo databases
 - `.kungfu/skills/`, `~/.kungfu/skills/` and `~/.kungfu/skills.json` — local skills and their
   enable/disable state

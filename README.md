@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/assets/hero-zh.jpg" alt="武鲸 · Kung Fu Whale — DeepSeek 驱动的 AI 编程助手与 Data Studio" width="100%" />
+<img src="docs/assets/hero-zh.jpg" alt="武鲸 · Kung Fu Whale — DeepSeek 驱动的 AI 编程、数据与视频工作台" width="100%" />
 
 <h1>武鲸 · Kung Fu Whale</h1>
 
 <p><b>会写代码，会亲眼看结果，更会分析数据。</b><br/>
-本地自托管、DeepSeek 驱动的开源 AI 工作台：编程助手写完自动截图验收；内置 Data Studio 完成 SQL 查询、数据透视、仪表板与 AI 分析报告；Auto 路由兼顾质量与成本。</p>
+本地自托管、DeepSeek 驱动的开源 AI 工作台：编程助手写完自动截图验收；内置 Data Studio 完成 SQL 查询、数据透视、仪表板与 AI 分析报告；Video Studio 把剧本、配音、字幕、时间线与 8 平台成片交付连成一条工作流；Auto 路由兼顾质量与成本。</p>
 
 <p>
-  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Release-v0.7.0-0F766E" alt="Release v0.7.0"></a>
+  <a href="https://gitee.com/zhihengdeng/kungfu-whale/releases/tag/v0.8.0"><img src="https://img.shields.io/badge/Release-v0.8.0-0F766E" alt="Release v0.8.0"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12"></a>
   <a href="https://platform.deepseek.com/"><img src="https://img.shields.io/badge/DeepSeek-Flash%20%2F%20V4%20Pro-0B7A75" alt="DeepSeek"></a>
@@ -27,7 +27,7 @@
   <a href="README_en.md">English</a>
 </p>
 
-<sub><b>v0.7.0 新增</b>：系统提示词管理（中英文独立编辑、对比、暂停、恢复、历史版本、配置方案与 JSON 导入/导出） · 工作区面板折叠 — <a href="CHANGELOG.md">更新日志</a></sub>
+<sub><b>v0.8.0 新增</b>：Video Studio 视频工作区（Manim / HTML 渲染、时间线、字幕与 8 平台成片交付） · DeepSeek 一致上下文计量与多会话并发 · 命令运行窗口、文件右键管理与检查点自动保存 — <a href="CHANGELOG.md">更新日志</a></sub>
 
 </div>
 
@@ -121,7 +121,7 @@ python app.py
 
 > **提示：** 复制 `.env.example` 为 `.env` 并填入 `DEEPSEEK_API_KEY`，启动时自动加载；端口被占用时运行 `python app.py --port 8080`。
 >
-> FFmpeg 由 `imageio-ffmpeg` 随依赖提供，无需单独安装；**Node.js 22.x LTS** 仅 JavaScript / TypeScript Notebook 单元需要。
+> FFmpeg 由 `imageio-ffmpeg` 随依赖提供，无需单独安装；**Node.js 22.x LTS** 用于 JavaScript / TypeScript Notebook 与 Video Studio 的 HTML/CSS/GSAP 分镜。源码运行 HTML 分镜前执行 `npm ci`，并使用本机 Chrome / Edge 或 `npx playwright install chromium`；Manim 分镜为可选依赖，安装方法见 [Video Studio 指南](docs/video-studio.md)。
 
 ---
 
@@ -334,6 +334,8 @@ python -m pytest            # 413 项测试，无需 API Key 或网络
 | 视觉测试失败 | 确认已安装 Chrome 或 Edge。 |
 | 媒体合成失败 | 重新执行 `pip install -r requirements.txt`（`imageio-ffmpeg` 提供 FFmpeg）。 |
 | JS / TS Notebook 单元不可用 | 安装 **Node.js 22.x LTS**，确认 `node --version` 可执行。 |
+| HTML/CSS/GSAP 分镜不可用 | 安装 Node.js 22.x LTS；源码目录执行 `npm ci`；安装 Chrome / Edge 或运行 `npx playwright install chromium`。安装版已内置 GSAP 与 playwright-core。 |
+| Manim 分镜不可用 | 在运行 KFW 的 Python 环境执行 `pip install -r requirements-manim.txt`；公式排版还需 LaTeX 与 dvisvgm，详见 [Video Studio 指南](docs/video-studio.md)。 |
 | Data Studio 连接器提示缺少驱动 | 运行 `pip install -r requirements-data.txt`；SQL Server 与 Access 还需匹配的 64 位 ODBC 驱动。 |
 
 ---
