@@ -39,7 +39,7 @@ and provider terms.
 
 ## 4. Update checks
 
-The application checks the public Gitee Releases API for new versions at startup and periodically.
+The application checks Gitee's public release feed for new versions at startup and periodically.
 Those requests include ordinary network metadata such as your IP address and user agent, but no
 project contents or chat history.
 

@@ -1564,7 +1564,16 @@
   .welcome-hero { display: flex; justify-content: center; margin: 4px 0 14px; }
   .welcome-hero .whale-icon { width: 96px; }
   .welcome-title { font-size: 20px; font-weight: 650; margin: 0 0 10px; }
-  .welcome-intro { font-size: 13px; color: var(--text-2); line-height: 1.7; margin: 0 0 18px; }
+  .welcome-intro { font-size: 13px; color: var(--text-2); line-height: 1.7; margin: 0 0 12px; }
+  .welcome-modes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 10px; }
+  .welcome-mode {
+    display: inline-flex; align-items: baseline; gap: 5px;
+    padding: 3px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--bg-2);
+    font-size: 11.5px; color: var(--text-1); white-space: nowrap;
+  }
+  .welcome-mode b { color: var(--emerald); font-weight: 650; letter-spacing: .02em; }
+  .welcome-note { font-size: 11.5px; color: var(--text-2); line-height: 1.55; margin: 0 0 16px; }
   /* Top context-window monitor (click to open the details) */
   .context-monitor {
     flex: none; display: flex; flex-direction: column; gap: 3px;
@@ -5097,9 +5106,9 @@
     <section class="tour-card" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourBody" tabindex="-1">
       <div class="tour-head">
         <div class="tour-kicker">
-          <b id="tourStepLabel">1 / 5</b>
+          <b id="tourStepLabel">1 / 7</b>
           <span class="tour-kicker-sep" aria-hidden="true"></span>
-          <span data-i18n="tour.kicker">Quick tour</span>
+          <span id="tourKicker" data-i18n="tour.kicker">Quick tour</span>
         </div>
         <button class="icon-btn" id="tourClose" title="Close tour" data-i18n-title="tour.close"><svg class="ico"><use href="#icon-close"></use></svg></button>
       </div>
@@ -5237,7 +5246,13 @@
     <div class="modal welcome-modal">
       <div class="welcome-hero"><img class="whale-icon" src="/whale-logo.svg" alt=""></div>
       <h2 class="welcome-title" id="welcomeTitle">欢迎！</h2>
-      <p class="welcome-intro" data-i18n="onboard.welcomeIntro">武鲸 —— 你的 DeepSeek 编程搭档：会思考、能改代码、会联网查证；支持 Plan 只读规划、Ask 动手前确认、Agent 自动执行（桌面应用单独授权）三种模式。拳拳到肉，招招到位。</p>
+      <p class="welcome-intro" data-i18n="onboard.welcomeIntro">我是武鲸，你的 DeepSeek 编程搭档。读代码、改文件、跑命令、联网查证，都可以交给我。</p>
+      <div class="welcome-modes" role="group" aria-label="协作模式" data-i18n-label="onboard.modesLabel">
+        <span class="welcome-mode"><b>Plan</b><span data-i18n="onboard.modePlan">只读规划</span></span>
+        <span class="welcome-mode"><b>Ask</b><span data-i18n="onboard.modeAsk">修改前确认</span></span>
+        <span class="welcome-mode"><b>Agent</b><span data-i18n="onboard.modeAgent">自动执行</span></span>
+      </div>
+      <p class="welcome-note" data-i18n="onboard.modeNote">三种模式可随时在输入框下方切换；桌面应用操作始终单独授权。</p>
       <p class="welcome-tip" id="welcomeFolderHint" hidden data-i18n="onboard.folderTip">Tip: choose a working folder from the top-left before starting an agent task.</p>
       <div class="key-modal-actions">
         <button class="btn primary" id="welcomeStart" data-i18n="onboard.start">开始使用</button>
@@ -5820,7 +5835,12 @@
     "onboard.keyText": { en: "No valid DeepSeek API key detected. Get one from the official platform, then fill it in Settings." },
     "onboard.openSettings": { en: "Open settings" },
     "onboard.welcomeTitle": { en: "Welcome, {name}!" },
-    "onboard.welcomeIntro": { en: "Kung Fu Whale — your DeepSeek coding partner. It reasons, edits code, verifies online, and works in Plan (read-only), Ask (confirm first) or Agent (automatic, with per-app desktop approval) mode. Every move counts." },
+    "onboard.welcomeIntro": { en: "I'm Kung Fu Whale, your DeepSeek coding partner for reading code, editing files, running commands and checking facts online." },
+    "onboard.modesLabel": { en: "Working modes" },
+    "onboard.modePlan": { en: "Read-only" },
+    "onboard.modeAsk": { en: "Confirm changes" },
+    "onboard.modeAgent": { en: "Auto-run" },
+    "onboard.modeNote": { en: "Switch modes anytime from the composer. Desktop app control always asks for approval." },
     "onboard.folderTip": { en: "Tip: choose a working folder from the top-left before starting an agent task." },
     "onboard.start": { en: "Get started" },
     "context.system": { en: "System prompt" },
@@ -6199,42 +6219,46 @@
     "guide.dontShow": { en: "Don't show again" },
     "guide.start": { en: "Get started" },
     "tour.kicker": { en: "Quick tour" },
-    "tour.s1.title": { en: "Describe the task" },
-    "tour.s1.body": { en: "Type what you want to build or fix, attach files, and press Enter. The agent streams its plan and changes into this chat." },
-    "tour.s2.title": { en: "Work inside a folder" },
-    "tour.s2.body": { en: "Choose a working folder from the folder panel. The agent can read and write only inside it, and every file edit stays reviewable." },
-    "tour.s3.title": { en: "Pick a model and mode" },
-    "tour.s3.body": { en: "Flash responds fastest; V4 Pro is stronger; Auto routes phases automatically. Plan is read-only, Ask confirms changes, Agent runs end to end (desktop apps still need approval)." },
-    "tour.s4.title": { en: "One rail for every workspace" },
-    "tour.s4.body": { en: "Workspace, Data Studio and the insurance demo live in this rail. Data Studio bundles SQL, pivots, charts, dashboards, AI reports and automations." },
+    "tour.demoKicker": { en: "Data Studio demo" },
+    "tour.exploreStudio": { en: "Show me Data Studio" },
+    "tour.s1.title": { en: "Start with a sentence" },
+    "tour.s1.body": { en: "Tell the composer what you want to build or fix and press Enter. Attach images or documents, type # to reference workspace files, or / to use a skill." },
+    "tour.s2.title": { en: "Pick a working folder" },
+    "tour.s2.body": { en: "The panel on the left is the agent's workspace — it only reads and writes there. If no folder is selected yet, click the folder name to choose a project." },
+    "tour.s3.title": { en: "Choose a model and a mode" },
+    "tour.s3.body": { en: "Flash is fastest, V4 Pro handles harder tasks, and Auto routes phases for you. Plan only reads, Ask confirms before changes, Agent runs end to end — desktop app control always asks for approval." },
+    "tour.s4.title": { en: "Three studios in one rail" },
+    "tour.s4.body": { en: "Switch between Coding Studio, Data Studio and Video Studio from the rail — code, data analysis and video production all start here." },
     "tour.s5.title": { en: "Theme, language and settings" },
-    "tour.s5.body": { en: "Theme follows System, Light or Dark. Switch English/中文 in one click, open Settings here, and click the whale logo at the top of the rail for Help." },
+    "tour.s5.body": { en: "Switch light/dark theme, English/中文 and Settings here. Click the whale icon at the top left to reopen this guide anytime." },
     "tour.s6.title": { en: "Sessions and checkpoints" },
-    "tour.s6.body": { en: "Open History to switch or fork conversations. Create a checkpoint before risky edits and restore it with one click." },
-    "tour.s7.title": { en: "A complete insurance demo" },
-    "tour.s7.body": { en: "This temporary demo models a monthly insurance sales review. It ships with queries, pivots, charts, a dashboard, an AI-assisted report and a monthly automation — nothing is saved over your workspace." },
-    "tour.s8.title": { en: "Data Manager and cross-database links" },
-    "tour.s8.body": { en: "Four linked demo databases power this map. Browse tables and columns like a .db viewer, filter any column with type-aware conditions, turn the filtered view into SQL, and follow declared and inferred keys across files. Select a table to inspect its links." },
-    "tour.s9.title": { en: "Query editor" },
-    "tour.s9.body": { en: "Seven saved queries cover KPIs, product mix, regions, retention and target gaps. Run and sort results, search, export CSV, or generate and explain SQL with AI." },
-    "tour.s10.title": { en: "Pivot table" },
-    "tour.s10.body": { en: "Product × month premium with totals and a heatmap. Drag fields into rows, columns and values; change aggregation or number format." },
-    "tour.s11.title": { en: "Pivot chart" },
-    "tour.s11.body": { en: "Line, bar, area, pie, donut and scatter charts. The demo charts are linked to queries and show the monthly trend, product mix and target attainment." },
-    "tour.s12.title": { en: "Executive dashboard" },
-    "tour.s12.body": { en: "Four KPI cards, trend and mix charts, a product × month pivot and an executive note. Drag or resize widgets, edit the layout and export." },
-    "tour.s13.title": { en: "AI-assisted report" },
-    "tour.s13.body": { en: "Six drafted sections with evidence and recommendations. Redraft any section with AI, attach exhibits and export Markdown, HTML or PDF." },
-    "tour.s14.title": { en: "Monthly automation" },
-    "tour.s14.body": { en: "A monthly runbook refreshes the query, pivot and chart, exports the dashboard and report, then notifies the team. Review it and enable when ready." },
-    "tour.s15.title": { en: "Ask the copilot" },
-    "tour.s15.body": { en: "Ask about the demo in natural language. A ready prompt is waiting — press Ctrl/⌘+Enter to send. Live AI uses your DeepSeek key." },
+    "tour.s6.body": { en: "Switch or fork conversations from History. A checkpoint is saved before file edits — and you can add one manually — so you can restore anytime." },
+    "tour.s7.title": { en: "Want a quick look at Data Studio?" },
+    "tour.s7.body": { en: "The next 9 steps load the built-in insurance sales demo and walk through SQL queries, pivots, charts, dashboards, an AI report, automation and the copilot. It's temporary and leaves your workspace untouched." },
+    "tour.s8.title": { en: "The insurance sales demo" },
+    "tour.s8.body": { en: "A hands-on monthly sales review demo with four linked databases, seven saved queries, pivots, charts, a dashboard, an AI report and a monthly automation. Nothing you change here is saved to your workspace." },
+    "tour.s9.title": { en: "Data Manager and linked databases" },
+    "tour.s9.body": { en: "Browse tables and fields across the four linked databases like a .db viewer, filter by column with type-aware conditions, turn a filtered view into SQL, and follow declared or inferred keys. Select a table to inspect its links." },
+    "tour.s10.title": { en: "SQL query editor" },
+    "tour.s10.body": { en: "Seven saved queries cover KPIs, product mix, regions, retention and target gaps. Run, sort, search or export CSV — or have AI write and explain SQL." },
+    "tour.s11.title": { en: "Pivot table" },
+    "tour.s11.body": { en: "Premium by product and month, with totals and a heatmap. Drag fields into rows, columns and values, or change the aggregation and number format." },
+    "tour.s12.title": { en: "Charts" },
+    "tour.s12.body": { en: "Line, bar, area, pie, donut and scatter charts. The demo charts are linked to queries and show the monthly trend, product mix and target attainment." },
+    "tour.s13.title": { en: "Executive dashboard" },
+    "tour.s13.body": { en: "Four KPI cards, trend and mix charts, a product × month pivot and an executive note. Drag or resize widgets, edit the layout and export." },
+    "tour.s14.title": { en: "AI-assisted report" },
+    "tour.s14.body": { en: "Six drafted sections, each with evidence and recommendations. Redraft any section with AI, attach exhibits and export as Markdown, HTML or PDF." },
+    "tour.s15.title": { en: "Monthly automation" },
+    "tour.s15.body": { en: "A monthly runbook that refreshes queries, pivots and charts, exports the dashboard and report, then notifies the team. Review it and enable when ready." },
+    "tour.s16.title": { en: "Ask the copilot" },
+    "tour.s16.body": { en: "Ask about the demo data in plain language — for example, “Which product has the lowest retention?”. A ready prompt is waiting; press Ctrl/⌘+Enter to send. Live answers use your DeepSeek key." },
     "tour.loadingDemo": { en: "Preparing the insurance demo…" },
     "tour.dontShow": { en: "Don't show on next start" },
     "tour.skip": { en: "Skip tour" },
     "tour.back": { en: "Back" },
     "tour.next": { en: "Next" },
-    "tour.finish": { en: "Start coding" },
+    "tour.finish": { en: "Get started" },
     "tour.replay": { en: "Replay tour" },
     "tour.close": { en: "Close tour" },
     "tour.stepOf": { en: "Step {n} of {total}" },
@@ -6286,6 +6310,11 @@
     "update.unsigned": { en: "Unsigned build" },
     "update.published": { en: "Released {date}" },
     "update.manualHint": { en: "You can also download the installer from the Gitee release page." },
+    "update.err.rate_limited": { en: "The update service is busy right now. Please try again in a minute." },
+    "update.err.timeout": { en: "The connection timed out. Check your network and try again." },
+    "update.err.network": { en: "Network error. Check your connection and try again." },
+    "update.err.server": { en: "The update server is unavailable. Please try again later." },
+    "update.err.unknown": { en: "Please try again in a moment." },
     "files.title": { en: "Uploaded files" },
     "files.usage": { en: "{count} files · {size} of {limit}" },
     "files.refresh": { en: "Refresh" },
@@ -6934,7 +6963,12 @@
     "onboard.keyText": "未检测到有效的 DeepSeek API 密钥。请前往官方平台获取密钥后，在设置中填写。",
     "onboard.openSettings": "打开设置",
     "onboard.welcomeTitle": "欢迎，{name}！",
-    "onboard.welcomeIntro": "武鲸 —— 你的 DeepSeek 编程搭档：会思考、能改代码、会联网查证；支持 Plan 只读规划、Ask 动手前确认、Agent 自动执行（桌面应用单独授权）三种模式。拳拳到肉，招招到位。",
+    "onboard.welcomeIntro": "我是武鲸，你的 DeepSeek 编程搭档。读代码、改文件、跑命令、联网查证，都可以交给我。",
+    "onboard.modesLabel": "协作模式",
+    "onboard.modePlan": "只读规划",
+    "onboard.modeAsk": "修改前确认",
+    "onboard.modeAgent": "自动执行",
+    "onboard.modeNote": "三种模式可随时在输入框下方切换；桌面应用操作始终单独授权。",
     "onboard.folderTip": "提示：开始 Agent 任务前，请先在左上角选择工作文件夹。",
     "onboard.start": "开始使用",
     "context.system": "系统提示词",
@@ -7317,6 +7351,11 @@
     "update.unsigned": "未签名版本",
     "update.published": "发布于 {date}",
     "update.manualHint": "也可以前往 Gitee 发布页手动下载安装包。",
+    "update.err.rate_limited": "更新服务当前较繁忙，请稍后重试。",
+    "update.err.timeout": "连接超时，请检查网络后重试。",
+    "update.err.network": "网络异常，请检查网络连接后重试。",
+    "update.err.server": "更新服务器暂时不可用，请稍后重试。",
+    "update.err.unknown": "请稍后重试。",
     "files.title": "已上传文件",
     "files.usage": "{count} 个文件 · {size} / {limit}",
     "files.refresh": "刷新",
@@ -7973,42 +8012,46 @@
     "guide.dontShow": "不再显示",
     "guide.start": "开始使用",
     "tour.kicker": "快速导览",
-    "tour.s1.title": "描述任务",
-    "tour.s1.body": "输入你想构建或修复的内容，附加文件后按 Enter。Agent 会在此对话中实时展示计划与修改。",
-    "tour.s2.title": "在文件夹中工作",
-    "tour.s2.body": "在文件夹面板中选择工作文件夹。Agent 只能在该文件夹内读写，所有文件修改都可审查。",
-    "tour.s3.title": "选择模型与模式",
-    "tour.s3.body": "Flash 响应最快，V4 Pro 更强，Auto 会自动规划阶段。Plan 只读，Ask 修改前确认，Agent 自动执行（桌面应用仍需授权）。",
-    "tour.s4.title": "一个侧边栏，切换所有工作区",
-    "tour.s4.body": "工作区、Data Studio 和保险销售演示都在这里。Data Studio 集成查询、透视表、图表、仪表板、AI 报告和自动化。",
+    "tour.demoKicker": "Data Studio 演示",
+    "tour.exploreStudio": "看看 Data Studio",
+    "tour.s1.title": "从一句话开始",
+    "tour.s1.body": "在输入框里说清你想构建或修复什么，按 Enter 发送。可以附加图片或文档；输入 # 引用工作区文件，输入 / 调用技能。",
+    "tour.s2.title": "先选工作文件夹",
+    "tour.s2.body": "左侧是 Agent 的工作范围，它只会在这里读写。还没选目录的话，点文件夹名称挑选一个项目文件夹。",
+    "tour.s3.title": "选模型，也选协作方式",
+    "tour.s3.body": "Flash 响应快，V4 Pro 更擅长复杂任务，Auto 会自动分配。Plan 只读规划，Ask 改前确认，Agent 自动执行；桌面应用操作始终单独授权。",
+    "tour.s4.title": "一个侧栏，三个工作台",
+    "tour.s4.body": "在左侧栏切换 Coding Studio、Data Studio 和 Video Studio——写代码、做数据分析、做视频，都从这里开始。",
     "tour.s5.title": "主题、语言与设置",
-    "tour.s5.body": "主题可跟随系统、浅色或深色。一键切换 English/中文，这里是设置；点击左侧栏顶部的武鲸标志即可打开帮助。",
+    "tour.s5.body": "这里切换浅色/深色主题、English/中文和设置。点左上角的武鲸图标，随时重新打开这份使用说明。",
     "tour.s6.title": "会话与检查点",
-    "tour.s6.body": "打开历史记录可切换或分叉会话。进行高风险修改前创建检查点，即可一键恢复。",
-    "tour.s7.title": "完整的保险销售演示",
-    "tour.s7.body": "这个临时演示模拟月度保险销售复盘：包含查询、透视表、图表、仪表板、AI 辅助报告和月度自动化。所有更改都不会保存到你的工作区。",
-    "tour.s8.title": "数据管理与跨库关系",
-    "tour.s8.body": "演示包含 4 个相互关联的数据库。这里像 .db 查看器一样浏览表与字段，可按字段类型筛选条件、将筛选视图转为 SQL，并沿已声明和外键推断的关联跨库追踪。选择任意表即可查看它的关系。",
-    "tour.s9.title": "查询编辑器",
-    "tour.s9.body": "7 个已保存查询覆盖 KPI、产品结构、区域、续保和目标缺口。可运行、排序、搜索、导出 CSV，或用 AI 生成/解释 SQL。",
-    "tour.s10.title": "透视表",
-    "tour.s10.body": "产品 × 月份保费，支持总计和热力图。将字段拖入行、列和值，调整聚合方式和数字格式。",
-    "tour.s11.title": "透视图",
-    "tour.s11.body": "支持折线、柱状、面积、饼图、环形和散点图。演示中的图表已关联查询，展示月度趋势、产品结构和目标达成。",
-    "tour.s12.title": "经营仪表板",
-    "tour.s12.body": "4 个 KPI 卡片、趋势与结构图、产品 × 月份透视表和管理摘要。可拖拽/调整组件、编辑布局并导出。",
-    "tour.s13.title": "AI 辅助分析报告",
-    "tour.s13.body": "6 个已起草章节，包含证据和建议。可用 AI 重写任意章节、附加展品，并导出 Markdown、HTML 或 PDF。",
-    "tour.s14.title": "月度自动化",
-    "tour.s14.body": "月度运行手册会刷新查询、透视表和图表，导出仪表板与报告，然后通知团队。审阅后可启用。",
-    "tour.s15.title": "询问 Copilot",
-    "tour.s15.body": "用自然语言询问演示数据。已准备好提示词，按 Ctrl/⌘+Enter 发送；实时 AI 使用你的 DeepSeek 密钥。",
+    "tour.s6.body": "在历史记录里切换或分叉会话。修改文件前会自动保存检查点，也可以手动创建，随时一键恢复。",
+    "tour.s7.title": "想看看 Data Studio 吗？",
+    "tour.s7.body": "接下来 9 步会载入内置的保险销售演示，带你认识 SQL 查询、透视表、图表、仪表板、AI 报告、自动化与 Copilot。演示使用临时数据，不会改动你的工作区。",
+    "tour.s8.title": "保险销售演示",
+    "tour.s8.body": "这是一个可以随手试用的月度经营复盘演示：4 个关联数据库、7 个已保存查询，以及透视表、图表、仪表板、AI 报告和月度自动化。这里的所有改动都不会保存到你的工作区。",
+    "tour.s9.title": "数据管理与跨库关系",
+    "tour.s9.body": "像 .db 查看器一样浏览 4 个关联库的表和字段，按列筛选、把筛选结果转成 SQL，并沿已声明或推断的关联跨库追踪。选中任意表即可查看它的关系。",
+    "tour.s10.title": "SQL 查询编辑器",
+    "tour.s10.body": "7 个已保存查询覆盖 KPI、产品结构、区域、续保和目标缺口。可以运行、排序、搜索、导出 CSV，也可以让 AI 生成或解释 SQL。",
+    "tour.s11.title": "透视表",
+    "tour.s11.body": "产品 × 月份保费透视表，带总计和热力图。把字段拖入行、列和值，换一种聚合方式或数字格式，马上看到结果。",
+    "tour.s12.title": "图表",
+    "tour.s12.body": "支持折线、柱状、面积、饼图、环形和散点图。演示图表已关联查询，展示月度趋势、产品结构和目标达成。",
+    "tour.s13.title": "经营仪表板",
+    "tour.s13.body": "4 张 KPI 卡片、趋势与结构图、产品 × 月份透视表和管理摘要。拖拽或调整组件、编辑布局，然后导出。",
+    "tour.s14.title": "AI 辅助分析报告",
+    "tour.s14.body": "6 个已起草章节，每节都有证据和建议。用 AI 重写任意章节、附加展品，再导出 Markdown、HTML 或 PDF。",
+    "tour.s15.title": "月度自动化",
+    "tour.s15.body": "一条月度自动流程：刷新查询、透视表和图表，导出仪表板与报告，再通知团队。审阅后可以直接启用。",
+    "tour.s16.title": "问问 Copilot",
+    "tour.s16.body": "用自然语言问演示数据，例如“哪款产品续保率最低？”。示例提示词已备好，按 Ctrl/⌘+Enter 发送；实时回答使用你的 DeepSeek 密钥。",
     "tour.loadingDemo": "正在准备保险销售演示…",
     "tour.dontShow": "下次启动不再显示",
     "tour.skip": "跳过导览",
     "tour.back": "上一步",
     "tour.next": "下一步",
-    "tour.finish": "开始编程",
+    "tour.finish": "开始使用",
     "tour.replay": "重新播放导览",
     "tour.close": "关闭导览",
     "tour.stepOf": "第 {n} 步，共 {total} 步",
@@ -11438,6 +11481,12 @@
   // ---------- Guided product tour ----------
   // Shown after onboarding on every page load/start until the user ticks the opt-out.
   const TOUR_DISABLED_KEY = "llm-chat-tour-disabled";
+  // Two-part tour: a short core walkthrough (steps 1-7, where step 7 is the
+  // bridge that lets people finish instead of entering the demo), then an
+  // optional Data Studio demo walkthrough (steps 8-16).  Steps that carry a
+  // `studio` config belong to the demo part; dots, the step counter and the
+  // kicker are scoped to the current part so the core tour reads as 7 steps,
+  // not 16.
   const TOUR_STEPS = [
     {
       title: "tour.s1.title",
@@ -11457,7 +11506,7 @@
     {
       title: "tour.s4.title",
       body: "tour.s4.body",
-      targets: ["#railStudio", "#railExplorer"],
+      targets: [".rail-group", "#railExplorer", "#railStudio", "#railVideo"],
     },
     {
       title: "tour.s5.title",
@@ -11472,62 +11521,72 @@
     {
       title: "tour.s7.title",
       body: "tour.s7.body",
+      targets: ["#railStudio"],
+      bridge: true,
+    },
+    // ---- Optional Data Studio demo walkthrough ----
+    {
+      title: "tour.s8.title",
+      body: "tour.s8.body",
       targets: ["#studioDemoBanner"],
       studio: { tab: "sql" },
     },
     {
-      title: "tour.s8.title",
-      body: "tour.s8.body",
+      title: "tour.s9.title",
+      body: "tour.s9.body",
       targets: ["#dataRelCanvas", "#dataRel"],
       studio: { tab: "data", dataView: "relationships" },
     },
     {
-      title: "tour.s9.title",
-      body: "tour.s9.body",
+      title: "tour.s10.title",
+      body: "tour.s10.body",
       targets: [".sql-toolbar", "#sqlEditorSection"],
       studio: { tab: "sql" },
     },
     {
-      title: "tour.s10.title",
-      body: "tour.s10.body",
+      title: "tour.s11.title",
+      body: "tour.s11.body",
       targets: [".pivot-config", "#pivotTableShell"],
       studio: { tab: "pivot" },
     },
     {
-      title: "tour.s11.title",
-      body: "tour.s11.body",
+      title: "tour.s12.title",
+      body: "tour.s12.body",
       targets: [".chart-config", "#chartStage"],
       studio: { tab: "chart" },
     },
     {
-      title: "tour.s12.title",
-      body: "tour.s12.body",
+      title: "tour.s13.title",
+      body: "tour.s13.body",
       targets: ["#dashCanvas"],
       studio: { tab: "dashboard" },
     },
     {
-      title: "tour.s13.title",
-      body: "tour.s13.body",
+      title: "tour.s14.title",
+      body: "tour.s14.body",
       targets: [".analysis-outline", "#analysisDoc"],
       studio: { tab: "analysis" },
     },
     {
-      title: "tour.s14.title",
-      body: "tour.s14.body",
+      title: "tour.s15.title",
+      body: "tour.s15.body",
       targets: ["#automationDoc .automation-card", "#automationDoc"],
       studio: { tab: "automation" },
     },
     {
-      title: "tour.s15.title",
-      body: "tour.s15.body",
+      title: "tour.s16.title",
+      body: "tour.s16.body",
       targets: ["#studioAiPanel", "#aiInput"],
       studio: { tab: "analysis", ai: true },
     },
   ];
+  const TOUR_STUDIO_STEPS = TOUR_STEPS.map((step, i) => (step.studio ? i : -1)).filter((i) => i >= 0);
+  const TOUR_CORE_STEPS = TOUR_STEPS.map((step, i) => (step.studio ? -1 : i)).filter((i) => i >= 0);
   const tourOverlay = $("tourOverlay");
   const tourSpotlight = $("tourSpotlight");
   const tourCard = $("tourCard");
   const tourStepLabel = $("tourStepLabel");
+  const tourKicker = $("tourKicker");
   const tourTitle = $("tourTitle");
   const tourBody = $("tourBody");
   const tourDots = $("tourDots");
@@ -11558,8 +11617,18 @@
       else localStorage.removeItem(TOUR_DISABLED_KEY);
     } catch (e) {}
   }
-  function tourStepText(key, index) {
-    return t(key).replace("{n}", String(index + 1)).replace("{total}", String(TOUR_STEPS.length));
+  function tourStepText(key, position, total) {
+    return t(key).replace("{n}", String(position + 1)).replace("{total}", String(total));
+  }
+  function tourPhaseFor(index) {
+    const inStudio = TOUR_STUDIO_STEPS.indexOf(index) >= 0;
+    const items = inStudio ? TOUR_STUDIO_STEPS : TOUR_CORE_STEPS;
+    return {
+      studio: inStudio,
+      items,
+      pos: Math.max(0, items.indexOf(index)),
+      total: items.length,
+    };
   }
   function tourFocusable() {
     return Array.prototype.slice.call(tourCard.querySelectorAll(
@@ -11643,20 +11712,25 @@
     }
     return null;
   }
-  function renderTourDots() {
-    if (!tourDots.children.length) {
-      TOUR_STEPS.forEach((_, i) => {
+  function renderTourDots(items, activePos) {
+    // Dots cover only the current part of the tour (7 core steps or 9 demo
+    // steps).  Each dot jumps to its real index in TOUR_STEPS.
+    const signature = items.join(",");
+    if (tourDots.dataset.items !== signature) {
+      tourDots.innerHTML = "";
+      items.forEach((stepIndex, i) => {
         const dot = document.createElement("button");
         dot.type = "button";
         dot.className = "tour-dot";
-        dot.dataset.tourStep = String(i);
-        dot.addEventListener("click", () => showTourStep(i));
+        dot.dataset.tourStep = String(stepIndex);
+        dot.addEventListener("click", () => showTourStep(stepIndex));
         tourDots.appendChild(dot);
       });
+      tourDots.dataset.items = signature;
     }
     Array.prototype.forEach.call(tourDots.children, (dot, i) => {
-      dot.classList.toggle("active", i === tourIndex);
-      if (i === tourIndex) dot.setAttribute("aria-current", "step");
+      dot.classList.toggle("active", i === activePos);
+      if (i === activePos) dot.setAttribute("aria-current", "step");
       else dot.removeAttribute("aria-current");
       dot.setAttribute("aria-label", t("tour.stepAria").replace("{n}", String(i + 1)));
     });
@@ -11732,14 +11806,17 @@
     tourIndex = Math.max(0, Math.min(TOUR_STEPS.length - 1, index));
     const step = TOUR_STEPS[tourIndex];
     const stepIndex = tourIndex;
-    tourStepLabel.textContent = tourStepText("tour.stepOf", tourIndex);
+    const phase = tourPhaseFor(tourIndex);
+    tourStepLabel.textContent = tourStepText("tour.stepOf", phase.pos, phase.total);
+    if (tourKicker) tourKicker.textContent = t(phase.studio ? "tour.demoKicker" : "tour.kicker");
     tourTitle.textContent = t(step.title);
     tourBody.textContent = t(step.body);
     tourPrev.disabled = tourIndex === 0;
-    tourSkip.textContent = t("tour.skip");
+    tourSkip.textContent = t(step.bridge ? "tour.finish" : "tour.skip");
     tourPrev.textContent = t("tour.back");
-    tourNext.textContent = tourIndex === TOUR_STEPS.length - 1 ? t("tour.finish") : t("tour.next");
-    renderTourDots();
+    const lastStudio = phase.studio && phase.pos === phase.total - 1;
+    tourNext.textContent = step.bridge ? t("tour.exploreStudio") : (lastStudio ? t("tour.finish") : t("tour.next"));
+    renderTourDots(phase.items, phase.pos);
 
     const waitingForDemo = !!(step.studio && window.KFStudio && !window.KFStudio.isDemo());
     if (waitingForDemo) {
@@ -11797,7 +11874,6 @@
     tourDontShow.checked = tourIsDisabled();
     tourOverlay.classList.add("open");
     tourOverlay.setAttribute("aria-hidden", "false");
-    renderTourDots();
     showTourStep(0);
     tourCard.focus({ preventScroll: true });
     document.addEventListener("keydown", onTourKeyDown, true);
@@ -16023,11 +16099,13 @@
     }
     if (updateHint) {
       let hint = t("update.autoHint");
-      if (updateInfo && updateInfo.checked_at) {
+      if (updateCheckError) {
+        // An explicit failure wins over the timestamp of an earlier successful
+        // check; otherwise the stale "last checked" line would hide the error.
+        hint = updateCheckError + " " + t("update.manualHint");
+      } else if (updateInfo && updateInfo.checked_at) {
         const when = formatUpdateDate(updateInfo.checked_at);
         if (when) hint = t("update.lastChecked").replace("{time}", when) + " · " + t("update.autoHint");
-      } else if (updateCheckError) {
-        hint = updateCheckError;
       }
       updateHint.textContent = hint;
     }
@@ -16113,6 +16191,12 @@
     } catch (e) {}
   }
 
+  function updateErrorText(data) {
+    const code = data && data.error_code;
+    if (code && I18N["update.err." + code]) return t("update.err." + code);
+    return (data && (data.error || data.reason)) || t("update.err.unknown");
+  }
+
   async function checkForUpdates(force) {
     if (updateChecking || updateBusy) return;
     updateChecking = true;
@@ -16133,12 +16217,12 @@
           else showToast(t("update.upToDate"));
         }
       } else {
-        updateCheckError = (data && (data.error || data.reason)) || t("update.checkFailed");
-        if (force) showToast(t("update.checkFailed") + (data && data.error ? ": " + data.error : ""), "error", 6000);
+        updateCheckError = updateErrorText(data);
+        if (force) showToast(t("update.checkFailed") + ": " + updateCheckError, "error", 6000);
       }
     } catch (e) {
-      updateCheckError = t("update.checkFailed");
-      if (force) showToast(t("update.checkFailed"), "error", 6000);
+      updateCheckError = t("update.err.network");
+      if (force) showToast(t("update.checkFailed") + ": " + updateCheckError, "error", 6000);
     } finally {
       updateChecking = false;
       renderUpdateUI();

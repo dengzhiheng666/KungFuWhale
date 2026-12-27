@@ -6,6 +6,16 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ## [Unreleased]
 
+### Fixed
+
+- **Update checks no longer fail with `HTTP 403 Forbidden`** — Gitee's unauthenticated v5 API answers `403 Rate Limit Exceeded` from shared networks even for a single check. Checks now prefer Gitee's public release feed (the JSON the release page itself uses), then fall back to API v5 and the release page HTML; they prefer `attach_files` download URLs, race both attachment URLs, retry a stalled TLS handshake, and use the system `curl` when available so slow OpenSSL handshakes no longer break checks or installer downloads. Up-to-date clients skip the release manifest, failed checks return a localised rate-limit / timeout / network / server reason instead of a raw HTTP error, and an installer removed by a security scanner is reported clearly. Tests cover the feed normaliser, both fallbacks, error codes and the manifest skip.
+- **更新检查不再报 403** — Gitee 未鉴权的 v5 API 在共享网络下连一次检查都会返回 `403 Rate Limit Exceeded`。现在优先读取 Gitee 公开发布页同款 release feed（无需 token、不受 v5 限流），依次降级到 API v5 与发布页 HTML；优先使用 `attach_files` 直链、并发拉取两个附件地址、对偶发的 TLS 握手超时重试，并在系统有 `curl` 时改用它，避免 OpenSSL 握手卡住导致检查或下载失败。已是最新版本时跳过发布清单；失败时按限流/超时/网络/服务器给出本地化提示，安装包被安全软件拦截也会明确说明。
+
+### Changed
+
+- **Clearer welcome and a shorter, optional product tour** — the welcome card now leads with one plain sentence, three Plan / Ask / Agent mode pills and a one-line note instead of a dense paragraph. The quick tour is split into 7 core steps (including the Video Studio entry in the rail walkthrough) followed by an optional 9-step Data Studio demo, with per-part step counters and dots, a clear “Get started / Show me Data Studio” choice at the bridge step, and rewritten English and Chinese copy for every step.
+- **更清爽的欢迎页与导览** — 欢迎页改为一句定位 + Plan / Ask / Agent 三个模式胶囊 + 一句说明；快速导览拆为 7 步基础（含 Video Studio 入口）与可选的 9 步 Data Studio 演示，分阶段显示步数与圆点，在第 7 步给出「开始使用 / 看看 Data Studio」选择，全部中英文文案重写。
+
 ## [0.8.0] - 2026-12-27
 
 ### Added
