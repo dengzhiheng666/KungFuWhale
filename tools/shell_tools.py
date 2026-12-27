@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import config
+import command_runs
 from common import CREATE_NO_WINDOW, IS_WIN, _num, _truncate_for_model, get_current_python
 from python_env import _command_env, _venv_python_or_default
 from tools.file_tools import _safe_resolve
@@ -36,27 +37,19 @@ def _matches_hard_block(command: str) -> bool:
     return False
 
 
-def _run_shell_command(command, cwd, timeout=180, env=None):
-    """Execute a shell command, returning (returncode, merged output text)."""
-    try:
-        proc = subprocess.run(
-            command, cwd=str(cwd), shell=True,
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
-            timeout=timeout, env=env or os.environ.copy(),
-            creationflags=CREATE_NO_WINDOW if IS_WIN else 0,
-        )
-        out = (proc.stdout or "").rstrip()
-        err = (proc.stderr or "").rstrip()
-        merged = out
-        if err:
-            merged = (merged + "\n" if merged else "") + err
-        # Cap output before it reaches the model; keep the tail (stderr errors sit at the bottom).
-        merged = _truncate_for_model(merged, config.COMMAND_OUTPUT_MAX_BYTES, keep="tail")
-        return proc.returncode, merged
-    except subprocess.TimeoutExpired:
-        return -1, "Command timed out (exceeded %d seconds)" % timeout
-    except Exception as e:
-        return -1, "Command execution failed: " + str(e)
+def _run_shell_command(command, cwd, timeout=180, env=None, *, tool_name="run_command",
+                      description="", track=True):
+    """Execute a shell command, returning (returncode, tail-capped output for the model).
+
+    Tracked commands are streamed through command_runs: the full transcript is saved
+    under BASE_DIR/.command_runs and the UI gets command_run start/chunk/end SSE events.
+    Internal probes (e.g. pytest --version) pass track=False so they do not create a
+    user-facing terminal window.
+    """
+    return command_runs.run_shell_command(
+        command, cwd, timeout=timeout, env=env, tool_name=tool_name,
+        description=description, track=track,
+    )
 
 
 def _format_command_result(code, out):
@@ -74,6 +67,10 @@ def _format_test_result(code, out):
     if code in (1, 2, 3):
         return "Tests failed (exit code %d):\n%s" % (code, out or "(no output)")
     return "Tests error (exit code %d):\n%s" % (code, out or "(no output)")
+
+
+def _with_command_record(text, meta):
+    return command_runs.fit_result_with_note(text, meta)
 
 
 def execute_command_tool(name, args, root, wfile, mode="ask", pending_ids=None):
@@ -119,7 +116,7 @@ def execute_command_tool(name, args, root, wfile, mode="ask", pending_ids=None):
         pip = str(_venv_python_or_default(root))
         # Detect pytest before showing the dialog so the model gets an actionable error instead
         # of an opaque "command failed" when pytest is missing.
-        vcode, _vout = _run_shell_command('"%s" -m pytest --version' % pip, root, timeout=60, env=_command_env(root))
+        vcode, _vout = _run_shell_command('"%s" -m pytest --version' % pip, root, timeout=60, env=_command_env(root), tool_name="run_tests", description="Check pytest availability", track=False)
         if vcode != 0:
             return ("Error: pytest is not available in the project's Python environment (%s). "
                     "Use install_packages to install pytest, or use run_command to run unittest/scripts manually." % pip)
@@ -138,8 +135,11 @@ def execute_command_tool(name, args, root, wfile, mode="ask", pending_ids=None):
 
     # In agent mode, commands run immediately without any approval or block checks.
     if mode == "agent":
-        code, out = _run_shell_command(command, root, timeout=timeout, env=_command_env(root))
-        return _format_test_result(code, out) if name == "run_tests" else _format_command_result(code, out)
+        code, out = _run_shell_command(command, root, timeout=timeout, env=_command_env(root),
+                                       tool_name=name, description=description)
+        meta = command_runs.last_record()
+        text = _format_test_result(code, out) if name == "run_tests" else _format_command_result(code, out)
+        return _with_command_record(text, meta)
 
     # 1) Approval dialog: send an SSE event and block until the user decides.
     #    _request_approval re-checks run_command against dangerous / hard-block patterns.
@@ -151,5 +151,8 @@ def execute_command_tool(name, args, root, wfile, mode="ask", pending_ids=None):
         return "The user rejected the command; not executed: %s" % command
 
     # 2) Execute after approval
-    code, out = _run_shell_command(final_command, root, timeout=timeout, env=_command_env(root))
-    return _format_test_result(code, out) if name == "run_tests" else _format_command_result(code, out)
+    code, out = _run_shell_command(final_command, root, timeout=timeout, env=_command_env(root),
+                                   tool_name=name, description=description)
+    meta = command_runs.last_record()
+    text = _format_test_result(code, out) if name == "run_tests" else _format_command_result(code, out)
+    return _with_command_record(text, meta)

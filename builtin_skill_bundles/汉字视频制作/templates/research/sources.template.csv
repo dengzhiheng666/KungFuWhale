@@ -1,0 +1,5 @@
+id,type,title,author_org,publisher_or_version,locator,url,date_accessed,excerpt,claims_supported
+S01,字书/古文字,"《说文解字》条目（按权威版本核对）",许慎（汉）／校注者,"具体出版社、版次、卷次页码","卷次/页/条号","（可选）","YYYY-MM-DD","原文短引（≤25字；逐字核对）","Hxx,Hyy"
+S02,规范/数据,"规范字形与笔画数据（现代字形几何）",Makemeahanzi etc.,"数据版本/抓取日期","graphics.txt 记录","https://github.com/skishore/makemeahanzi","YYYY-MM-DD","仅用于几何，不作字源证据","H01"
+S03,字典/工具书,"现代汉语/古汉语字典条目",机构/作者,"出版社、版次","页码/URL","","YYYY-MM-DD","","H02,H03"
+S04,简化文件/标准,"规范/简化文件原文（核对条次）",发布机构,"标准号/发布日期","条次/页码/URL","","YYYY-MM-DD","","Hxx"

@@ -41,6 +41,11 @@ namespace KungFuWhale
         public const string DataCheckpoints = ".checkpoints";
         public const string DataMemory = ".memory.json";
         public const string DataHistory = ".chat-history.json";
+        public const string DataPrompts = ".system-prompts.json";
+        public const string DataCommandRuns = ".command_runs";
+        public const string DataStudio = ".kungfu-studio";
+        public const string DataVisualTests = ".visual_tests";
+        public const string DataLocalSkills = ".kungfu";
         public const int DefaultPort = 8888;
         public const int MinPythonMinor = 12;
 
@@ -315,12 +320,12 @@ namespace KungFuWhale
             Add("uninstall.body",
                 "Setup will stop the app, then remove its files, shortcuts, Python environment and uninstaller.",
                 "卸载程序将停止应用，并删除应用文件、快捷方式、Python 环境与卸载程序。");
-            Add("uninstall.keep", "Keep my API key, sessions and checkpoints", "保留我的 API Key、会话与检查点");
+            Add("uninstall.keep", "Keep my API key and local data", "保留我的 API Key 与本地数据");
             Add("uninstall.keepnote", "These files stay in: {0}", "这些文件将保留在：{0}");
             Add("uninstall.button", "Uninstall", "卸载");
             Add("uninstall.progress", "Removing Kung Fu Whale…", "正在卸载武鲸…");
             Add("uninstall.done", "Kung Fu Whale has been uninstalled.", "武鲸已卸载。");
-            Add("uninstall.done.keep", "The app was removed. Your API key and chat history were kept in:\r\n{0}", "应用已移除。你的 API Key 与会话记录保留在：\r\n{0}");
+            Add("uninstall.done.keep", "The app was removed. Your API key and local data were kept in:\r\n{0}", "应用已移除。你的 API Key 与本地数据保留在：\r\n{0}");
             Add("uninstall.stopping", "Stopping Kung Fu Whale…", "正在停止武鲸…");
             Add("uninstall.shortcuts", "Removing shortcuts…", "正在删除快捷方式…");
             Add("uninstall.files", "Removing application files…", "正在删除应用文件…");

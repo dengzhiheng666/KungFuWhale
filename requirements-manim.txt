@@ -1,0 +1,9 @@
+# Optional local vector-animation runtime for Video Studio's Manim tool.
+#
+# Usage (free API cost; renders on this computer):
+#   python -m pip install -r requirements.txt -r requirements-manim.txt
+#
+# Formula typesetting also needs LaTeX + dvisvgm (TinyTeX works well):
+#   tlmgr install standalone preview amsmath amsfonts babel-english dvisvgm
+# If LaTeX is not on PATH, set KFW_MANIM_LATEX to its bin folder.
+manim>=0.22.1,<0.23

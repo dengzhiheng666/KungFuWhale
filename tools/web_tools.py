@@ -10,6 +10,8 @@ import urllib.parse
 import urllib.request
 
 import config
+import usage_costs
+from tools.tool_result import ToolResult
 
 
 def _api_key():
@@ -64,7 +66,7 @@ def tool_web_search(args):
         return "Error: web search failed: %s" % e
     results = data.get("results") or []
     if not results:
-        return "No results found for query: " + query
+        return ToolResult("No results found for query: " + query)
     lines = ["Web search results for: " + query]
     for r in results:
         title = r.get("title") or ""
@@ -83,7 +85,7 @@ def tool_web_search(args):
             lines.append("  " + summary)
         if need_content and content:
             lines.append("  " + content[:2000])
-    return "\n".join(lines)
+    return ToolResult("\n".join(lines), usage=[usage_costs.web_record("search")])
 
 
 def tool_web_fetch(args):
@@ -104,4 +106,6 @@ def tool_web_fetch(args):
     title = data.get("title") or ""
     content = data.get("content") or ""
     out = ("# %s\n\n%s" % (title, content)).strip()
-    return out or "Fetched page is empty."
+    if not content.strip():
+        return ToolResult("Fetched page is empty.")
+    return ToolResult(out, usage=[usage_costs.web_record("fetch")])

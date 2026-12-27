@@ -1,0 +1,55 @@
+{
+  "meta": {
+    "character": "{{CHAR}}",
+    "fps": 30,
+    "resolution": [1920, 1080],
+    "body_duration": 180.0,
+    "intro_duration": 0.0,
+    "total_duration": 180.0,
+    "style": {"overall": "神秘 · 有趣 · 严谨", "visual": "深青/墨黑/纸白/琥珀金/朱砂的档案侦探风；悬疑但清晰不恐怖；趣味可视化服务知识；证据出处与不确定性标注严谨"},
+    "note": "Add an optional 15.0s intro: intro_duration=15.0, total_duration=195.0; add +15.0 to body scene times/captions/chapters. Keep this file as the single source of truth."
+  },
+  "scenes": [
+    {"id": "hook", "num": "00", "label": "冷开场", "kicker": "{{字形悬案/核心问题}}", "t0": 0.0, "t1": 15.598, "purpose": "3句内抓住注意力，喊出本字与悬念", "dark": true},
+    {"id": "file", "num": "01", "label": "两份档案", "kicker": "{{身份核对}}", "t0": 15.598, "t1": 38.51, "purpose": "读音/今日字形/关键冲突", "dark": false},
+    {"id": "clue1", "num": "02", "label": "线索一 · 拆字", "kicker": "{{拆解/结构}}", "t0": 38.51, "t1": 65.93, "purpose": "第一硬证据：字形结构/部件；用最直观的视觉解释", "dark": false},
+    {"id": "clue2", "num": "03", "label": "线索二 · 本字", "kicker": "{{本字/异体/传统解释}}", "t0": 65.93, "t1": 99.18, "purpose": "第二证据与转折；区分古字/繁体/异体", "dark": true},
+    {"id": "clue3", "num": "04", "label": "线索三 · 查年代", "kicker": "{{年代/字形/误说}}", "t0": 99.18, "t1": 122.4025, "purpose": "年代/历史/常见误说澄清", "dark": false},
+    {"id": "simplify", "num": "05", "label": "线索四 · 简化时刻", "kicker": "{{近现代规范/具体年份}}", "t0": 122.4025, "t1": 149.3086, "purpose": "近现代简化/规范化；今天的字形从何而来", "dark": false},
+    {"id": "verdict", "num": "06", "label": "结案陈词", "kicker": "{{一句话答案}}", "t0": 149.3086, "t1": 180.0, "purpose": "金句回扣开头；片名下屏；余韵", "dark": true}
+  ],
+  "overlay": {
+    "brand": {"name": "字侦探事务所", "logo": "assets/brand/logo_zhizhen.png", "logo_layers": {"base": "assets/brand/logo_zhizhen_base.png", "lens": "assets/brand/logo_zhizhen_lens.png"}, "motion": {"script": "logo-motion.js", "period_s": 7.0, "duration_s": 1.8, "start_s": 2.0}, "season": "{{午夜特别档案}}", "position": "top-left"},
+    "chapter_caption_seconds": 3.0,
+    "bottom_safe_px": 74,
+    "title_start": 172.5,
+    "subtitle_start": 175.0,
+    "meta": "{{H3 国风皮影开场 · 正片 180 秒 · 马上开场}}",
+    "colors": {"deep": "#071B1D", "ink": "#0C2225", "paper": "#F4EAD6", "gold": "#F2BD5C", "red": "#C84532"}
+  },
+  "audio": {
+    "target_lufs": -14.5,
+    "true_peak_dbfs": -1.0,
+    "voice_duck_music_db": 7.0,
+    "music_bus_rms": 0.045,
+    "music_style": "古筝主奏的清雅国风曲：好听有韵味的五声旋律，滚奏/刮奏/按音滑音/句尾泛音；箫笛只少量点缀，不用鼓点/钟琴/沙锤/噪声 riser；不刺耳、不抢旁白",
+    "sfx_gain": 0.95
+  },
+  "chapters": [
+    {"t0": 0.0, "t1": 15.598, "title": "冷开场｜盯住这个字"},
+    {"t0": 15.598, "t1": 38.51, "title": "两份档案｜{{读音冲突}}"},
+    {"t0": 38.51, "t1": 65.93, "title": "线索一｜拆古字「{{CHAR}}」"},
+    {"t0": 65.93, "t1": 99.18, "title": "线索二｜{{本字/异体}}"},
+    {"t0": 99.18, "t1": 122.4025, "title": "线索三｜{{年代/误说}}"},
+    {"t0": 122.4025, "t1": 149.3086, "title": "线索四｜{{简化/规范}}"},
+    {"t0": 149.3086, "t1": 180.0, "title": "结案陈词｜{{金句}}"}
+  ],
+  "intro": {
+    "enabled": false,
+    "duration": 0.0,
+    "style": "guofeng-shadow",
+    "vfx_start_abs": 5.6,
+    "vfx_end_abs": 12.3,
+    "note": "参见 templates/openings/guofeng-shadow/timeline.example.json；启用后所有正片时间 + intro.duration。"
+  }
+}

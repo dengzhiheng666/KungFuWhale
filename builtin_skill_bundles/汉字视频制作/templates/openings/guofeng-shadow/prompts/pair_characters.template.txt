@@ -1,0 +1,16 @@
+Use image 1 as the exact reference for the character(s) only. Create a high-end 3D animated family-film character lineup of ONLY [CHARACTER A + CHARACTER B] from image 1; do NOT include any parents, adults, or any other people.
+
+On the LEFT: [CHARACTER A — describe age, face, hair, headwear (or explicitly bald, no headwear), exact Chinese outfit, shoes, accessories/prop, expression, pose].
+On the RIGHT: [CHARACTER B — describe age, face, hair style, exact Chinese outfit, shoes, accessories/prop, expression, pose].
+
+Preserve both characters' faces, ages, hairstyles and exact Chinese outfits from image 1. Upgrade them to adorable Pixar-style 3D animated film characters: chubby rounded chibi proportions, soft toy-like skin with gentle subsurface scattering, big expressive eyes, tiny hands, natural smiles, tactile silk and cotton textures. Both standing side by side facing the camera, full body, cheerful and lively. Clean warm ivory-peach studio backdrop with a few drifting peach blossom petals, soft cinematic rim light, exquisite 3D render.
+
+No adults, no extra people, no extra limbs, no antlers or antler hats (unless explicitly part of the approved design), no text, no letters, no watermark, no logos, not a flat 2D drawing.
+
+--------------------------------------------------------------------------------
+USAGE NOTES
+- image 1 = an illustration/photo you have permission to use. The prompt should list exactly which people to keep and explicitly exclude everyone else.
+- After generation, inspect: number of people, ages, hairstyles, outfits, hands/fingers, no unintended headwear, no text.
+- Crop each character separately for MiniMax-H3 reference images (one character per reference image works best; portrait PNG/JPG under ~3 MB each).
+- Do NOT include real children's photos in public repos/skill packages. Store generated art with your project and record the guardian's authorization in your production notes.
+- The worked example ("医" V6) used a user-supplied guofeng family illustration: bald baby in ivory frog-button tangzhuang + twin-pigtail sister in pink floral qipao holding a rabbit lantern. No parents in output. Exact wording is in worked_example_v6_medical.txt (kept only as a record of the delivered case; original illustration is not bundled).

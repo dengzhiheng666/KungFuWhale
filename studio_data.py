@@ -1659,7 +1659,7 @@ def scan_data_files(folder, max_depth=4):
         return {"ok": True, "files": [], "scope": scope}
     base_str = str(base)
     items = []
-    skip = {".git", "node_modules", "__pycache__", ".venv", "venv", ".kungfu-studio", ".checkpoints", ".sessions", "dist"}
+    skip = {".git", "node_modules", "__pycache__", ".venv", "venv", ".kungfu-studio", ".checkpoints", ".checkpoints-trash", ".sessions", "dist"}
     skip_files = {
         "readme.md", "readme.txt", "license", "license.txt", "notice", "changelog.md",
         "requirements.txt", "pyproject.toml", "package.json", "package-lock.json",

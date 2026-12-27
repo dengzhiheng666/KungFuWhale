@@ -258,33 +258,75 @@ Set-Content -LiteralPath $versionInfoPath -Value $versionInfo -Encoding UTF8
 
 Write-Step 'Staging application payload'
 $payload = Join-Path $buildDir 'payload'
+if (Test-Path -LiteralPath $payload) { Remove-Item -LiteralPath $payload -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $payload | Out-Null
 
 $rootFiles = @(
-    'agent.py', 'api_template.py', 'app.py', 'asr_api.py', 'builtin_skills.py', 'checkpoints.py', 'common.py',
-    'config.py', 'files_api.py', 'notebook.py', 'notebook_driver.py', 'notebook_langs.py',
-    'notebook_magics.py', 'python_env.py', 'server.py', 'session.py', 'skills.py',
+    'agent.py', 'api_template.py', 'app.py', 'asr_api.py', 'builtin_skills.py', 'chat_followups.py',
+    'checkpoints.py', 'command_runs.py', 'common.py', 'config.py', 'deepseek_tokens.py',
+    'files_api.py', 'generation_gate.py', 'history_recovery.py', 'html_preview.py',
+    'notebook.py', 'notebook_driver.py', 'notebook_langs.py', 'notebook_magics.py',
+    'python_env.py', 'read_limit.py', 'server.py', 'session.py', 'skills.py',
     'studio_ai.py', 'studio_catalog.py', 'studio_data.py', 'studio_demo.py',
-    'tts_api.py', 'updates.py', 'index.html', 'studio.css', 'studio.js',
-    'studio_layout.js', 'studio_charts.js', 'studio_i18n.js', 'studio_zh.js',
+    'system_prompts.py', 'tts_api.py', 'updates.py', 'usage_costs.py',
+    'video_continuity.py', 'video_delivery.py', 'video_director.py', 'video_html.py',
+    'video_manim.py', 'video_media.py', 'video_minimax.py', 'video_prompt_consult.py',
+    'video_prompting.py', 'video_review.py', 'video_studio.py', 'video_subtitles.py',
+    'video_templates.py', 'workspace_ops.py', 'workspace_watch.py',
+    'index.html', 'studio.css', 'studio.js', 'studio_layout.js', 'studio_charts.js',
+    'studio_i18n.js', 'studio_zh.js', 'video_studio.css', 'video_studio.js',
+    'video_web.css', 'video_web_render.cjs', 'video_web_runtime.js',
+    'package.json', 'package-lock.json', 'requirements-manim.txt',
     'whale-logo.svg', 'requirements.txt', 'requirements-data.txt', 'pyproject.toml',
-    'LICENSE', 'NOTICE', 'CHANGELOG.md', 'README.md', 'README_en.md', '.env.example'
+    'LICENSE', 'NOTICE', 'PRIVACY.md', 'CODE_SIGNING.md', 'CHANGELOG.md', 'README.md',
+    'README_en.md', '.env.example'
 )
 foreach ($name in $rootFiles) {
     $source = Join-Path $root $name
     if (-not (Test-Path -LiteralPath $source)) { throw "Missing application file: $source" }
     Copy-Item -LiteralPath $source -Destination $payload -Force
 }
+$bundledSkillsDir = Join-Path $root 'builtin_skill_bundles'
+if (-not (Test-Path -LiteralPath $bundledSkillsDir -PathType Container)) { throw "Missing bundled skills folder: $bundledSkillsDir" }
+Copy-Item -LiteralPath $bundledSkillsDir -Destination $payload -Recurse -Force
+$deepseekTokenizerDir = Join-Path $root 'deepseek_tokenizer'
+if (-not (Test-Path -LiteralPath $deepseekTokenizerDir -PathType Container)) { throw "Missing vendored DeepSeek tokenizer folder: $deepseekTokenizerDir" }
+Copy-Item -LiteralPath $deepseekTokenizerDir -Destination $payload -Recurse -Force
+$manimAssetsDir = Join-Path $root 'manim_assets'
+if (-not (Test-Path -LiteralPath $manimAssetsDir -PathType Container)) { throw "Missing Manim assets folder: $manimAssetsDir" }
+Copy-Item -LiteralPath $manimAssetsDir -Destination $payload -Recurse -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $payload 'tools') | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $root 'tools') -Filter '*.py' -File | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $payload 'tools') -Force
 }
 $docsDir = Join-Path $payload 'docs'
 New-Item -ItemType Directory -Force -Path $docsDir | Out-Null
-foreach ($name in @('computer-use.md', 'data-studio.md', 'skills.md')) {
+foreach ($name in @('computer-use.md', 'data-studio.md', 'skills.md', 'command-runs.md', 'process-groups.md', 'video-studio.md')) {
     $source = Join-Path $root "docs\$name"
     if (-not (Test-Path -LiteralPath $source)) { throw "Missing documentation file: $source" }
     Copy-Item -LiteralPath $source -Destination $docsDir -Force
+}
+$nodePayloadDir = Join-Path $payload 'node_modules'
+New-Item -ItemType Directory -Force -Path $nodePayloadDir | Out-Null
+foreach ($package in @('gsap', 'playwright-core')) {
+    $source = Join-Path $root "node_modules\$package"
+    if (-not (Test-Path -LiteralPath $source -PathType Container)) {
+        throw "Missing Node dependency: $source. Run 'npm ci' in the repository root before building."
+    }
+    Copy-Item -LiteralPath $source -Destination $nodePayloadDir -Recurse -Force
+}
+$requiredPayload = @(
+    'chat_followups.py', 'command_runs.py', 'usage_costs.py', 'server.py', 'index.html',
+    'video_studio.py', 'video_studio.js', 'video_studio.css', 'video_html.py',
+    'video_delivery.py', 'video_web_render.cjs', 'video_web_runtime.js', 'video_web.css',
+    'workspace_ops.py', 'workspace_watch.py', 'deepseek_tokenizer\tokenizer.json',
+    'manim_assets\ATTRIBUTION.md', 'node_modules\gsap\dist\gsap.min.js',
+    'node_modules\playwright-core\package.json', 'docs\video-studio.md', 'docs\command-runs.md'
+)
+foreach ($relative in $requiredPayload) {
+    if (-not (Test-Path -LiteralPath (Join-Path $payload $relative))) {
+        throw "Installer payload is missing required file: $relative"
+    }
 }
 Write-Host ("Staged {0} application files." -f (Get-ChildItem -LiteralPath $payload -Recurse -File).Count)
 

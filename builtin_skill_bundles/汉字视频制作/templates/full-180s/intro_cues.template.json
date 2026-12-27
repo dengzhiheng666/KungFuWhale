@@ -1,0 +1,8 @@
+[
+  {"id": "s1", "provider": "deepseek", "start": 0.24, "end": 2.78, "text": "月夜，古戏台的灯忽然亮了。", "tts_text": "月夜，古戏台的灯忽然亮了。", "voice_id": "stella"},
+  {"id": "s2", "provider": "deepseek", "start": 2.80, "end": 5.66, "text": "看！皮影里的藏箭袋活了！", "tts_text": "看！皮影里的藏箭袋活了！", "voice_id": "stella"},
+  {"id": "s3", "provider": "deepseek", "start": 5.70, "end": 7.78, "text": "皮囊一展，张成「匚」；", "tts_text": "皮囊一展，张成「匚」；", "voice_id": "stella"},
+  {"id": "s4", "provider": "deepseek", "start": 7.98, "end": 10.32, "text": "五支箭一笔一画，站成「矢」；", "tts_text": "五支箭一笔一画，站成「矢」；", "voice_id": "stella"},
+  {"id": "s5", "provider": "deepseek", "start": 10.35, "end": 11.95, "text": "合成——「医」字！", "tts_text": "合成——「医」字！", "voice_id": "stella"},
+  {"id": "s6", "provider": "deepseek", "start": 12.06, "end": 13.81, "text": "一个字，两份档案。", "tts_text": "一个字，两份档案。", "voice_id": "stella"}
+]

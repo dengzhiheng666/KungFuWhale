@@ -19,9 +19,11 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import command_runs
 from tools import browser_driver, vision_tools
 
 MAX_URLS = 8
@@ -1122,7 +1124,21 @@ def run_visual_test(args, folder, emit):
         rejected_urls.append("Steps were provided but no URL was given, so the %d step(s) could "
                              "not run. Pass url/urls with the page to test." % len(steps))
 
-    out_dir = Path(folder).resolve() / ".visual_tests" / time.strftime("%Y%m%d-%H%M%S")
+    # Each invocation owns a unique folder (even when two sessions start in the same second).
+    # output_dir lets a per-character workflow keep its visual evidence inside its own folder.
+    folder_root = Path(folder).resolve()
+    out_base = folder_root / ".visual_tests"
+    output_subdir = str(args.get("output_dir") or "").strip()
+    if output_subdir:
+        try:
+            out_base = (folder_root / output_subdir).resolve()
+            out_base.relative_to(folder_root)
+        except (OSError, ValueError):
+            return "Error: visual_test output_dir must stay inside the working folder: " + output_subdir
+        if out_base.exists() and not out_base.is_dir():
+            return "Error: visual_test output_dir is not a folder: " + output_subdir
+        out_base.mkdir(parents=True, exist_ok=True)
+    out_dir = out_base / (time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8])
     out_dir.mkdir(parents=True, exist_ok=True)
     emit({"type": "visual_test_start", "title": title, "command": command,
           "desktop": desktop, "urls": urls, "folder": str(Path(folder).resolve())})
@@ -1138,6 +1154,7 @@ def run_visual_test(args, folder, emit):
     proc = None
     log_file = None
     log_path = out_dir / "command.log"
+    visual_cmd_run_id = None
     if scroll_was_unlimited:
         warnings.append("max_scroll_shots=0 (unlimited) would never stop on an infinite-scroll "
                         "page; using the absolute cap of %d." % MAX_SCROLL_SHOTS_CAP)
@@ -1148,6 +1165,9 @@ def run_visual_test(args, folder, emit):
         if command:
             emit({"type": "visual_test_log", "level": "info",
                   "message": "Starting app: " + command})
+            visual_cmd_run_id = command_runs.begin_external_command(
+                command, folder, tool_name="visual_test",
+                description="App server started by visual_test", timeout_sec=wait_seconds)
             log_file = open(log_path, "w", encoding="utf-8", errors="replace")
             proc = _start_command(command, folder, log_file)
             emit({"type": "visual_test_log", "level": "info",
@@ -1284,6 +1304,18 @@ def run_visual_test(args, folder, emit):
             except Exception:
                 pass
 
+    if visual_cmd_run_id:
+        try:
+            _vt_output = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
+            if not _vt_output and errors:
+                _vt_output = "\n".join(errors)
+            command_runs.finish_external_command(
+                visual_cmd_run_id, _vt_output,
+                status=("succeeded" if not errors else "failed"),
+                returncode=(0 if not errors else 1),
+            )
+        except Exception:
+            pass
     ok = bool(shots) and not errors
     summary_parts = ["Visual test: " + title]
     if driver_name:
@@ -1317,6 +1349,13 @@ def run_visual_test(args, folder, emit):
         "run visual_test again before finalizing."
     )
     summary = "\n".join(summary_parts)
+    if visual_cmd_run_id:
+        try:
+            _vt_meta = command_runs.last_record()
+            if _vt_meta and _vt_meta.get("id") == visual_cmd_run_id:
+                summary += command_runs.result_note(_vt_meta)
+        except Exception:
+            pass
     emit({"type": "visual_test_end", "ok": ok, "screenshots": shots, "summary": summary,
           "errors": errors, "warnings": warnings, "folder": str(Path(folder).resolve()),
           "title": title})

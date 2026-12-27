@@ -246,10 +246,6 @@
 .studio-brand-mark .ico { width: 17px; height: 17px; }
 .studio-brand-copy { min-width: 0; flex: 1; }
 .studio-brand-copy b { display: block; font-size: 13px; font-weight: 650; letter-spacing: -.1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.studio-brand-copy span {
-  display: block; margin-top: 1px; font-size: 10.5px; color: var(--text-2);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
 .studio-side-actions { flex: none; display: flex; gap: 6px; padding: 0 10px 9px; }
 .studio-add-source {
   flex: 1; height: 31px; border-radius: 8px;
@@ -394,12 +390,21 @@
   flex: none; width: 5px; cursor: col-resize; position: relative; z-index: 4;
   background: transparent; touch-action: none;
 }
+.studio-resizer::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -4px; right: -4px;
+}
 .studio-resizer::after {
   content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 1px;
   background: transparent; transition: background .12s ease;
 }
 .studio-resizer:hover::after, .studio-resizer.active::after { background: var(--studio-accent-line); }
 .studio-resizer[hidden] { display: none; }
+.studio-ai-resizer { z-index: 5; }
+.studio-ai-resizer:focus-visible { outline: 1px solid var(--studio-accent-line); outline-offset: -1px; }
+.studio-ai-resizer:focus-visible::after { background: var(--studio-accent-line); }
+.studio-main-body.ai-collapsed .studio-ai-resizer { display: none; }
+body.studio-ai-resizing { cursor: col-resize !important; user-select: none !important; -webkit-user-select: none; }
+body.studio-ai-resizing * { cursor: col-resize !important; }
 
 /* Workspace frame */
 .studio-workspace { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
@@ -2483,7 +2488,7 @@ body.studio-presenting .studio-demo-banner { display: none !important; }
    AI copilot
    -------------------------------------------------------------------------- */
 .studio-ai {
-  flex: none; width: var(--studio-ai-w); min-width: 290px;
+  flex: none; width: var(--studio-ai-w); min-width: 0;
   display: flex; flex-direction: column; min-height: 0;
   border-left: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg-1) 94%, var(--bg-0));
@@ -2760,6 +2765,14 @@ body.studio-presenting .studio-demo-banner { display: none !important; }
   }
   .studio-sidebar.mobile-open { transform: none; }
   .studio-resizer { display: none; }
+  .studio-resizer::before { display: none; }
+  .studio-ai-resizer {
+    display: block; position: fixed; top: 0; bottom: 0; z-index: 56;
+    right: calc(var(--studio-ai-current-w, var(--studio-ai-w)) - 6px);
+    width: 12px; margin: 0;
+  }
+  .studio-ai-resizer::after { left: 5px; width: 2px; }
+  .studio-main-body.ai-collapsed .studio-ai-resizer { display: none; }
   .studio-ai { position: fixed; right: 0; top: 0; bottom: 0; z-index: 55; box-shadow: -20px 0 60px rgba(0,0,0,.28); }
   .studio-main-body.ai-collapsed .studio-ai { display: none; }
   .studio-topbar { padding-left: 10px; }
@@ -2941,3 +2954,43 @@ body.studio-presenting .studio-demo-banner { display: none !important; }
   .studio-shell, .studio-modal, .studio-modal-overlay { animation: none; }
   .studio-save-status.busy .dot, .ai-thinking i { animation: none; }
 }
+
+/* --------------------------------------------------------------------------
+   Data Agent question navigator (count bubble + expandable panel)
+   -------------------------------------------------------------------------- */
+.ai-conversation-body { flex: 1; min-height: 0; display: flex; align-items: stretch; }
+.ai-conversation-body .ai-messages { flex: 1; min-width: 0; }
+.ai-question-dock { flex: none; width: 43px; position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 0; border-left: 1px solid var(--border); background: color-mix(in srgb, var(--bg-2) 52%, transparent); }
+.ai-question-dock[hidden] { display: none; }
+.ai-question-bubble { width: 31px; height: 31px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; user-select: none; border: 1px solid var(--studio-accent-line); background: var(--studio-accent-soft); color: var(--text-0); font: inherit; font-size: 11.5px; font-weight: 750; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0,0,0,.14); transition: border-color .15s, background .15s, color .15s, transform .15s; }
+.ai-question-bubble:hover { border-color: var(--studio-accent); background: var(--bg-1); color: var(--studio-accent); transform: translateY(-1px); }
+.ai-question-bubble[aria-expanded="true"] { background: var(--studio-accent); color: #fff; box-shadow: 0 0 0 3px var(--studio-accent-soft); }
+.ai-question-bubble:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: 2px; }
+.ai-question-dock-hint { writing-mode: vertical-rl; font-size: 7.5px; letter-spacing: .09em; color: var(--text-2); opacity: .72; text-transform: uppercase; user-select: none; pointer-events: none; }
+.ai-question-panel { position: absolute; z-index: 85; top: 8px; right: calc(100% + 8px); width: min(302px, calc(100vw - 72px)); max-height: min(68vh, 520px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--bg-1); box-shadow: var(--shadow-pop); animation: aiQPanelIn .14s ease; }
+.ai-question-panel[hidden] { display: none; }
+@keyframes aiQPanelIn { from { opacity: 0; transform: translateX(4px) scale(.985); } to { opacity: 1; transform: none; } }
+.ai-question-panel-head { flex: none; display: flex; align-items: center; gap: 7px; padding: 10px 8px 9px 12px; border-bottom: 1px solid var(--border); }
+.ai-question-panel-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--text-0); }
+.ai-question-count-pill { min-width: 18px; height: 17px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 99px; background: var(--bg-3); color: var(--text-2); font-size: 9px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ai-question-panel-close { flex: none; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-2); cursor: pointer; }
+.ai-question-panel-close:hover { background: var(--bg-2); border-color: var(--border); color: var(--text-0); }
+.ai-question-panel-close .ico { width: 12px; height: 12px; }
+.ai-question-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
+.ai-question-item { flex: none; width: 100%; display: flex; align-items: flex-start; gap: 8px; padding: 8px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-1); font: inherit; font-size: 10.8px; line-height: 1.45; text-align: left; cursor: pointer; }
+.ai-question-item:hover { background: var(--bg-2); border-color: var(--border); }
+.ai-question-item:focus-visible { outline: 2px solid var(--studio-accent); outline-offset: -2px; }
+.ai-question-item.active { background: var(--studio-accent-soft); border-color: var(--studio-accent-line); color: var(--text-0); }
+.ai-question-item-index { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 5px; background: var(--bg-3); color: var(--text-2); font-size: 9px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ai-question-item.active .ai-question-item-index { background: var(--studio-accent); color: #fff; }
+.ai-question-item-text { min-width: 0; padding-top: 1px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ai-question-panel-foot { flex: none; padding: 7px 12px 9px; border-top: 1px solid var(--border); color: var(--text-2); font-size: 9px; }
+.ai-msg.flash .ai-bubble { animation: aiMsgFlash 1.35s ease; }
+@keyframes aiMsgFlash { 0% { box-shadow: 0 0 0 2px var(--studio-accent-line), 0 0 0 5px var(--studio-accent-soft); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+.ai-collapse-btn { flex: none; width: 30px; height: 30px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-1); color: var(--text-0); }
+.ai-collapse-btn:hover { color: var(--text-0); border-color: var(--text-0); background: var(--bg-2); }
+.studio-agent-reopen { display: none; }
+#studioMainBody.ai-collapsed ~ .studio-agent-reopen { display: grid; place-items: center; position: fixed; z-index: 70; right: 0; top: 76px; width: 30px; height: 42px; padding: 0; border: 1px solid var(--border-strong); border-right: 0; border-radius: 9px 0 0 9px; background: var(--bg-1); color: var(--text-0); cursor: pointer; box-shadow: -2px 4px 14px rgba(0,0,0,.16); }
+.studio-agent-reopen:hover { background: var(--bg-2); border-color: var(--text-0); color: var(--text-0); }
+.studio-agent-reopen .ico { width: 14px; height: 14px; }

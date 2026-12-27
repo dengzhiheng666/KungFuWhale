@@ -8,7 +8,9 @@ import wave
 from pathlib import Path
 
 import asr_api
+import usage_costs
 from tools import file_tools, media_tools
+from tools.tool_result import ToolResult
 
 MAX_SECONDS = 1800          # one tool call is capped at 30 minutes of audio
 SEGMENT_SECONDS = 110       # below the 120-second API limit
@@ -169,4 +171,5 @@ def tool_speech_to_text(root, args):
     header = ("Transcript of %s (%.1f s audio, %d billed seconds, about $%.4f at list price):"
               % (rel, result["duration_seconds"], result["billed_seconds"],
                  result["cost_usd"]))
-    return header + "\n\n" + result["text"]
+    return ToolResult(header + "\n\n" + result["text"],
+                      usage=[usage_costs.asr_record(result["billed_seconds"])])

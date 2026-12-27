@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import zipfile
@@ -12,6 +13,7 @@ from pathlib import Path
 import pytest
 
 import agent
+import builtin_skills
 import config
 import skills
 
@@ -359,10 +361,78 @@ def test_csdn_release_article_is_discoverable_and_loadable(tmp_path, monkeypatch
     assert "# CSDN release article" in result
 
 
+def test_evidence_dossier_skill_is_builtin_and_loadable(tmp_path, monkeypatch):
+    _isolated_home(tmp_path, monkeypatch, builtins=True)
+    name = "考据型资料页制作"
+    assert name in skills.BUILTIN_SKILLS
+    catalog, listed = skills.catalog_message(str(tmp_path), zh=False)
+    assert name in {item["name"] for item in listed}
+    assert "- %s (built-in):" % name in catalog
+    assert "more skills not listed" not in catalog and "…" not in catalog
+    loaded = skills.load_skill(str(tmp_path), {"name": name})
+    assert "# 考据型单文件资料页制作" in loaded
+    assert "**Tools in this app:**" in loaded
+    assert "证据分级" in loaded and "生成真正单文件版" in loaded
+    assert "被其他技能调用时" in loaded and "evidence-dossier.html" in loaded
+    assert "evidence-page/index.html" in loaded and "output_dir" in loaded
+
+
+def test_hanzi_video_production_is_no_longer_builtin_but_project_copy_still_loads(tmp_path, monkeypatch):
+    _isolated_home(tmp_path, monkeypatch, builtins=True)
+    name = "汉字视频制作"
+    assert name not in skills.BUILTIN_SKILLS
+    assert name not in builtin_skills.BUILTIN_SKILL_BUNDLES
+    assert all(item["name"] != name or item["scope"] != "builtin"
+               for item in skills.inspect_skills(str(tmp_path))["skills"])
+
+    project = tmp_path / "project"
+    target = project / ".kungfu" / "skills" / name
+    source = Path(__file__).resolve().parents[1] / "builtin_skill_bundles" / name
+    shutil.copytree(source, target)
+    items = [item for item in skills.inspect_skills(str(project))["skills"] if item["name"] == name]
+    assert len(items) == 1
+    item = items[0]
+    assert item["scope"] == "project" and item["builtin"] is False and item["enabled"] is True
+    assert item["shadowed"] is False and item["path"] == str(target)
+    assert item["fileCount"] == skills.MAX_SKILL_FILES
+    catalog, listed = skills.catalog_message(str(project), zh=False)
+    assert name in {skill["name"] for skill in listed}
+    assert "- %s (project):" % name in catalog
+    loaded = skills.load_skill(str(project), {"name": name})
+    assert "# Skill: %s" % name in loaded and "Scope: project" in loaded
+    assert "单字入口" in loaded and "考据型资料页制作" in loaded
+    audit = skills.load_skill(
+        str(project), {"name": name, "file": "templates/voice/pronunciation-audit.template.csv"})
+    assert "expected_reading_here" in audit and "corrected" in audit
+
+
+def test_cua_live_verification_is_discoverable_and_orchestrated_with_visual_test(tmp_path, monkeypatch):
+    _isolated_home(tmp_path, monkeypatch, builtins=True)
+    name = "cua-live-verification"
+    catalog, listed = skills.catalog_message(str(tmp_path), zh=False)
+    assert name in {item["name"] for item in listed}
+    assert "- %s (built-in):" % name in catalog
+    assert "more skills not listed" not in catalog and "…" not in catalog
+    body = skills.parse_frontmatter(skills.BUILTIN_SKILLS[name])[1]
+    assert "Verification ladder: visual_test first, CUA second" in body
+    assert "mandatory breadth check" in body and "targeted depth check" in body
+    assert "different port" in body
+    assert "skip CUA and say so" in body
+    assert "Do not run both tools against the" in body
+    assert "not verified" in body and "evidence matrix" in body
+    assert "cua-live-verification" in skills.BUILTIN_SKILLS["web-ui-testing"]
+    assert "cua-live-verification" in skills.BUILTIN_SKILLS["web-feature-delivery"]
+    assert "cua-live-verification" in config.AGENT_SYSTEM_PROMPT
+    assert "cua-live-verification" in config.AGENT_SYSTEM_PROMPT_ZH
+    loaded = skills.load_skill(str(tmp_path), {"name": name})
+    assert "# CUA live verification" in loaded and "evidence matrix" in loaded
+
+
 def test_builtin_skill_texts_are_well_formed(tmp_path, monkeypatch):
     _isolated_home(tmp_path, monkeypatch, builtins=True)
     names = set(skills.BUILTIN_SKILLS)
-    assert {"web-feature-delivery", "ui-ux-polish", "web-ui-testing", "safe-file-operations",
+    assert {"web-feature-delivery", "ui-ux-polish", "web-ui-testing", "cua-live-verification",
+            "考据型资料页制作", "safe-file-operations",
             "app-troubleshooting", "data-visualization-design", "svg-chart-engine",
             "frontend-module-extraction", "llm-structured-output", "clarify-before-acting",
             "release-preparation", "readme-docs-polish", "app-demo-recording",
@@ -371,7 +441,8 @@ def test_builtin_skill_texts_are_well_formed(tmp_path, monkeypatch):
     for folder in ("data-visualization-design", "svg-chart-engine",
                    "frontend-module-extraction", "llm-structured-output", "clarify-before-acting",
                    "release-preparation", "readme-docs-polish", "app-demo-recording",
-                   "hero-image-composition", "windows-powershell-pitfalls", "csdn-release-article"):
+                   "hero-image-composition", "windows-powershell-pitfalls", "csdn-release-article",
+                   "cua-live-verification"):
         description = skills.parse_frontmatter(skills.BUILTIN_SKILLS[folder])[0]["description"]
         assert re.search(r"[\u4e00-\u9fff]", description), folder
     for folder, text in skills.BUILTIN_SKILLS.items():

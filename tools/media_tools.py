@@ -9,20 +9,14 @@ import shutil
 import subprocess
 import tempfile
 import time
+import uuid
 import wave
 from pathlib import Path
 
 import tts_api
+import usage_costs
 from tools import file_tools
-
-
-class ToolResult(str):
-    """A tool result string that optionally carries a UI artifact."""
-
-    def __new__(cls, text, artifact=None):
-        obj = super().__new__(cls, text)
-        obj.artifact = artifact
-        return obj
+from tools.tool_result import ToolResult
 
 
 def _resolve(root, rel):
@@ -136,7 +130,9 @@ def tool_text_to_speech(root, args):
         if target.suffix.lower() not in (".wav", ".mp3"):
             target = target.with_suffix(".wav")
     else:
-        target = root / "media" / ("speech-%s.%s" % (time.strftime("%Y%m%d-%H%M%S"), "mp3" if fmt == "mp3" else "wav"))
+        # Unique suffix: concurrent KFW sessions may call TTS in the same second.
+        target = root / "media" / (
+            "speech-%s-%s.%s" % (time.strftime("%Y%m%d-%H%M%S"), uuid.uuid4().hex[:8], "mp3" if fmt == "mp3" else "wav"))
     target.parent.mkdir(parents=True, exist_ok=True)
     path, result = _write_speech(text, voice, target, fmt=fmt)
     rel = _rel(root, path)
@@ -153,7 +149,7 @@ def tool_text_to_speech(root, args):
         "Generated speech (%d billed characters, %.1f s, voice: %s): %s"
         % (result["billed"], result["duration"], voice, rel)
     )
-    return ToolResult(text_out, artifact)
+    return ToolResult(text_out, artifact, usage=[usage_costs.tts_record(result["billed"])])
 
 
 def _audio_filter(audio_idx, music_idx, music_volume):
@@ -197,7 +193,7 @@ def tool_compose_media(root, args):
     if output:
         out_path = _resolve(root, output)
     else:
-        out_path = root / "media" / ("video-%s.mp4" % time.strftime("%Y%m%d-%H%M%S"))
+        out_path = root / "media" / ("video-%s-%s.mp4" % (time.strftime("%Y%m%d-%H%M%S"), uuid.uuid4().hex[:8]))
     if out_path.suffix.lower() != ".mp4":
         out_path = out_path.with_suffix(".mp4")
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -325,4 +321,5 @@ def tool_compose_media(root, args):
         detail += ", audio: " + _rel(root, audio_path)
     if music_arg:
         detail += ", music: " + music_arg
-    return ToolResult(detail, artifact)
+    usages = [usage_costs.tts_record(narration_info["billed"])] if narration_info else []
+    return ToolResult(detail, artifact, usage=usages)

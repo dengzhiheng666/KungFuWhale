@@ -1,0 +1,33 @@
+{
+  "project": "{{CHAR}} · 180 秒汉字教育片",
+  "casting_principle": "主旁白默认固定 DeepSeek TTS 的 stella 女声（KFW text_to_speech，voice_id 小写 stella）；先试一句检查读音与时长，不默认男声。DeepSeek TTS 无 speed/pitch/emotion 参数，只用标点/拆句控节奏；仅可选 MiniMax 路径才记录 speed/pitch/emotion。最多三条声线。",
+  "roles": [
+    {
+      "role": "xi", "role_name": "主旁白 / 字侦探（默认 DeepSeek Stella 女声）", "provider": "deepseek", "voice_id": "stella",
+      "audition_candidates": ["stella"],
+      "audition_line": "一个汉字，为什么会有两份档案？",
+      "notes": "全片主要旁白统一用 DeepSeek TTS stella 女声（KFW text_to_speech，voice_id 小写 stella）；不要用 tide（男声）或历史 MiniMax Radio_Host 男声作默认。DeepSeek TTS 不支持 speed/pitch/emotion，节奏用标点与拆句控制。整体表演气质：神秘、有趣、严谨——像聪明克制的字侦探，用好奇略带悬念的口吻摆证据；机智来自措辞和停顿，不浮夸、不省略限定词。"
+    },
+    {
+      "role": "yi", "role_name": "小问 / 追问者（可选，需 MiniMax key）", "provider": "minimax", "voice_id": "Chinese (Mandarin)_ExplorativeGirl",
+      "audition_candidates": ["Chinese (Mandarin)_ExplorativeGirl", "Chinese (Mandarin)_Warm_Bestie"],
+      "audition_line": "可是，它原来是谁呀？",
+      "emotion": "happy", "speed": 1.05, "pitch": 0,
+      "notes": "可选 MiniMax 声线，只在用户提供有效 key 时用；没有 key 就删除该角色或改用其他可用声线。存在感不超过主旁白 1/3。"
+    },
+    {
+      "role": "yang", "role_name": "引文 / 古书注疏（可选男声）", "provider": "deepseek", "voice_id": "tide",
+      "audition_candidates": ["tide"],
+      "audition_line": "《说文解字》曰……",
+      "notes": "DeepSeek tide 是男声，只在用户明确需要引文/男声角色时用；不能用它替代默认主旁白 stella。也可有 MiniMax key 时改用其他声线；用前试读确认读音。"
+    }
+  ],
+  "audition_log": [
+    {"role": "xi", "provider": "deepseek", "candidate": "stella", "clip": "audio/audition/xi_stella.wav", "verdict": "selected", "comment": "默认主旁白：DeepSeek Stella 女声；检查读音、时长与停顿"},
+    {"role": "xi", "candidate": "{{tide / 可选 MiniMax 声线}}", "clip": "", "verdict": "rejected", "comment": "{{除非用户明确指定，否则不用男声替代主旁白}}"}
+  ],
+  "pronunciation_checks": [
+    {"text": "{{生僻字句}}", "asr_transcript": "{{DeepSeek 路径转录/复听结果}}", "pronounce_text": "{{仅可选 MiniMax 返回；DeepSeek 留空}}", "verdict": "ok | rewrite | rerecord", "note": "{{...}}"}
+  ],
+  "locked": false
+}

@@ -13,6 +13,8 @@ import uuid
 from pathlib import Path
 
 import config
+import usage_costs
+from tools.tool_result import ToolResult
 
 
 def _api_key():
@@ -107,7 +109,9 @@ def tool_ocr(root, args):
         text = (page.get("text") or "").strip()
         finish = page.get("finish_reason") or "stop"
         out.append("\n--- page %d (finish=%s) ---\n%s" % (idx + 1, finish, text or "(no text)"))
-    return _truncate("\n".join(out), 32 * 1024)
+    page_count = int(result.get("page_count") or len(pages) or 0)
+    return ToolResult(_truncate("\n".join(out), 32 * 1024),
+                      usage=[usage_costs.ocr_record(page_count)] if page_count else [])
 
 
 _IMAGE_MIME = {
@@ -117,7 +121,7 @@ _IMAGE_MIME = {
 
 
 def _chat_completion(model, messages, max_tokens=512, timeout=120):
-    """POST /chat/completions with a single user message and return the assistant text."""
+    """POST /chat/completions and return (assistant text, served model, token usage)."""
     key = _api_key()
     if not key:
         raise ValueError("DeepSeek API key is not set")
@@ -140,10 +144,12 @@ def _chat_completion(model, messages, max_tokens=512, timeout=120):
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8", "replace"))
+    usage = usage_costs.llm_usage_from_response(data)
+    served_model = str(data.get("model") or model)
     choices = data.get("choices") or []
     if not choices:
-        return ""
-    return str((choices[0].get("message") or {}).get("content") or "")
+        return "", served_model, usage
+    return str((choices[0].get("message") or {}).get("content") or ""), served_model, usage
 
 
 def tool_vision_read(root, args):
@@ -178,7 +184,8 @@ def tool_vision_read(root, args):
             return "Error: vision_read requires a `path` or a `file_id`"
         flash_key = config.AUTO_MEMBERS.get("flash") or "deepseek"
         flash_model = (config.BACKENDS.get(flash_key) or {}).get("model") or config.DEEPSEEK_MODEL
-        answer = _chat_completion(flash_model, [{"role": "user", "content": parts}])
+        answer, served_model, llm_usage = _chat_completion(
+            flash_model, [{"role": "user", "content": parts}])
     except urllib.error.HTTPError as e:
         try:
             detail = e.read().decode("utf-8", "replace")
@@ -190,5 +197,11 @@ def tool_vision_read(root, args):
     answer = (answer or "").strip()
     if not answer:
         return "vision_read returned no description for %s" % label
-    return _truncate("Flash's description of %s:\n%s" % (label, answer), 8 * 1024)
-
+    output = _truncate("Flash's description of %s:\n%s" % (label, answer), 8 * 1024)
+    usages = []
+    if llm_usage.get("prompt_tokens") or llm_usage.get("completion_tokens"):
+        usages.append({
+            "category": "llm", "source": "vision_read",
+            "model": served_model or flash_model, "usage": llm_usage,
+        })
+    return ToolResult(output, usage=usages)

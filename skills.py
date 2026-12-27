@@ -60,7 +60,7 @@ MAX_LOAD_CHARS = 48 * 1024
 MAX_RESOURCE_CHARS = 64 * 1024
 MAX_SKILL_FILES = 50
 MAX_CATALOG_SKILLS = 24
-MAX_CATALOG_CHARS = 8000
+MAX_CATALOG_CHARS = 9000
 
 # Frontmatter is parsed from a small head chunk so a very large body cannot hide it.
 _FRONTMATTER_SCAN_BYTES = 32 * 1024
@@ -290,6 +290,13 @@ def _builtin_skills():
     for folder, text in BUILTIN_SKILLS.items():
         frontmatter, body = parse_frontmatter(text)
         name = _squash(frontmatter.get("name") or folder, 64) or folder
+        bundle = builtin_skills.BUILTIN_SKILL_BUNDLES.get(folder)
+        bundle_dir = Path(bundle) if bundle is not None and Path(bundle).is_dir() else None
+        bundle_files = []
+        if bundle_dir is not None:
+            skill_file = _skill_file_in(bundle_dir)
+            if skill_file is not None:
+                bundle_files = _list_skill_files(bundle_dir, skill_file)
         result.append({
             "id": "%s:%s" % (BUILTIN_SCOPE, name),
             "name": name,
@@ -297,10 +304,10 @@ def _builtin_skills():
             "when_to_use": _squash(frontmatter.get("when_to_use") or "", 240),
             "scope": BUILTIN_SCOPE,
             "source": "kungfu",
-            "path": "",
+            "path": str(bundle_dir) if bundle_dir is not None else "",
             "body": body,
             "frontmatter": frontmatter,
-            "files": [],
+            "files": bundle_files,
             "updated_at": 0,
         })
     return result
@@ -1462,12 +1469,14 @@ def copy_skill(project_root, skill_id="", path="", scope="global", move=False, o
             # next to the destination before replacing anything.
             count = _move_skill_folder(Path(skill["path"]), target)
         else:
-            if skill["scope"] == BUILTIN_SCOPE:
+            if skill["scope"] == BUILTIN_SCOPE and not skill["path"]:
                 staging_src = Path(tempfile.mkdtemp(prefix="kungfu-builtin-skill-"))
                 (staging_src / "SKILL.md").write_bytes(
                     read_skill(project_root, skill["id"])["content"].encode("utf-8"))
                 source = staging_src
             else:
+                # User skills and bundled built-ins both have a real folder; copying the
+                # built-in's folder keeps its references, templates, scripts and assets.
                 source = Path(skill["path"])
             count = _copy_skill_folder(source, target)
     except (OSError, ValueError) as e:
@@ -1480,7 +1489,7 @@ def copy_skill(project_root, skill_id="", path="", scope="global", move=False, o
 
 
 def skill_folder(project_root, skill_id="", path=""):
-    """Folder of a user skill (``None`` for built-ins or unknown skills)."""
+    """Folder of a user or bundled built-in skill (``None`` for inline built-ins/unknown)."""
     skill = find_skill(project_root, skill_id, path)
     if skill is None or not skill["path"]:
         return None
@@ -1499,9 +1508,10 @@ def export_skill_zip(project_root, skill_id="", path=""):
     slug = slugify_skill_name(skill["name"])
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        if skill["scope"] == BUILTIN_SCOPE:
+        if skill["scope"] == BUILTIN_SCOPE and not skill["path"]:
             archive.writestr(slug + "/SKILL.md", read_skill(project_root, skill["id"])["content"])
         else:
+            # Includes bundled built-ins, whose read-only app folder carries the full package.
             source = Path(skill["path"])
             try:
                 files = _collect_import_files(source)

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>180s 汉字正片 · 起跑台</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <div id="grain"></div>
+  <div id="vignette"></div>
+  <!-- 左上角品牌位：用户提供的「字侦探事务所」logo。底图与放大镜分层；放大镜由 logo-motion.js 按 setTime(t) 定时轻摆。 -->
+  <header id="brand">
+    <span id="brand-lockup">
+      <img id="brand-logo-base" src="assets/brand/logo_zhizhen_base.png" alt="字侦探事务所">
+      <img id="brand-lens" src="assets/brand/logo_zhizhen_lens.png" alt="" aria-hidden="true">
+    </span>
+    <i></i><span>汉字教育片 · 起跑台</span>
+  </header>
+  <div id="case">案卷 {{NO}} · {{卷名}}</div>
+  <div id="chapter"><span id="num">00</span><span id="label">冷开场</span></div>
+  <main id="content">
+    <div id="glyph">字</div>
+    <div id="copy">
+      <div id="kicker">字形悬案</div>
+      <div id="line">把这里换成你的钩子。</div>
+      <div id="body">先填研究表与脚本，再替换这个占位舞台。</div>
+    </div>
+  </main>
+  <div id="progress"><i id="bar"></i></div>
+  <footer id="footer"><span>字侦探事务所 · 午夜特别档案</span><span id="tc">00:00</span></footer>
+</div>
+<script src="logo-motion.js"></script>
+<script src="film.js"></script>
+</body>
+</html>

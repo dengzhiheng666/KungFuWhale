@@ -24,10 +24,14 @@ htmlcov/
 
 # ---- Runtime data (generated locally) ----
 .checkpoints/
+.checkpoints-trash/
+.command_runs/
 .sessions/
 .memory.json
 .chat-history.json
 .chat-history.json.tmp
+.system-prompts.json
+.system-prompts.json.tmp
 .app.pid
 .kungfu-studio/
 .kungfu/
@@ -46,3 +50,5 @@ tmp*/
 # ---- Tooling caches ----
 .playwright-cli/
 .codebuddy/
+node_modules/
+.video-web-tmp/

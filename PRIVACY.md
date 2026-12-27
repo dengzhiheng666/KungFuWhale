@@ -1,6 +1,6 @@
 # Privacy Policy — Kung Fu Whale
 
-**Effective date:** 2026-12-14
+**Effective date:** 2026-12-27
 
 Kung Fu Whale (武鲸) is a local-first desktop AI coding assistant. This policy describes how the
 application handles data. It is provided by the Kung Fu Whale project maintainers.
@@ -8,8 +8,9 @@ application handles data. It is provided by the Kung Fu Whale project maintainer
 ## 1. Local-first operation
 
 - The application starts a local HTTP service on `127.0.0.1`; it is not a public server.
-- Settings, sessions, checkpoints, chat history and logs are stored on the user's computer — in the
-  installation folder, or in the source checkout when run with `python app.py`.
+- Settings, sessions, chat history and logs are stored on the user's computer — in the
+  installation folder, or in the source checkout when run with `python app.py`. Checkpoint
+  snapshots are stored inside each working folder's own `.checkpoints/` directory.
 - The application does not include analytics, advertising, telemetry, or background uploads of
   project files.
 
@@ -48,14 +49,16 @@ Depending on the features used, the installation folder may contain:
 
 - `.env` — optional API keys and local settings
 - `.sessions/` — agent run state
-- `.checkpoints/` — workspace checkpoints
-- `.memory.json` — remembered working folder
+- `.memory.json` — remembered working folder and the auto-checkpoint switch
 - `.chat-history.json` — local chat-history backup
+- `.system-prompts.json` — custom system prompts, revision history and saved prompt profiles
+- `.command_runs/` — saved command, test, lint and package-install transcripts for the command-run cards
 - `.kungfu-studio/` — Data Studio workspace (`studio.json`), exports, uploads and demo databases
 - `.kungfu/skills/`, `~/.kungfu/skills/` and `~/.kungfu/skills.json` — local skills and their
   enable/disable state
 - `.visual_tests/` — screenshots and logs produced by visual tests
 - `<working folder>/.kungfu/cua/` — screenshots captured by Computer Use sessions
+- `<working folder>/.checkpoints/` — that workspace's checkpoint snapshots and index
 - `logs/` — launcher and server logs
 - `.app.pid`, `shutdown.token` — local process control files
 

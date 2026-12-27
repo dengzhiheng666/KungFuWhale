@@ -1096,7 +1096,12 @@ namespace KungFuWhale.Setup
                 || name.Equals(AppInfo.DataSessions, StringComparison.OrdinalIgnoreCase)
                 || name.Equals(AppInfo.DataCheckpoints, StringComparison.OrdinalIgnoreCase)
                 || name.Equals(AppInfo.DataMemory, StringComparison.OrdinalIgnoreCase)
-                || name.Equals(AppInfo.DataHistory, StringComparison.OrdinalIgnoreCase);
+                || name.Equals(AppInfo.DataHistory, StringComparison.OrdinalIgnoreCase)
+                || name.Equals(AppInfo.DataPrompts, StringComparison.OrdinalIgnoreCase)
+                || name.Equals(AppInfo.DataCommandRuns, StringComparison.OrdinalIgnoreCase)
+                || name.Equals(AppInfo.DataStudio, StringComparison.OrdinalIgnoreCase)
+                || name.Equals(AppInfo.DataVisualTests, StringComparison.OrdinalIgnoreCase)
+                || name.Equals(AppInfo.DataLocalSkills, StringComparison.OrdinalIgnoreCase);
         }
 
         private void ScheduleCleanup()
@@ -1286,7 +1291,7 @@ namespace KungFuWhale.Setup
                 "/log=<file>        Write a log file\r\n" +
                 "/lang=zh|en        UI language\r\n" +
                 "/uninstall         Run the uninstaller\r\n" +
-                "/keepdata          Keep .env, sessions and checkpoints\r\n";
+                "/keepdata          Keep .env and local user data\r\n";
             MessageBox.Show(text, I18n.T("setup.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }

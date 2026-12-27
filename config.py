@@ -45,7 +45,7 @@ def _detect_app_version():
         with open(Path(__file__).resolve().parent / "pyproject.toml", "rb") as fh:
             return str(tomllib.load(fh)["project"]["version"])
     except Exception:
-        return "0.6.1"
+        return "0.8.0"
 
 
 APP_VERSION = _detect_app_version()
@@ -63,6 +63,17 @@ DEFAULT_CONTEXT_WINDOW = DEEPSEEK_CONTEXT_WINDOW
 
 # History compression is triggered when context usage reaches this ratio (0~1)
 CONTEXT_USAGE_THRESHOLD = float(os.environ.get("LLM_CONTEXT_THRESHOLD", "0.9"))
+
+# Per-request budget safety. DeepSeek validates prompt + max_tokens (the whole
+# completion allowance, not just generated tokens) against the hard window and
+# counts a small fixed output-side overhead; keep explicit room for both.
+CONTEXT_OUTPUT_OVERHEAD_TOKENS = int(os.environ.get("LLM_CONTEXT_OUTPUT_OVERHEAD", "400"))
+CONTEXT_SAFETY_TOKENS = int(os.environ.get("LLM_CONTEXT_SAFETY_TOKENS", "4096"))
+CONTEXT_MIN_OUTPUT_TOKENS = int(os.environ.get("LLM_CONTEXT_MIN_OUTPUT_TOKENS", "4096"))
+# When context must be released, shrink old tool results until the next request
+# is back under this fraction of the model window.
+CONTEXT_RECOVERY_TARGET_RATIO = float(os.environ.get("LLM_CONTEXT_RECOVERY_TARGET", "0.72"))
+CONTEXT_MAX_RECOVERY_ATTEMPTS = int(os.environ.get("LLM_CONTEXT_MAX_RECOVERY_ATTEMPTS", "2"))
 
 # Number of most recent dialogue turns kept intact during compression (earlier history is summarized into one message)
 CONTEXT_KEEP_TURNS = int(os.environ.get("LLM_CONTEXT_KEEP_TURNS", "4"))
@@ -191,6 +202,12 @@ AGENT_SYSTEM_PROMPT = (
     "to use it: finish what you can and tell the user to switch to DeepSeek Flash or Auto for that "
     "task. If the target app is not open, start it with `run_command` (or ask the user) and then list "
     "windows.\n"
+    "- For UI changes, load the `cua-live-verification` skill and treat CUA as a SECOND, targeted gate: "
+    "run `visual_test` first in an isolated sandbox copy with separate data and port; once its report "
+    "is clean, use CUA for 1-3 critical stateful/live-window journeys (reload persistence, async "
+    "multi-step flow, keyboard focus, native dialogs). Skip CUA for static copy/layout/theme-only "
+    "changes. Never run both against the same port, data directory or browser profile concurrently. "
+    "CUA complements — never replaces — the mandatory visual_test pass in Phase 3.5.\n"
     "- Work in small verified steps: `list_windows` -> `screenshot` on a target -> choose ONE action -> "
     "inspect the fresh screenshot returned -> repeat. Every action returns a new screenshot. Use x/y "
     "coordinates from the LATEST screenshot image for that target, never from memory or global screen "
@@ -226,7 +243,11 @@ AGENT_SYSTEM_PROMPT = (
     "It shows the test live in the app and saves the screenshots in the conversation.\n"
     "3. Check the returned report: load timing and UI response times, controls with no visible change, console errors and failed requests, and the "
     "vision descriptions for functional correctness, broken/overlapping layout, clipping/overflow, poor contrast, placeholder text "
-    "and usability. Fix every issue and run visual_test again until the result is clean; do not claim completion of a UI task without a successful visual test.\n\n"
+    "and usability. Fix every issue and run visual_test again until the result is clean; do not claim completion of a UI task without a successful visual test.\n"
+    "4. After this baseline is clean, load `cua-live-verification` and run a targeted CUA pass for the "
+    "stateful/live-window journeys as described in Phase 3.4, using a separate test instance/port from "
+    "the sandbox. If CUA is unavailable, keep the visual_test evidence and mark those live journeys as "
+    "not verified.\n\n"
 
     "### Phase 4: Summary (must output at the end)\n"
     "When the task ends (whether successful, partially successful, or failed), provide a concise, professional summary including:\n"
@@ -475,6 +496,10 @@ AGENT_SYSTEM_PROMPT_ZH = (
     "（纯文本的 Pro 不会执行 CUA 步骤）。如果工具列表中没有 `computer_use`，不要假装使用它：完成力所能及的"
     "部分，并告知用户切换到 DeepSeek Flash 或 Auto。若目标应用尚未打开，可用 `run_command` 启动（或请用户打开），"
     "然后列出窗口。\n"
+    "- 对 UI 改动，加载 `cua-live-verification` 技能，把 CUA 作为第二道定向验收：先在隔离沙箱中用独立数据和"
+    "独立端口运行 `visual_test`，报告全部合格后，再用 CUA 验证 1–3 条关键的有状态/真实窗口旅程（刷新持久化、"
+    "多步异步流程、键盘焦点、原生对话框等）。纯文案、布局、主题等静态改动可跳过 CUA。两者不得并发共用同一端口、"
+    "数据目录或浏览器配置。CUA 是阶段 3.5 强制 visual_test 的补充，不能替代它。\n"
     "- 小步验证：`list_windows` → 对目标 `screenshot` → 执行一个动作 → 查看返回的最新截图 → 再继续。每次动作都会"
     "附带新截图。x/y 坐标必须来自该目标最新的截图图像，不能凭记忆或全局屏幕坐标。双击用 `clicks: 2`；拖拽提供起点"
     "和终点坐标；加载时可用 `wait`。若工具提示窗口几何已变化，查看新截图后用新坐标重试。\n"
@@ -499,7 +524,10 @@ AGENT_SYSTEM_PROMPT_ZH = (
     "并执行你为本次改动的流程传入的 steps（click/hover/type/select/press/scroll/goto）；测试过程在应用内实时展示，截图保存在对话中。\n"
     "3. 检查返回的报告：加载耗时与界面响应时间、点击后无变化的控件、控制台错误与失败请求，以及视觉描述中的功能正确性、"
     "布局错位/重叠/裁切/溢出、对比度不足、占位文本和易用性问题。"
-    "修复所有问题并再次运行 visual_test，直到结果合格；未通过视觉测试不得宣称 UI 任务完成。\n\n"
+    "修复所有问题并再次运行 visual_test，直到结果合格；未通过视觉测试不得宣称 UI 任务完成。\n"
+    "4. 基线合格后，加载 `cua-live-verification`，按阶段 3.4 的规则对与有状态/真实窗口相关的旅程补一次定向 CUA "
+    "验收，并使用与沙箱不同的测试实例/端口。若 CUA 不可用，保留 visual_test 证据，并明确标注这些实机旅程"
+    "尚未验证。\n\n"
 
     "### 阶段 4：总结（必须在最后输出）\n"
     "任务结束（无论成功、部分成功或失败）时，给出简洁、专业的总结，包括：\n"
@@ -583,11 +611,17 @@ PLAN_SYSTEM_PROMPT_ZH = (
 
 # Maximum number of agent-mode loop/attempt rounds (i.e., the maximum consecutive attempts of
 # "understand -> implement -> verify -> fix -> re-verify").
-# Since "create venv -> install dependencies -> run -> check -> retry on error" requires multiple rounds, the default is 200.
+# Since "create venv -> install dependencies -> run -> check -> retry on error" requires multiple rounds, the default is 500.
 # This value can be adjusted at runtime via /api/settings (agent_max_iters) and overridden via environment variable.
-AGENT_MAX_ITERS = int(os.environ.get("LLM_AGENT_MAX_ITERS", "200"))
+AGENT_MAX_ITERS = int(os.environ.get("LLM_AGENT_MAX_ITERS", "500"))
 # Upper bound for the max attempts that can be set at runtime (prevents misconfiguration to an absurdly large value causing infinite loops)
-AGENT_MAX_ITERS_CAP = int(os.environ.get("LLM_AGENT_MAX_ITERS_CAP", "200"))
+AGENT_MAX_ITERS_CAP = int(os.environ.get("LLM_AGENT_MAX_ITERS_CAP", "500"))
+
+# Automatic checkpoint before the first file-modifying tool batch in an Agent session.
+# This is only the initial default: the checkpoint-panel switch updates it at runtime via
+# /api/settings, and the saved choice in .memory.json takes precedence on the next start.
+AUTO_CHECKPOINT_ENABLED = os.environ.get("LLM_AUTO_CHECKPOINT_ENABLED", "1").strip().lower() not in (
+    "0", "false", "no", "off")
 
 # Project instruction files auto-loaded from the working folder at the start of an Agent run
 # (contents are prepended to the system prompt as authoritative project context).
@@ -720,12 +754,13 @@ DEEPSEEK_MAX_TOKENS = int(os.environ.get("DEEPSEEK_MAX_TOKENS", "393216"))
 DEEPSEEK_V4_PRO_MODEL = os.environ.get("DEEPSEEK_V4_PRO_MODEL", "deepseek-v4-pro")
 DEEPSEEK_V4_PRO_MAX_TOKENS = int(os.environ.get("DEEPSEEK_V4_PRO_MAX_TOKENS", "393216"))
 
-# Thinking level ("reasoning effort"). All abilities are on by default ("high"). The user can
-# lower this to "low" or raise it to "max" in Settings once the key is connected. Per DeepSeek's
-# thinking-mode guide the distinct mapped efforts are low -> low, high -> high, max -> max
-# ("medium" and "xhigh" merely collapse to high, so they are not exposed as separate options).
+# Thinking level ("reasoning effort"). All abilities are on by default and the default effort is
+# the deepest level ("max"). The user can lower this to "low" or "high" in Settings once the key
+# is connected. Per DeepSeek's thinking-mode guide the distinct mapped efforts are low -> low,
+# high -> high, max -> max ("medium" and "xhigh" merely collapse to high, so they are not
+# exposed as separate options).
 REASONING_EFFORT_OPTIONS = ("low", "high", "max")
-DEEPSEEK_REASONING_EFFORT = os.environ.get("DEEPSEEK_REASONING_EFFORT", "high")
+DEEPSEEK_REASONING_EFFORT = os.environ.get("DEEPSEEK_REASONING_EFFORT", "max")
 # Normalize legacy / aliased effort values onto the three supported levels.
 REASONING_EFFORT_ALIASES = {
     "minimal": "low", "low": "low",
@@ -734,12 +769,13 @@ REASONING_EFFORT_ALIASES = {
 }
 
 
-def normalize_reasoning_effort(value, default="high"):
-    """Map any accepted/legacy effort string onto low / high / max."""
+def normalize_reasoning_effort(value, default=None):
+    """Map any accepted/legacy effort string onto low / high / max; missing/unknown -> default."""
     key = str(value or "").strip().lower()
     if key in REASONING_EFFORT_OPTIONS:
         return key
-    return REASONING_EFFORT_ALIASES.get(key) or (default if default in REASONING_EFFORT_OPTIONS else "high")
+    fallback = default if default in REASONING_EFFORT_OPTIONS else DEEPSEEK_REASONING_EFFORT
+    return REASONING_EFFORT_ALIASES.get(key) or (fallback if fallback in REASONING_EFFORT_OPTIONS else "max")
 
 # Auto-continuation when a reply is cut off by the output token limit (finish_reason="length").
 # The partial answer is kept and the model is asked to continue in smaller pieces, up to
@@ -757,20 +793,39 @@ CONTINUE_SYSTEM_MESSAGE_ZH = (
 # Per-model cost estimate for the balance monitor (CNY per 1M tokens), following DeepSeek's
 # published list prices with peak / off-peak (off-peak = 50% of peak). Off-peak applies outside
 # Beijing-time weekdays 9:00-12:00 and 14:00-18:00, and all day on weekends/Chinese holidays.
-# Input uses the cache-miss price (the conservative upper bound); cache hits are far cheaper.
+# Input is billed in two separate buckets: cache hits are much cheaper than cache misses, so
+# using one blended or worst-case input price overstates long, cache-heavy sessions (often by
+# an order of magnitude or more). The legacy `input_*` keys remain the cache-miss prices.
+# https://api-docs.deepseek.com/zh-cn/quick_start/pricing/
 DEEPSEEK_PRICING = {
     "deepseek-flash": {
         "input_peak_cny_per_mtok": 2.0,
         "input_offpeak_cny_per_mtok": 1.0,
+        "input_cache_hit_peak_cny_per_mtok": 0.04,
+        "input_cache_hit_offpeak_cny_per_mtok": 0.02,
         "output_peak_cny_per_mtok": 8.0,
         "output_offpeak_cny_per_mtok": 4.0,
     },
     "deepseek-v4-pro": {
         "input_peak_cny_per_mtok": 9.0,
         "input_offpeak_cny_per_mtok": 4.5,
+        "input_cache_hit_peak_cny_per_mtok": 0.30,
+        "input_cache_hit_offpeak_cny_per_mtok": 0.15,
         "output_peak_cny_per_mtok": 27.0,
         "output_offpeak_cny_per_mtok": 13.5,
     },
+}
+
+# Official DeepSeek tool list prices used by the session cost ledger. These are direct CNY
+# prices from https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ (verified 2026-12-21),
+# separate from the peak/off-peak token rates above. `promo_cny` records the limited-time
+# 50% TTS/ASR price for reference; estimates use the list price to stay conservative.
+DEEPSEEK_TOOL_PRICING = {
+    "tts": {"unit": "10k_chars", "list_cny": 3.0, "promo_cny": 1.5},
+    "asr": {"unit": "hour", "list_cny": 0.78, "promo_cny": 0.39},
+    "ocr": {"unit": "1k_pages", "list_cny": 1.5, "promo_cny": 1.5},
+    "search": {"unit": "1k_calls", "list_cny": 5.0, "promo_cny": 5.0},
+    "fetch": {"unit": "1k_calls", "list_cny": 5.0, "promo_cny": 5.0},
 }
 
 # Model registry: selected by the frontend via the `backend` field (which here means "model").
@@ -920,8 +975,11 @@ PORT_DEFAULT = PORT
 REQUEST_TIMEOUT = float(os.environ.get("LLM_TIMEOUT", "300"))
 
 # Maximum file size (bytes) for a single read: prevents the frontend editor / Agent from blowing up memory
-# when opening extremely large files. Default 1 MB, adjustable at runtime via /api/settings, and overridable via environment variable.
+# when opening extremely large files. Unless LLM_MAX_READ_BYTES explicitly overrides it, the runtime
+# starts at the hardware/context-aware recommendation from read_limit.py. It is adjustable at runtime
+# via /api/settings, and LLM_READ_LIMIT_ENABLED=0 starts with the limit switched off.
 MAX_READ_BYTES = int(os.environ.get("LLM_MAX_READ_BYTES", str(1 * 1024 * 1024)))
+READ_LIMIT_ENABLED = os.environ.get("LLM_READ_LIMIT_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
 
 # ------------------------- Agent tool result / output size caps (bytes) -------------------------
 # Every tool result is capped centrally before being appended to the model context, and command /
@@ -943,6 +1001,10 @@ EDIT_CHUNK_CHARS_MAX = int(os.environ.get("LLM_EDIT_CHUNK_CHARS_MAX", "100000"))
 # Factor applied when a piece fails (0 < factor < 1)
 EDIT_CHUNK_SHRINK_FACTOR = float(os.environ.get("LLM_EDIT_CHUNK_SHRINK_FACTOR", "0.5"))
 
-# Concurrency limits: maximum simultaneous generation requests and maximum wait time (seconds)
-MAX_CONCURRENT = int(os.environ.get("LLM_MAX_CONCURRENT", "2"))
-MAX_WAIT = float(os.environ.get("LLM_MAX_WAIT", "60"))
+# Concurrency limits: maximum simultaneous generation requests and maximum wait time (seconds).
+# Independent chats run concurrently; the default is 4, configurable via LLM_MAX_CONCURRENT
+# (0 restores the previous unlimited behaviour). MAX_WAIT > 0 bounds how long a request waits
+# for a free slot; <= 0 waits until one is available.
+MAX_CONCURRENT = int(os.environ.get("LLM_MAX_CONCURRENT", "4"))
+MAX_CONCURRENT_CAP = 32
+MAX_WAIT = float(os.environ.get("LLM_MAX_WAIT", "0"))
