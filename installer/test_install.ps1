@@ -21,6 +21,11 @@
 .PARAMETER Dir
     Temporary installation folder.
 
+.PARAMETER SkillsDir
+    Folder that receives the seeded local skill. Defaults to a disposable folder under TEMP so
+    the smoke test never touches the real %USERPROFILE%\.kungfu\skills. When supplied explicitly,
+    the caller owns that folder and it is not deleted by the test.
+
 .PARAMETER SkipDeps
     Skip venv creation and pip (offline mode). The launcher test is skipped unless a runtime
     already exists or -PrepareVenv is used.
@@ -45,6 +50,7 @@
 param(
     [string]$Setup,
     [string]$Dir,
+    [string]$SkillsDir,
     [switch]$SkipDeps,
     [switch]$PrepareVenv,
     [switch]$SkipShortcuts,
@@ -98,6 +104,16 @@ $Setup = Join-Path $env:TEMP ('KungFuWhale-Setup-test-' + [Guid]::NewGuid().ToSt
 Copy-Item -LiteralPath $originalSetup -Destination $Setup -Force
 if (-not $Dir) { $Dir = Join-Path $env:TEMP ('kungfu-whale-smoke-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)) }
 $Dir = [System.IO.Path]::GetFullPath($Dir)
+$cleanupSkills = $false
+if (-not $SkillsDir) {
+    $SkillsDir = Join-Path $env:TEMP ('kungfu-whale-smoke-skills-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    $cleanupSkills = $true
+}
+$SkillsDir = [System.IO.Path]::GetFullPath($SkillsDir)
+$localSkillSources = @(Get-ChildItem -LiteralPath (Join-Path $root 'local_skills') -Directory -ErrorAction SilentlyContinue)
+if ($localSkillSources.Count -ne 1) { throw "Expected exactly one bundled local skill under $root\local_skills." }
+$localSkillName = $localSkillSources[0].Name
+$seededSkill = Join-Path $SkillsDir $localSkillName
 $log = Join-Path $env:TEMP ('kungfu-whale-smoke-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.log')
 $registryKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\KungFuWhale'
 $desktop = [Environment]::GetFolderPath('Desktop')
@@ -109,13 +125,18 @@ $succeeded = $false
 try {
     Write-Step "Installer: $Setup"
     Write-Host "Target:    $Dir"
+    Write-Host "Skills:    $SkillsDir"
     Write-Host "Log:       $log"
 
     if (Test-Path -LiteralPath $Dir) { Remove-Item -LiteralPath $Dir -Recurse -Force }
     if (Test-Path -LiteralPath $registryKey) { Remove-Item -LiteralPath $registryKey -Recurse -Force }
+    if ($cleanupSkills -and (Test-Path -LiteralPath $SkillsDir)) { Remove-Item -LiteralPath $SkillsDir -Recurse -Force }
+    # Simulate leftovers from an older installer; the new setup must remove this legacy folder.
+    New-Item -ItemType Directory -Force -Path (Join-Path $Dir 'builtin_skill_bundles\legacy') | Out-Null
+    Set-Content -LiteralPath (Join-Path $Dir 'builtin_skill_bundles\legacy\old.txt') -Value 'legacy' -Encoding Ascii
 
     Write-Step 'Silent install'
-    $arguments = @('/silent', "/dir=$Dir", '/nolaunch', "/log=$log")
+    $arguments = @('/silent', "/dir=$Dir", "/skillsdir=$SkillsDir", '/nolaunch', "/log=$log")
     if ($SkipDeps) { $arguments += '/skipdeps' }
     if ($SkipShortcuts) { $arguments += @('/desktop=0', '/startmenu=0') }
     $process = Start-Process -FilePath $Setup -ArgumentList $arguments -Wait -PassThru
@@ -132,11 +153,20 @@ try {
         'node_modules\gsap\dist\gsap.min.js', 'node_modules\playwright-core\package.json',
         'KungFuWhale.exe', 'uninstall.exe'
     )
+    $requiredPayload += @(
+        (Join-Path 'local_skills' (Join-Path $localSkillName 'SKILL.md')),
+        (Join-Path 'local_skills' (Join-Path $localSkillName 'manifest.json'))
+    )
     foreach ($relative in $requiredPayload) {
         Assert-True (Test-Path -LiteralPath (Join-Path $Dir $relative)) "installed $relative"
     }
     $launcher = Join-Path $Dir 'KungFuWhale.exe'
     $uninstaller = Join-Path $Dir 'uninstall.exe'
+
+    Write-Step 'Verify local skill seed and legacy cleanup'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $Dir 'builtin_skill_bundles'))) 'legacy builtin_skill_bundles removed'
+    Assert-True (Test-Path -LiteralPath (Join-Path $seededSkill 'SKILL.md')) 'local skill seeded with SKILL.md'
+    Assert-True (Test-Path -LiteralPath (Join-Path $seededSkill 'manifest.json')) 'local skill seeded with manifest.json'
 
     Write-Step 'Verify Add/Remove Programs entry'
     $entry = Get-ItemProperty -LiteralPath $registryKey -ErrorAction SilentlyContinue
@@ -219,6 +249,7 @@ try {
             return -not (Test-Path -LiteralPath $Dir)
         }
         Assert-True (-not (Test-Path -LiteralPath $registryKey)) 'uninstall registry key removed'
+        Assert-True (Test-Path -LiteralPath (Join-Path $seededSkill 'SKILL.md')) 'uninstall kept the user-owned local skill'
         foreach ($name in $shortcutNames) {
             $link = Join-Path $desktop ($name + '.lnk')
             Assert-True (-not (Test-Path -LiteralPath $link)) "desktop shortcut '$name' removed"
@@ -244,6 +275,7 @@ catch {
 }
 finally {
     try { if ($Setup -ne $originalSetup -and (Test-Path -LiteralPath $Setup)) { Remove-Item -LiteralPath $Setup -Force } } catch { }
+    if ($cleanupSkills) { try { if (Test-Path -LiteralPath $SkillsDir) { Remove-Item -LiteralPath $SkillsDir -Recurse -Force } } catch { } }
     if (-not $succeeded -and $installed -and -not $KeepInstall) {
         Write-Host 'Best-effort cleanup after failure...' -ForegroundColor Yellow
         try {

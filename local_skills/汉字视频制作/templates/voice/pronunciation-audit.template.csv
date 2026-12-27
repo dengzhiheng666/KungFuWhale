@@ -1,0 +1,5 @@
+﻿cue_id,text,review_term,expected_reading_here,other_readings,context_evidence,check_method,observed_pronunciation,f0_evidence,status,correction_action,retry_count,final_audio_file,notes
+EXAMPLE-1,"银行里的档案","行","háng","xíng","“银行”固定读 yínháng","逐句审听（ASR 仅辅助）","háng","","ok","none",0,"audio/lines/c05.wav","人工/审听确认后保留"
+EXAMPLE-2,"长大后才明白","长","zhǎng","cháng","“长大”表示成长，读 zhǎng","逐句审听 + F0 对照","首轮 cháng（错）；重录后 zhǎng（通过）","","corrected","只改 TTS 文本：同义改写/拆句后重合成",1,"audio/lines/c18_v2.wav","字幕保留原字；重录后复核通过"
+EXAMPLE-3,"医，盛（chéng）弓弩矢器也。从匸从矢。","盛","chéng","shèng","《说文》匸部：盛弓弩矢器＝盛放、容纳弓弩箭矢的器具；《广韵》是征切；段注本作“臧（藏）弓弩矢器也”","听审 + F0 对照（ASR 仅辅助）","首版 shèng（错，ASR 转写“圣”）；tts_text 改“承”重录后 chéng","承 96→139 Hz 上升（阳平）；旧措辞 盛 134→100 Hz 下降（去声）","corrected","只改 tts_text：盛→承（同音字提示）；字幕保留「盛（chéng）」",1,"audio/lines/m01.wav","引文卡注音行「盛 chéng：装、容纳（动词）」"
+TEMPLATE-4,"{{待审核句子}}","{{目标汉字/词}}","{{此处正确读音与拼音}}","{{其他读音}}","{{词义/词典/专名/引文依据}}","{{听审 + F0 声调对照（ASR 仅辅助）}}","{{实际听到的读音}}","{{F0：起→止 Hz 走向（声调）}}","pending|ok|corrected|failed","{{none 或改写后重合成；最多自动 3 次}}",0,"{{audio/lines/cXX_vN.wav}}","{{新版本/计费字符/未解决原因}}"

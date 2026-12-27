@@ -1,0 +1,23 @@
+{
+  "_comment": "古字环绕版封面节点配置示例（汉字「晨」实战，2026-12-23；v1.21.0 起禁止 borrow 借字/借形小标，make_cover.py 遇到 borrow 直接报错）。src 相对项目根目录 P=W/<汉字>/；angle 为角度：270=正上，0=正右，90=正下，180=正左；kind: img|text；sub 为副标签。节点只用已登记的开放授权真摹写或文字字形；本字在某阶段未见确证就省略该节点（不得用其它字的字形顶替、不得拼合摹写）。",
+  "char": "晨",
+  "page_title": "汉字「晨」· 一个字两份户口 · 封面（古字前身环绕版）",
+  "center": {"size": 420, "top": 514, "left": 960},
+  "title": "一个字，两份户口",
+  "subtitle": "汉字「晨」· 古字前身环绕版",
+  "brand_sub": "字侦探档案 · CASE 05",
+  "case": "字侦探事务所 · 汉字科普",
+  "foot": "甲骨文 → 金文 → 简帛 → 小篆 → 楷书 ｜ 从「辰」「曟」「䢅」到 <b>晨</b>",
+  "orbit": {"cx": 960, "cy": 520, "rx": 650, "ry": 360, "inner_rx": 470, "inner_ry": 258},
+  "nodes": [
+    {"angle": 270, "kind": "img", "src": "assets/visual/chen_oracle.svg", "label": "甲骨文 · 辰"},
+    {"angle": 225, "kind": "img", "src": "assets/visual/chen_oracle2.png", "label": "甲骨文 · 辰异体", "sub": "甲2380 · 合20464"},
+    {"angle": 315, "kind": "img", "src": "assets/visual/chen_bronze.svg", "label": "金文 · 辰"},
+    {"angle": 0, "kind": "img", "src": "assets/visual/chen_seal.svg", "label": "小篆 · 辰"},
+    {"angle": 45, "kind": "img", "src": "assets/visual/chen_zhun_seal.svg", "label": "小篆 · 曟", "sub": "《说文》正篆 · 从晶辰声"},
+    {"angle": 90, "kind": "img", "src": "assets/visual/chen_silk.png", "label": "战国简帛 · 晨", "sub": "日 + 辰 · 晨的专字"},
+    {"angle": 135, "kind": "text", "char": "䢅", "label": "䢅 · 早昧爽", "sub": "《说文》从𦥑从辰"},
+    {"angle": 180, "kind": "text", "char": "曟", "label": "曟 · 房星", "sub": "正篆 · 繁体前身"}
+  ],
+  "bg": {"file": "assets/cover/cover_bg_0.jpg", "source": "MiniMax-H3-Image edits，参考 assets/visual/oracle_scapula.jpg（BabelStone / CC BY-SA 3.0）", "model": "MiniMax-H3-Image", "region": "us", "size": "2720x1536", "n": 1}
+}

@@ -30,7 +30,8 @@ modified. This keeps the download small instead of bundling a 200 MB Python runt
 | Command-run transcripts | `<install>\.command_runs` (stdout/stderr and metadata for retained command cards) |
 | Data Studio workspace | `<install>\.kungfu-studio` (saved workspace, exports, uploads and demo databases) |
 | Video Studio runtime | `<install>\node_modules` (bundled GSAP and playwright-core); optional Manim installs into `<install>\runtime` |
-| Local skills | `<install>\.kungfu\skills`; global skills and enable state live in `%USERPROFILE%\.kungfu\skills` and `%USERPROFILE%\.kungfu\skills.json` |
+| Bundled local skill seed | `<install>\local_skills\汉字视频制作` (full v1.23.1 package; copied into the user's skills folder on install — never registered as a built-in) |
+| Local skills | User-owned global skills live in `%USERPROFILE%\.kungfu\skills` (seeded with `汉字视频制作` when that folder is missing; editable in Settings and never overwritten by setup) and enable state is in `%USERPROFILE%\.kungfu\skills.json`; project skills live under `<working folder>\.kungfu\skills` |
 | Visual-test evidence | `<install>\.visual_tests` (screenshots, logs and reports produced by `visual_test`) |
 | Documentation | `<install>\docs` (Computer Use, Data Studio, Skills, Command runs, Process groups and Video Studio guides) |
 | Launcher and server logs | `<install>\logs` (last 10 app logs) |
@@ -188,6 +189,16 @@ links and the “Open installation folder” action are handed to the normal Exp
 being launched elevated, which avoids Edge’s “existing instance is running with elevated privileges”
 error.
 
+On install, setup also seeds **`汉字视频制作`** into
+`%USERPROFILE%\.kungfu\skills\汉字视频制作` from `<install>\local_skills`. It is a user-owned **local
+skill** (shown with Global scope in **Settings → Skills**), not a built-in: it can be edited,
+exported, copied or disabled like any other local skill. If that folder already exists, setup keeps
+your copy untouched; it also does not overwrite it on upgrade or repair, and uninstall leaves it in
+place. A project copy under `<working folder>\.kungfu\skills\汉字视频制作` shadows the global copy.
+To refresh the bundled local skill after an app update, delete or rename the user copy and re-run
+setup, or import the updated folder from `local_skills` in **Settings → Skills**. Upgrades remove the
+obsolete `<install>\builtin_skill_bundles` folder left by v0.8.0.
+
 The wizard follows the Windows UI language: Simplified Chinese for `zh-*`, English otherwise. The
 UI is DPI-aware, uses a monochrome black/white theme, and ships a matching black tile/white whale icon.
 
@@ -243,6 +254,7 @@ KungFuWhale-Setup-0.8.0.exe /silent /dir="D:\KungFuWhale" `
 | --- | --- |
 | `/silent` | No UI; exits `0` on success, `1` on failure. |
 | `/dir=<folder>` | Installation folder (default `C:\Program Files\KungFuWhale`). Run the command from an elevated PowerShell; setup itself requests UAC. |
+| `/skillsdir=<folder>` | Where seeded local skills are written (default `%USERPROFILE%\.kungfu\skills`). Useful for a managed/test profile; existing skill folders are still preserved. |
 | `/python=<exe>` | Explicit Python 3.12+ interpreter; otherwise auto-detection. |
 | `/key=<api key>` | Writes `DEEPSEEK_API_KEY` to `.env`. Keep in mind it appears in process command lines. |
 | `/mirror=pypi\|tsinghua\|aliyun` | pip index to use. |
@@ -264,8 +276,10 @@ where they remain. `/silent` without `/keepdata` removes everything.
 Run the setup again and choose **Upgrade / repair** (or use `/silent` for an unattended upgrade).
 Setup stops the tray app and server, replaces the application files, reuses the Python environment,
 refreshes dependencies and shortcuts, and keeps local user data (`.env`, sessions, memory, prompts,
-Data Studio workspace, command logs, visual evidence and local skills). The Python interpreter is
-not re-detected unless the existing `runtime` is missing or broken.
+Data Studio workspace, command logs, visual evidence and local skills). The user-owned
+`%USERPROFILE%\.kungfu\skills\汉字视频制作` folder is left untouched, and the stale
+`<install>\builtin_skill_bundles` folder from v0.8.0 is removed. The Python interpreter is not
+re-detected unless the existing `runtime` is missing or broken.
 
 ## In-app updates
 
@@ -411,10 +425,13 @@ Run the smoke test from an **elevated PowerShell** against the latest build:
 powershell -ExecutionPolicy Bypass -File .\installer\test_install.ps1 -SkipDeps -PrepareVenv
 ```
 
-It installs silently into `%TEMP%`, checks the payload and Add/Remove Programs values, verifies the
+It installs silently into `%TEMP%`, checks the payload and Add/Remove Programs values, verifies that
+the legacy `builtin_skill_bundles` folder is gone and that `汉字视频制作` was seeded into a disposable
+`-SkillsDir` (a TEMP folder by default, so the real user profile is untouched), checks the
 desktop/Start Menu shortcuts, prepares a temporary venv, starts the tray app, checks `/api/ping` and
-token-protected shutdown, quits the tray, uninstalls silently, and verifies that the folder,
-registry entry and shortcuts are gone. Use `-KeepInstall` to inspect the result.
+token-protected shutdown, quits the tray, uninstalls silently, and verifies that the install folder,
+registry entry and shortcuts are gone while the user-owned local skill remains. Use `-KeepInstall`
+to inspect the result.
 
 The script stages the setup executable in `%TEMP%`, because sandboxed agent workspaces run commands
 at low integrity and deny HKCU/desktop writes for executables inside the workspace.
@@ -457,6 +474,7 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 | SmartScreen warning | Expected for unsigned/low-reputation publishers; signing with an EV certificate removes it. |
 | Port 8888 already in use | The app reuses 8888 by design and closes a stale instance. Set `LLM_CHAT_PORT` in `.env` before launching if another service needs that port. |
 | Uninstall left a folder | The interactive uninstaller keeps `.env` and local data (sessions, memory, prompts, Data Studio workspace, command logs, evidence and local skills) by default. Uncheck “Keep my API key and local data” in the confirmation, run `/uninstall /silent` (without `/keepdata`), or delete the folder manually. |
+| `汉字视频制作` is missing or old | Setup seeds it only when `%USERPROFILE%\.kungfu\skills\汉字视频制作` does not exist, so your edited copy is preserved. Delete/rename the old copy and re-run setup (Repair), or import `local_skills\汉字视频制作` in **Settings → Skills**. It is a local skill, not a built-in. |
 | Shortcut missing on a redirected desktop | Setup uses the Unicode `IShellLinkW` API; if a policy still blocks it, the Start Menu shortcut is created independently. |
 
 ---
@@ -469,6 +487,7 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 - 安装程序会为当前 Windows 账户授予安装目录写入权限（用于 `.env`、会话、检查点与日志）。
 - Data Studio 的 SQLite / CSV / JSON / XLSX 数据源开箱即用；SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet 为可选连接器，安装后在安装目录中执行 `& "$env:ProgramFiles\KungFuWhale\runtime\Scripts\pip.exe" install -r "$env:ProgramFiles\KungFuWhale\requirements-data.txt"` 即可（SQL Server / Access 还需匹配的 64 位 ODBC 驱动）。
 - 初次体验：安装后打开 Data Studio（活动栏数据库图标），点击**演示**即可载入四库保险销售工作区，无需 API Key；七个标签页的 90 秒导览见 [Data Studio 指南](../docs/data-studio.md)。
+- `汉字视频制作` 是**本地技能**，不是内置技能：首装时由 `<install>\local_skills` 写入 `%USERPROFILE%\.kungfu\skills\汉字视频制作`，已有副本不覆盖，升级/修复/卸载都不会删除；要更新随包版本，可先删除或改名旧副本再运行安装器（或从安装目录 `local_skills` 导入）。升级会清理 v0.8.0 遗留的 `<install>\builtin_skill_bundles`。
 - 本版内置原生电脑操作（CUA）：在 DeepSeek Flash 或 Auto 下操作真实桌面应用，每个应用按任务单独授权；CUA 截图保存在工作目录的 `.kungfu\cua\` 下。Windows 原生支持路径为 Windows 11 x64，详见 [CUA 指南](../docs/computer-use.md)。
 - 再次运行同一个安装包可选择“升级 / 修复”或“卸载”；也可 `KungFuWhale-Setup-0.8.0.exe /uninstall`。
 - 静默安装（需在管理员 PowerShell 中运行）：`KungFuWhale-Setup-0.8.0.exe /silent /dir="D:\KungFuWhale" /mirror=tsinghua`。

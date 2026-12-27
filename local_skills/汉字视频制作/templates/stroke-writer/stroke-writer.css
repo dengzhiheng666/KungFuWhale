@@ -1,0 +1,6 @@
+/* HanziStrokeWriter default look: solid ink on paper.
+   Optional: the component already sets fill/stroke presentation attributes inline,
+   so it renders correctly without this stylesheet. Load it to restyle via CSS. */
+.hsw-ghost { fill: rgba(12, 39, 37, .10); stroke: none; }
+.hsw-fill { fill: #0c2725; stroke: none; }
+.hsw-mask-line { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }

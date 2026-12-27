@@ -377,23 +377,42 @@ def test_evidence_dossier_skill_is_builtin_and_loadable(tmp_path, monkeypatch):
     assert "evidence-page/index.html" in loaded and "output_dir" in loaded
 
 
-def test_hanzi_video_production_is_no_longer_builtin_but_project_copy_still_loads(tmp_path, monkeypatch):
+def test_hanzi_video_production_is_a_local_skill_not_builtin(tmp_path, monkeypatch):
     _isolated_home(tmp_path, monkeypatch, builtins=True)
     name = "汉字视频制作"
     assert name not in skills.BUILTIN_SKILLS
-    assert name not in builtin_skills.BUILTIN_SKILL_BUNDLES
+    assert not hasattr(builtin_skills, "BUILTIN_SKILL_BUNDLES")
     assert all(item["name"] != name or item["scope"] != "builtin"
                for item in skills.inspect_skills(str(tmp_path))["skills"])
 
     project = tmp_path / "project"
-    target = project / ".kungfu" / "skills" / name
-    source = Path(__file__).resolve().parents[1] / "builtin_skill_bundles" / name
-    shutil.copytree(source, target)
+    project.mkdir()
+    source = Path(__file__).resolve().parents[1] / "local_skills" / name
+
+    # The installer seeds the global local-skill folder; it appears as an ordinary user skill.
+    shutil.copytree(source, skills._global_dir() / name)
     items = [item for item in skills.inspect_skills(str(project))["skills"] if item["name"] == name]
     assert len(items) == 1
     item = items[0]
+    assert item["scope"] == "global" and item["builtin"] is False and item["enabled"] is True
+    assert item["shadowed"] is False and item["path"] == str(skills._global_dir() / name)
+    assert item["fileCount"] == skills.MAX_SKILL_FILES
+    catalog, listed = skills.catalog_message(str(project), zh=False)
+    assert name in {skill["name"] for skill in listed}
+    assert "- %s (global):" % name in catalog
+    loaded = skills.load_skill(str(project), {"name": name})
+    assert "# Skill: %s" % name in loaded and "Scope: global" in loaded
+    assert "单字入口" in loaded and "考据型资料页制作" in loaded
+
+    # A project copy shadows the global copy and still loads like any other project skill.
+    target = project / ".kungfu" / "skills" / name
+    shutil.copytree(source, target)
+    items = [item for item in skills.inspect_skills(str(project))["skills"] if item["name"] == name]
+    assert len(items) == 2
+    item = next(item for item in items if item["scope"] == "project")
     assert item["scope"] == "project" and item["builtin"] is False and item["enabled"] is True
     assert item["shadowed"] is False and item["path"] == str(target)
+    assert next(entry for entry in items if entry["scope"] == "global")["shadowed"] is True
     assert item["fileCount"] == skills.MAX_SKILL_FILES
     catalog, listed = skills.catalog_message(str(project), zh=False)
     assert name in {skill["name"] for skill in listed}

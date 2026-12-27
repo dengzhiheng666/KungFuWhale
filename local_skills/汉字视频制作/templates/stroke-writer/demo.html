@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>HanziStrokeWriter · 实心笔顺书写组件 demo</title>
+<link rel="stylesheet" href="stroke-writer.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0c2725; color: #f4ead4; font-family: "Noto Serif SC", "Microsoft YaHei", serif; }
+  #wrap { width: 560px; margin: 24px auto; padding: 20px 24px; background: #f4ead4; color: #0c2725; border-radius: 18px; text-align: center; }
+  #wrap h1 { font-size: 24px; margin: 0 0 6px; color: #7a2c1f; letter-spacing: .08em; }
+  #stroke-svg { display: block; margin: 6px auto 0; }
+  #count { font-size: 26px; color: #3c2d10; }
+  #count b { font-size: 34px; color: #b23a2c; }
+  #tip { font-size: 14px; color: #6b5a36; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>笔顺 · 一笔一笔写给你看（实心）</h1>
+  <!-- viewBox 0 0 1024 1024 is the Makemeahanzi coordinate space; the component flips y internally -->
+  <svg id="stroke-svg" viewBox="0 0 1024 1024" width="420" height="420"></svg>
+  <div id="count"><b id="stroke-num">0</b> / <span id="stroke-total">0</span> 画</div>
+  <div id="tip">数据：把 <code>hanzi_strokes.py --char &lt;汉字&gt; --out-js ... --js-var HANZI_STROKES</code> 生成的 JS 放到本目录并命名为 <code>strokes_data.js</code>（window.HANZI_STROKES），或改下面的 script src。</div>
+</div>
+<!-- 1) stroke data: window.HANZI_STROKES = {character, strokes:[...], medians:[...]} -->
+<script src="strokes_data.js"></script>
+<!-- 2) component -->
+<script src="stroke-writer.js"></script>
+<script>
+  (function () {
+    var svg = document.getElementById('stroke-svg');
+    var data = window.HANZI_STROKES;
+    if (!data || !data.strokes) {
+      document.getElementById('tip').textContent = '未找到 strokes_data.js（window.HANZI_STROKES）—— 生成后刷新即可看到实心笔顺动画。';
+      return;
+    }
+    var writer = window.HanziStrokeWriter.mount(svg, data, { start: 0.2, step: 0.42 });
+    document.getElementById('stroke-total').textContent = String(writer.total);
+    var num = document.getElementById('stroke-num');
+    // deterministic preview: ?t=3.2 freezes at a time, otherwise a simple loop for local viewing
+    var m = /[?&]t=([0-9.]+)/.exec(location.search);
+    function show(t) { var r = writer.setTime(t); num.textContent = String(r.done); }
+    if (m) { show(parseFloat(m[1])); window.setTime = show; }
+    else {
+      var t0 = null;
+      function loop(ts) {
+        if (t0 === null) t0 = ts;
+        var t = (ts - t0) / 1000;
+        var end = 0.2 + writer.total * 0.42 + 1.2;
+        show(t > end ? 0 : t);
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,778 @@
+{
+  "name": "汉字视频制作",
+  "version": "1.23.1",
+  "created": "2026-12-21",
+  "title": "汉字视频制作 · 汉字教育视频制作 Skill（Hanzi Video Production）",
+  "format": "Agent Skill (agentskills.io-compatible SKILL.md + progressive-disclosure references/templates/scripts)",
+  "description": "本地技能版（随安装器部署到 ~/.kungfu/skills/汉字视频制作，不再作为内置技能；可在设置中编辑）。单字入口的汉字科普与教育视频全流程：先考据，再网上采公版/开放授权真实高清素材并做成动态插画，配更多原创动画、3–4角色声线、预定互动问答与幽默三连提醒；成片3.5–4.5分钟（210–270s，含10s固定品牌片头）；朝代时间轴每站用大号清晰字形，不用照片占主位；默认神秘、有趣、严谨；柔声古筝低音、清楚但不闹的SFX、−14.5 LUFS；按字目录隔离并行；成片 QA 后必做古字环绕版封面（中心现代汉字 + 环绕 6–8 个古字前身节点 + 附件同风格黑底暖光甲骨背景，MiniMax 图像 edits 或已有开放素材；替换旧封面）；笔顺字形门禁（v1.17.0）：Makemeahanzi 轮廓必须 y 翻转（scale(1,-1) translate(0,-900)）+ 实心填充，templates/stroke-writer/ 实心笔顺组件 + scripts/check_stroke_glyph.mjs 门禁防倒字/空心笔画。 v1.18.0：scripts/render_html_frames.mjs 默认每任务4个独立Node+Chrome worker进程，优先RTX5080并校验adapter；失败只补缺失帧、降并发/换flags并自动回退默认Intel路径；所有调用跨进程全局16 worker上限自动排队；--report记录每次尝试，成功帧校验后统一提交。 v1.19.0 KFW模型硬规则：执行本skill全程只用 DeepSeek Flash（deepseek-flash）+ reasoning_effort=max，禁用 DeepSeek V4 Pro/任何Pro阶段/Auto（Auto规划器固定Pro）；KFW默认即 DeepSeek Flash + max，本skill直接沿用默认；仅会话被切到Pro/Auto时提醒切回。 v1.19.2 渲染入口硬规则：必须调用skill自己的scripts/render_html_frames.mjs（v1.18.0+）并传--report；禁用项目里旧的render_frames.mjs副本（单worker无GPU flag，实测仅选中Intel iGPU、5080为0%）。 v1.20.0 严格人工听审门禁：每条口播 cue 混音/渲染前必须由真人逐句完整试听并在 audio/listening-audit.csv 留痕（真实姓名、listened_at 不早于音频修改时间、listened_full、heard_text、polyphone_heard、verdict 仅 ok/corrected、human_attestation；corrected 行含 issue/action/retake_file/re_listened_at）；scripts/check_listening_audit.py 不 PASS 不得混音/渲染/交付；scripts/make_listening_workbook.py 生成离线听审工作台（内嵌每句音频）与 CSV 骨架；ASR/F0 只是机器预检，AI/脚本不得代填；无真人听审条件必须阻塞并如实告知，不得伪造或宣称通过。 v1.21.0 字形严谨性：未见确证就写「未见确证」，禁止借字/借形/拼合摹写——时间轴每站主视觉只能是该时期本字真摹写/文字字形，或 .era-placeholder 占位卡（未见确证 / 已见·无开放摹写），占位卡内不得放任何字形图片；check_timeline_glyphs.mjs 接受占位卡并对 borrowed-glyph-forbidden / placeholder-with-image / placeholder-and-glyph-conflict / placeholder-missing-text 阻断；make_cover.py 遇 borrow 字段直接报错，封面未见确证的阶段直接省略节点；拼合摹写不得进入成片时间轴/封面；全片/文档不得出现「借字」「借形」。 v1.23.0 交付命名 + 重修只留最终版：主片 汉字【X】（总结）.mp4；附属同前缀加后缀 _字幕.srt / _封面.jpg / _考据资料页.html / _脚本与事实核查.md / _制作说明.md（总结取 script/script.json 的 summary，10–25 字吸引人且有趣）；deliverables/ 只留最终版，重修后删除旧成片/旧封面/旧 SRT/旧文档；scripts/finalize_deliverables.py 统一重命名+清理+sha256；scripts/deliverable_names.py 命名单一来源；make_cover.py 默认输出新格式名。",
+  "entrypoint": "SKILL.md",
+  "readme": "README.md",
+  "source_case": "《一个字，两份档案》汉字「医」v1-v6；最终 v6 国风皮影版 15.0s + 180.0s = 195.0s / 5850 frames",
+  "stats": {
+    "files": 134,
+    "total_bytes": 21863445,
+    "reference_docs": 18,
+    "python_scripts": 22,
+    "node_scripts": 5,
+    "sfx_wavs": 13,
+    "images": 8
+  },
+  "requires": {
+    "python": ">=3.10",
+    "packages": [
+      "requests",
+      "numpy",
+      "scipy",
+      "pillow"
+    ],
+    "node": ">=22",
+    "external": [
+      "ffmpeg",
+      "ffprobe",
+      "Chrome or Chromium (or set CHROME_PATH)"
+    ],
+    "optional_env": [
+      "MINIMAX_API_KEY_US",
+      "MINIMAX_API_KEY_CN",
+      "DEEPSEEK_API_KEY",
+      "FFMPEG_PATH",
+      "FFPROBE_PATH",
+      "CHROME_PATH"
+    ]
+  },
+  "install": {
+    "claude-code": ".claude/skills/汉字视频制作/",
+    "github-copilot": ".github/skills/汉字视频制作/ (or see adapters/github-copilot/copilot-instructions.md)",
+    "generic": "copy folder; tell the agent to read SKILL.md (see adapters/generic/AGENTS.snippet.md)"
+  },
+  "safety": {
+    "contains_api_keys": false,
+    "contains_personal_photos": false,
+    "contains_minors_media": false,
+    "contains_makemeahanzi_data": false,
+    "notes": "Only AI-generated empty stage background and quiver→医 VFX preview are bundled. Makemeahanzi data is downloaded by the user via hanzi_strokes.py. No .env or credentials."
+  },
+  "verified": [
+    "python AST parse OK for all Python scripts",
+    "node --check OK for all Node scripts and stage JS",
+    "hanzi_strokes.py + make_stroke_sheet.py tested on 医 (7 strokes)",
+    "render_html_frames.mjs tested on starter stage (Chrome headless, 1920x1080)",
+    "quiver_to_yi render_vfx.mjs rendered 201 frames end-to-end with freshly generated strokes_data.js",
+    "build_srt.py rebuilt the delivered 51-cue V6 SRT byte-for-byte from body SRT + intro cues",
+    "qa_video.py passed on delivered V6 intro (450f / 15.0s) and full film (5850f / 195.0s / 8 chapters / 51 cues; LUFS -14.6 / TP -0.8)",
+    "assemble_final.py rebuilt a 5850-frame / 195.0s / 8-chapter full version from V6 parts and QA passed",
+    "mix_template.py + music_starter.py + loudnorm_master.py produced 15.0s masters",
+    "no secrets or personal images found in package scan",
+    "all CLI --help exit 0 after Windows UTF-8 fix",
+    "hanzi_project.py init/stage tests: exact single-Hanzi validation, idempotent resume, multi-character and same-character concurrent initialisation",
+    "parallel renderer integration: two Hanzi rendered concurrently to separate frame folders with automatic free CDP ports and unique Chrome profiles",
+    "guzheng/xiao/dizi self-synthesised voices added; 15 s guzheng-led starter rendered and checked (48 kHz stereo, 15.000 s, peak <= 0.83)",
+    "Chen 180 s v2 guzheng remix QA passed: 180.000 s / 5400 frames / -14.5 LUFS / TP -1.0 / 7 chapters / 0 decode errors; video stream identical to v1",
+    "v1.6.1 softness: guzheng default bright=.48 and quieter pick attack; starter low-pass 6000 Hz; mix defaults rms=.034 and duck_db=7.0; Chen v3 QA passed with music bus RMS 0.0211 (v2 0.0445)",
+    "v1.7.0 check_stage_layout.mjs fault fixture rejected (abs-position-overridden, inline-offset-ignored, text-overlap) and fixed fixture passed",
+    "Chen v1.7.0 full-timeline layout gate: 59 stable states, 11 declarative rules, 0 errors; 3 decorative display-glyph warnings",
+    "v1.8.0 balance: mix defaults rms=.020, duck_db=9.0, sfx_gain=2.8; Chen v4 music RMS 0.0113, SFX RMS 0.0074, QA passed (TP -0.9 within tolerance)",
+    "v1.9.0 official transparent logo (1200x261 RGBA, sha256 d30af21f...) packaged in assets/brand and template stage; template #brand uses img#brand-logo, old #seal text removed",
+    "v1.10.0 animated logo: base+lens layers (sha256 52db47e3...,4e76ba81...), logo-motion.js period 7.0s duration 1.8s start 2.0s; pose at 2.432s ~+8deg, 2.954s ~-6deg, rest at 3.8s; no rAF/setInterval/CSS animation",
+    "v1.11.0 global user copy at ~/.kungfu/skills/汉字视频制作; builtin同名 disabled in ~/.kungfu/skills.json; active scope global",
+    "v1.11.0 fixed intro asset assets/intro/开头_去水印.mp4 (10.048s 24fps HEVC10); prepend_intro.py normalises to 10.000s/300f@30, stream-copies main video, keeps intro audio +6dB with 0.25s J-cut, shifts SRT/ffmetadata +10s, adds intro chapter; verified Chen 190.000s/5700 frames/8 chapters,-14.6 LUFS,TP-0.9,LRA2.7,0 decode errors",
+    "v1.12.0 rich edition docs: references/12, visual_sources.template.json, check_visual_sources.py; global SKILL overrides fixed-180 default with 3.5–4.5min rich format (real open assets, 3–4 voices, interactions, 3-like gag, conditional MiniMax within US$2)",
+    "v1.13.0 docs ref13 + glyph_timeline.template.json; natural inserts + full-brand-logo reframe rule; timeline ranges with evidence limits",
+    "v1.15.0 glyph-orbit cover replaces old frame-grab cover: references/15-cover-glyph-orbit.md, templates/cover/glyph-orbit/{cover.template.html,prompt_bg.txt,nodes.example.json,README.md}, scripts/make_cover.py (MiniMax-H3-Image edits bg -> HTML -> headless Chrome 1920x1080 -> JPEG + logs/cover_report.json); verified on 汉字晨: cover_bg via edits (2720x1536, n=1, 15.2s, total_tokens 14330, ~US$0.034, 0 retries), cover 1920x1080 JPEG 353,643 bytes, 8 glyph nodes (oracle/bronze/seal/silk/zhun/䢅/曟), vision_read 3 rounds PASS",
+    "check_polyphone_audit.py tested on 医: hits=91, uncovered=29 caught (hand-written regex misses), skeleton CSV generated; check_tone.py verified on 医 m01 old/new (falling 210->132 Hz vs rising 96->174 Hz) and h08 --expect rising PASS",
+    "v1.17.0 stroke glyph gate: templates/stroke-writer/{stroke-writer.js,stroke-writer.css,demo.html,README.md} + scripts/check_stroke_glyph.mjs + references/17-stroke-glyph-gate.md; make_stroke_sheet.py per-stroke cards flipped; hanzi_strokes.py coord_system field",
+    "check_stroke_glyph.mjs PASS on 宸 stage t=30s: strokes=10 matched=10 iou=0.9633 flipped_iou=0.142 coverage=1.0381; negative selftest (宸/logs/stroke_gate_selftest): unflipped -> glyph-flipped exit 1 (flipped_iou 0.9669), fill:none -> hollow-fill-none exit 1",
+    "templates/stroke-writer rendered with 宸 strokes (10) in headless Chrome at t=30s: upright, solid, complete; node --check OK for stroke-writer.js and check_stroke_glyph.mjs",
+    "v1.18.0 default parallel renderer: 4 independent Node+Chrome worker processes per invocation, forced high-performance NVIDIA adapter probe (RTX 5080 observed), layered missing-frame retries, default-Chrome/Intel fallback, cross-process global 16-worker slot queue, atomic staging commit, JSON --report",
+    "v1.18.0 tests: node --check + --help PASS; 24-frame template render attempt1 nvidia x4 selected ANGLE NVIDIA RTX 5080 and wrote 24/24 in 2.4s; isolated global-cap=4 test with 3 concurrent jobs x2 workers observed peak 4 slots, one job queued 2747ms, all 18/18 OK and slots cleared; simulated unavailable NVIDIA -> gpu-adapter-not-nvidia then Intel x4 fallback 12/12 OK with fallbackUsed true; simulated transient single-worker error -> attempt1 validated 11/12, attempt2 nvidia x2 (workersUsed 1) filled missing frame, 12/12 OK",
+    "v1.18.0 timeout isolation test (test-only hang + worker-timeout-ms 3000, workers1 gpu nvidia, 1 frame): both attempts timedOut=true/errorCode=timeout, exit1, framesWrittenToOutput=0, no Chrome or slot leftovers",
+    "v1.18.0 real stage test: 《中》stage frames 2700-2739 (40 frames) default 4-worker RTX 5080 attempt1 40/40 OK in 2.8s; --gpu intel --workers 1 --duration 0.2 produced 6/6 OK on Intel adapter",
+    "v1.19.0 KFW model rule (docs only): SKILL.md top hard rule, defaults table and minimal example require DeepSeek Flash (deepseek-flash) + reasoning_effort=max, forbid DeepSeek V4 Pro/Pro phases/Auto (KFW Auto uses Pro planner). README/CHANGELOG/VERSION/manifest synced; no scripts or KFW code changed.",
+    "v1.19.0 verification: text checks for deepseek-flash, reasoning_effort=max and Pro/Auto prohibitions PASS; manifest version/hash/size checks PASS",
+    "v1.19.1 clarification: KFW default is DeepSeek Flash (deepseek-flash) with reasoning effort max; skill follows default, prohibits switching to Pro/Auto, and only asks user to switch back if session actually is on Pro/Auto. README/SKILL/CHANGELOG/VERSION synced; manifest hashes PASS.",
+    "v1.19.2 KFW live diagnosis: running 虎/enhanced/scripts/render_frames.mjs is legacy single-worker copy without --force_high_performance_gpu; CDP WebGL adapter = Intel Graphics, RTX 5080 13MiB/0%; skill now has hard rule to use S/scripts/render_html_frames.mjs only and forbids old project copies. No KFW/project code changed; manifest hashes PASS.",
+    "v1.20.0 strict human listening gate: new scripts/make_listening_workbook.py (offline HTML workbook embedding every cue audio + listening-audit.csv skeleton) and scripts/check_listening_audit.py (per-cue human-listening hard gate: real listener name, listened_at not older than audio mtime, listened_full, heard_text, polyphone_heard, verdict ok/corrected, human_attestation, corrected rows need issue/action/retake_file/re_listened_at; rejects AI/ASR/scripted listeners); template templates/voice/listening-audit.template.csv; SKILL.md/references/16/CHANGELOG/README/scripts README/templates README synced; VERSION 1.20.0.",
+    "v1.20.0 selftest on 坏 (62 cues): workbook 62 rows pending + 62 embedded audio + 44 polyphone rows; skeleton gate FAIL (416 errors, 7 codes); forged listener 'AI助手' FAIL listener-not-human; stale listened_at FAIL stale-listening; corrected row with re-listen before retake FAIL relisten-before-retake; valid human sample (62 ok + 1 corrected) PASS ok=true errors=0 audited_ok=62; py_compile and --help OK; manifest hashes verified.",
+    "v1.21.0 glyph rigor: when the target glyph is not attested for a period the timeline/cover must state it directly (era-placeholder: '未见确证' / '已见·无开放摹写') and must NOT use borrowed glyphs of other characters (借字/借形) or component-composed pseudo-glyphs (拼合摹写) as the target; check_timeline_glyphs.mjs accepts .era-placeholder and fails on borrowed-glyph-forbidden / placeholder-with-image / placeholder-and-glyph-conflict / placeholder-missing-text; make_cover.py rejects any node with 'borrow'; cover template/example, glyph_timeline template, references 12/13/14/15, SKILL.md, README, scripts README, CHANGELOG, VERSION 1.21.0 synced.",
+    "v1.21.0 selftest (坏/logs/skill_selftest/glyph_gate): placeholder+real-glyph+text stage PASS; stage containing '借字·土' FAIL borrowed-glyph-forbidden; placeholder containing <img> FAIL placeholder-with-image; make_cover.py with borrow node exits with error; old 坏 timeline now FAILS (needs rework); manifest hashes verified.",
+    "v1.23.1 local-skill packaging: 汉字视频制作 moved to local_skills and installed as a user-owned global local skill instead of a built-in; self-description and path wording updated; manifest hashes verified."
+  ],
+  "not_bundled": [
+    "user-uploaded family illustration / child photos",
+    "Makemeahanzi graphics/dictionary data",
+    "Noto font binaries",
+    "any API keys or .env"
+  ],
+  "files": [
+    {
+      "path": "CHANGELOG.md",
+      "bytes": 48105,
+      "sha256": "d21750a3f2826b8bea3f6cec0d9751382b6eb85a347424ade9fdfc35ce453c0c"
+    },
+    {
+      "path": "LICENSE.md",
+      "bytes": 1045,
+      "sha256": "eaa938e1c7b736be6116341e901e332ea1c3f19aaffce239032fb7b7ee26d5a5"
+    },
+    {
+      "path": "README.md",
+      "bytes": 40857,
+      "sha256": "8299a5a2530508fd0254cc9c8eea77253bbdb5a1cfa7d19002a6be158f38e6f7"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 100068,
+      "sha256": "63e3944b364a304ce8b84ada97c7c8bc053e8674536cb37e991278ad74fe4c8f"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "bytes": 3732,
+      "sha256": "88eccd40e4ebc6d5aad455aabb2d2360b23c1a7d3ecac025c7ebde447fceeaa9"
+    },
+    {
+      "path": "VERSION",
+      "bytes": 7,
+      "sha256": "f24986f850ee6e66a4c7fdbe8ea5f72f94bee5434a3bcd1892799e3bc46f3d12"
+    },
+    {
+      "path": "adapters/claude-code/README.md",
+      "bytes": 2187,
+      "sha256": "4b988e269f7c94aba276770aaa80a618bdbe18e14a1a55abfe9d795836438b6a"
+    },
+    {
+      "path": "adapters/generic/AGENTS.snippet.md",
+      "bytes": 1240,
+      "sha256": "643a6c8972cdf8c225da675c4b24a131f0045f535b207e49d0c1fac1d2ea98a8"
+    },
+    {
+      "path": "adapters/generic/README.md",
+      "bytes": 2268,
+      "sha256": "bf5a9acfe5ad2d7dca5eadbcac14135b362ed1de2432950ca7fe00a72f61a1e8"
+    },
+    {
+      "path": "adapters/github-copilot/README.md",
+      "bytes": 2397,
+      "sha256": "4668aa8ff6e1db5f3f5d1966ebccb2694b54a228b26287dff38346300d99f97a"
+    },
+    {
+      "path": "adapters/github-copilot/copilot-instructions.md",
+      "bytes": 2718,
+      "sha256": "8c8e8dcf325c1c626b0ad186b2a10e71677d206ae9a77cfed99044428f321a60"
+    },
+    {
+      "path": "adapters/github-copilot/prompt.example.md",
+      "bytes": 757,
+      "sha256": "1a47c9322fdad18fb32146e36d80415a0f39b55b066b459c890560ff4e8153d4"
+    },
+    {
+      "path": "assets/brand/logo_zhizhen.png",
+      "bytes": 302227,
+      "sha256": "d30af21fdee9e6e4979e10744016a4d3168eb0aa25fbe40b3c2bf4168945624e"
+    },
+    {
+      "path": "assets/brand/logo_zhizhen_base.png",
+      "bytes": 301261,
+      "sha256": "52db47e3f185a2f6bfcf522c4b66b44759efd870e412d78bbe2c363fba446540"
+    },
+    {
+      "path": "assets/brand/logo_zhizhen_lens.png",
+      "bytes": 13054,
+      "sha256": "4e76ba81469c0a395a513fc25951302e4d5e6e40fcdacf05e8ea1d4d54ff4864"
+    },
+    {
+      "path": "assets/intro/开头_去水印.mp4",
+      "bytes": 16714711,
+      "sha256": "bc1d1a1b2142c1db8362497f611cda55146b968aa31e35ea113b62f6e41c6335"
+    },
+    {
+      "path": "assets/sfx/buzzer.wav",
+      "bytes": 88364,
+      "sha256": "bc4d0edd59c16114baf1a92412f25d5cdfe82377704c80bc3e70a12c86ca4237"
+    },
+    {
+      "path": "assets/sfx/ding.wav",
+      "bytes": 249644,
+      "sha256": "f76912fa633dce79b940257d34408948bdbdae8bfe06d58455817cf2344491d3"
+    },
+    {
+      "path": "assets/sfx/ding_high.wav",
+      "bytes": 172844,
+      "sha256": "e82e6069f8cbbaf14d7986d60b98126d9793d338b68dcde02d38d5b5aa5f4e6a"
+    },
+    {
+      "path": "assets/sfx/ding_warm.wav",
+      "bytes": 307244,
+      "sha256": "d3a8e844b40bf4be3e4a2a9ab6556beb0abaedab47ddab4e7d8b3fd8dab7fb60"
+    },
+    {
+      "path": "assets/sfx/gavel.wav",
+      "bytes": 172844,
+      "sha256": "7df87c1fe82e91ec1ab89c23b3d4c5555520c143bed3be9d6257318916af8f60"
+    },
+    {
+      "path": "assets/sfx/paper.wav",
+      "bytes": 80684,
+      "sha256": "c61a03c6432051a35086ebc235cff23105b1367d6afa423bc14a3fdafbb89cb8"
+    },
+    {
+      "path": "assets/sfx/pop.wav",
+      "bytes": 25004,
+      "sha256": "32bd03fd12aaf143159bcb75431805e6e3b45278b1771eb1ec77ec54f296db62"
+    },
+    {
+      "path": "assets/sfx/riser.wav",
+      "bytes": 211244,
+      "sha256": "fe079a64d569d057be66f315c8ef874a98b361456f410da086f5558de0703ac1"
+    },
+    {
+      "path": "assets/sfx/shutter.wav",
+      "bytes": 53804,
+      "sha256": "6fa34c3ae5e3bd8a60938a5f01dd30b195defe731fadb1260b6ae2fa5f4525ad"
+    },
+    {
+      "path": "assets/sfx/snap.wav",
+      "bytes": 34604,
+      "sha256": "40007f3e902ea43243e7127c80737adbd928d5ca7fa52259561a7c4dc29d0f03"
+    },
+    {
+      "path": "assets/sfx/stamp.wav",
+      "bytes": 80684,
+      "sha256": "1f0ed3db9e2e56b209b9382f147f447e473eb53a19b048723ae7bced22c16968"
+    },
+    {
+      "path": "assets/sfx/thump.wav",
+      "bytes": 105644,
+      "sha256": "8758af4bf1afd1b46a3ff2274b5a14a31778dddf438de3758dbff7cdb86b2836"
+    },
+    {
+      "path": "assets/sfx/whoosh.wav",
+      "bytes": 163244,
+      "sha256": "860695d6d14337eea4fb046058262b3224b4052cc6f51c4d1aa1eae1fd749299"
+    },
+    {
+      "path": "examples/yi-case-study/README.md",
+      "bytes": 1640,
+      "sha256": "a41601e0fc9806719b042f1d59de1f02f0e8ae1dea483a00c686365307ea9356"
+    },
+    {
+      "path": "examples/yi-case-study/case-study.md",
+      "bytes": 17726,
+      "sha256": "fb40b5dcb9c4ec0438ca1dd3cd6ec6e44e29f70ec41a847ef95dda916801ed64"
+    },
+    {
+      "path": "examples/yi-case-study/production-report-v6.md",
+      "bytes": 32969,
+      "sha256": "f97850b30c4f99d69ba3452236999d2692fa3143b6db34739e08898e4d014767"
+    },
+    {
+      "path": "examples/yi-case-study/script_v2.json",
+      "bytes": 23676,
+      "sha256": "08a072326462c06ab7c878ed9ca1299bc28873714de0a9bf7a69b56b554339ad"
+    },
+    {
+      "path": "examples/yi-case-study/timeline_v2.json",
+      "bytes": 13465,
+      "sha256": "219b36833a7a041070fdba8fc36d623ae4f40214c288774032a7779bf7eb466d"
+    },
+    {
+      "path": "examples/yi-case-study/timeline_v6.json",
+      "bytes": 1409,
+      "sha256": "0eb5ae3ba7b3fd03beb849f274fba104949b7e5e9d2990bc77ebead877149672"
+    },
+    {
+      "path": "references/00-single-input-and-parallel.md",
+      "bytes": 12618,
+      "sha256": "156731d524f496208b7084999ad4f3343990bc1c975da24433bf565ba7eccff6"
+    },
+    {
+      "path": "references/01-workflow.md",
+      "bytes": 17116,
+      "sha256": "ec69b5d924e94d7e693d46ebfa959529b18fd47be28816af2d3b08ca0f343c92"
+    },
+    {
+      "path": "references/02-hanzi-research.md",
+      "bytes": 8956,
+      "sha256": "1fd0553da787dad000d209ae5c92807540338baf4c16170bfafd8bb4fbc37824"
+    },
+    {
+      "path": "references/03-script-and-storyboard.md",
+      "bytes": 9613,
+      "sha256": "291928e2095c31e7ccafcc280e1909700573b2fd12d6823c64796fa7f06a3016"
+    },
+    {
+      "path": "references/04-openings-guofeng-shadow.md",
+      "bytes": 13629,
+      "sha256": "45c6a13f26a5190fadffae2a711f6405fe8c401ba3ab29faaeb15ffa4621c6eb"
+    },
+    {
+      "path": "references/05-minimax-api-cookbook.md",
+      "bytes": 13551,
+      "sha256": "11b4ee157feb53163c70ca62390dad27339012b3fde48a6cf048b701a496aadf"
+    },
+    {
+      "path": "references/06-voice-and-audio.md",
+      "bytes": 17683,
+      "sha256": "b86fc7ba678ab7f497369d79af7beda3ae1f8ff9b28bfd06a91876725a0de0bc"
+    },
+    {
+      "path": "references/07-visual-motion-system.md",
+      "bytes": 20449,
+      "sha256": "7ab706a0a06760715c99f2afbc28642a328431aa5edd06cbdd94b51a55c7238d"
+    },
+    {
+      "path": "references/08-vfx-stroke-morph.md",
+      "bytes": 12492,
+      "sha256": "e55719d674351e2842403b8386a84f931f4505fb9ddcdc3d2d8922bc2c6db419"
+    },
+    {
+      "path": "references/09-assembly-chapters-qa.md",
+      "bytes": 10740,
+      "sha256": "e6e77307e00fd5d10317f2107a9d20f7212ceba2c737eb080d1f2eb1dbe80f52"
+    },
+    {
+      "path": "references/10-cost-privacy-compliance.md",
+      "bytes": 7225,
+      "sha256": "9c39c66542e7e87cb1f245c61dbc1ac35998542ef2d382af85d05d80c511d4bc"
+    },
+    {
+      "path": "references/11-troubleshooting.md",
+      "bytes": 15547,
+      "sha256": "939d830f280dea67214e8f4a815519a5f186e503869dca39f6fd9f4a31769c3e"
+    },
+    {
+      "path": "references/12-rich-visuals-audience.md",
+      "bytes": 10630,
+      "sha256": "53f47cb00c77d2e6454fef1bfd7ea2b11cfc2ab185d5c64236057f03beadf47e"
+    },
+    {
+      "path": "references/13-natural-bridges-and-timeline.md",
+      "bytes": 9144,
+      "sha256": "c626511041d2dcb8981a00a7621188ebc46a28c455617fe90e85a53020764e19"
+    },
+    {
+      "path": "references/14-timeline-glyph-visibility.md",
+      "bytes": 10581,
+      "sha256": "3cfd6cc8050e8c87675a6367df3a2125dac032f68a7823d7ecbb53d3f72a2135"
+    },
+    {
+      "path": "references/15-cover-glyph-orbit.md",
+      "bytes": 10455,
+      "sha256": "e4903caf538faafe8512142fe49f2d7acaed47bf44a3a5dd88c5ecde4d70c8fb"
+    },
+    {
+      "path": "references/16-polyphone-pronunciation-gate.md",
+      "bytes": 16921,
+      "sha256": "7d7b4ff84bd17aff908fab77d33b3a82f84ad9966209f3c1e1e9582107cd128b"
+    },
+    {
+      "path": "references/17-stroke-glyph-gate.md",
+      "bytes": 7963,
+      "sha256": "308e1036f068828c898b8dab2df42eb6c2c3a1ef00ee9a098675633506f6b1a8"
+    },
+    {
+      "path": "scripts/README.md",
+      "bytes": 18533,
+      "sha256": "9141ccfc6fceeb8a0166a054ef895798f203cc96d390321c2f3ec690124b38ed"
+    },
+    {
+      "path": "scripts/assemble_final.py",
+      "bytes": 7276,
+      "sha256": "92b536a885d928bae72295d93711043fe015b971713ff9684f46d35d3cd2bdc1"
+    },
+    {
+      "path": "scripts/build_srt.py",
+      "bytes": 9320,
+      "sha256": "3b63c1aeab1be19ce1ab6ef0bbb3a5b695c85a27a603ead38284de6d05c6f3aa"
+    },
+    {
+      "path": "scripts/cdp.mjs",
+      "bytes": 7152,
+      "sha256": "389475b954128489851a2f410f8ac679485c5938cbfd7d6e106e1bdaae7a0785"
+    },
+    {
+      "path": "scripts/check_listening_audit.py",
+      "bytes": 13801,
+      "sha256": "434b7fb399b37125ee014c3a1d576eb363dfc5085a42fc872871bab98798c31c"
+    },
+    {
+      "path": "scripts/check_polyphone_audit.py",
+      "bytes": 14665,
+      "sha256": "b08fb1a82fa751de11e6644be530c034da52e0f13a103dad71fa6a73e9622c47"
+    },
+    {
+      "path": "scripts/check_stage_layout.mjs",
+      "bytes": 16076,
+      "sha256": "0f30ff00324f5bbbbe932e57f63093a30c9fb1b8c6df4af51af3adedfaedcf1e"
+    },
+    {
+      "path": "scripts/check_stroke_glyph.mjs",
+      "bytes": 14088,
+      "sha256": "3d5a621ff6b6d8bee6a74e4187a69179d82ac81e7fd3f6dea85cc4e887d3b91c"
+    },
+    {
+      "path": "scripts/check_timeline_glyphs.mjs",
+      "bytes": 9257,
+      "sha256": "4f9860065fb2b7e8adda39c231b25252319f0ac5e8b6fec2a67b73a10f8d9087"
+    },
+    {
+      "path": "scripts/check_tone.py",
+      "bytes": 7106,
+      "sha256": "7234918f63d24c8a051c656abcfa4f87d1ac3a90b14cbe46a856986f98f85606"
+    },
+    {
+      "path": "scripts/check_visual_sources.py",
+      "bytes": 2773,
+      "sha256": "76a2ed04538b7396f01a9dea67dd8c8b5e06d1961afca51022d4237618756137"
+    },
+    {
+      "path": "scripts/deliverable_names.py",
+      "bytes": 3203,
+      "sha256": "d9ce061eb070d40b8efc18b0bd635868ce032f89afa897c99b9c8d184fc7f672"
+    },
+    {
+      "path": "scripts/env.py",
+      "bytes": 2958,
+      "sha256": "3027a4f98492f4c038a1875ed34e703d22471244bace920821ab7d1f7eb1704c"
+    },
+    {
+      "path": "scripts/finalize_deliverables.py",
+      "bytes": 5803,
+      "sha256": "4f976cc2a69003ec99c41645c458d29d97859a49aab9e43abe4328cc47b23975"
+    },
+    {
+      "path": "scripts/get_fonts.py",
+      "bytes": 2181,
+      "sha256": "164c29f1b3b065c7967e9aa5f7c3f51ca9e0725866dd8fc54c9cb40a958433c7"
+    },
+    {
+      "path": "scripts/hanzi_project.py",
+      "bytes": 13755,
+      "sha256": "0e420be986c54ba04be142e6a835ef17fc0e8f2b1a5b16384d10146bee1effc6"
+    },
+    {
+      "path": "scripts/hanzi_strokes.py",
+      "bytes": 6046,
+      "sha256": "cb53afeb4a12928f5b91171891c368edc3e434d5e22e860ca22f492f30eaa93d"
+    },
+    {
+      "path": "scripts/loudnorm_master.py",
+      "bytes": 4465,
+      "sha256": "09be6527ab1d6928ae0cfe8dbd3ce4e043b242fdb25e53addf3a604a0ee09d50"
+    },
+    {
+      "path": "scripts/make_cover.py",
+      "bytes": 14646,
+      "sha256": "75a18fdc131ed562ae5a4b727704e8137bba661f95e68a65c6f57a2be6886f91"
+    },
+    {
+      "path": "scripts/make_listening_workbook.py",
+      "bytes": 21354,
+      "sha256": "ba63383c27b9c17d2b5d48936364f1f159291d3d3e7d5182df5c5f0a2bda8ad5"
+    },
+    {
+      "path": "scripts/make_stroke_sheet.py",
+      "bytes": 7309,
+      "sha256": "53c84cd317c7ae69c3b4c7fcb330ba964349ab0584c0f608d5f8874278610ff2"
+    },
+    {
+      "path": "scripts/minimax_h3_video.py",
+      "bytes": 8238,
+      "sha256": "3d109feddf512eaff8670190b24172bebaa9cda5da8d18dfb5cab76fb05ec78d"
+    },
+    {
+      "path": "scripts/minimax_image.py",
+      "bytes": 5883,
+      "sha256": "e06154b2b2dc949c949ce96e63d25a942a03140668208c910ffccd657a0bc7f6"
+    },
+    {
+      "path": "scripts/minimax_tts.py",
+      "bytes": 8935,
+      "sha256": "ba530593fbdff39cb76efc39a16f1f8148a63f08515341054acf4899549e3b84"
+    },
+    {
+      "path": "scripts/prepend_intro.py",
+      "bytes": 14846,
+      "sha256": "7e317730f73495041800dcca2a698cb3a8eb9cd7f57e6ce7f8bd0ed47ffdf015"
+    },
+    {
+      "path": "scripts/qa_video.py",
+      "bytes": 8413,
+      "sha256": "49d8c71ce6f816b50d13b3cd12fa6968a3bf2807639d313b9b30ec31c918f7d9"
+    },
+    {
+      "path": "scripts/render_html_frames.mjs",
+      "bytes": 36998,
+      "sha256": "7a6be19b85703702fe969dfed100f33dec51d9a84b2545f924e402c01b2a2cb6"
+    },
+    {
+      "path": "scripts/synth_instruments.py",
+      "bytes": 12857,
+      "sha256": "fc963271d3bcb1a61d2faa8a7bc4741be08259cd4c1ef00d0fc9359fe5259d74"
+    },
+    {
+      "path": "templates/README.md",
+      "bytes": 2779,
+      "sha256": "09484009ed11c31f532e8d4d32d8edf91c4d66fc8c768f38541d0c4bc6a9dbf6"
+    },
+    {
+      "path": "templates/cover/glyph-orbit/README.md",
+      "bytes": 2398,
+      "sha256": "869753bf0bd76532ddfb30fd9414ad01ace0daf768a1b83d74f7b3d591bc95d9"
+    },
+    {
+      "path": "templates/cover/glyph-orbit/cover.template.html",
+      "bytes": 5034,
+      "sha256": "02d08f58fd8e9e04831bee5d081a1d1ba743941587da26e5f9765b9b729c7ed5"
+    },
+    {
+      "path": "templates/cover/glyph-orbit/nodes.example.json",
+      "bytes": 2302,
+      "sha256": "e32c1240c4d14291ec6ded799488a8171cea890e9c8e2a5a3a93abd6713e3290"
+    },
+    {
+      "path": "templates/cover/glyph-orbit/prompt_bg.txt",
+      "bytes": 481,
+      "sha256": "bffea977f160a40aff8185fe203403770b40ad225e0ecf65ae0aea0bda81b5bc"
+    },
+    {
+      "path": "templates/full-180s/QA-checklist.md",
+      "bytes": 8320,
+      "sha256": "6c5a27b08edc0b74b5a1e31da08af45c6d72455c83f863f8b516469f68579002"
+    },
+    {
+      "path": "templates/full-180s/README.md",
+      "bytes": 6775,
+      "sha256": "87aa0d48cd62898c79a9435d7dc8c861bc94bafb78ac0ba4277c7325ec7a3186"
+    },
+    {
+      "path": "templates/full-180s/chapters.template.ffmeta",
+      "bytes": 950,
+      "sha256": "dcde0e283d2ae8fd4f6b43900aef02a9060af9ebaedf00a1bec80f138f46c193"
+    },
+    {
+      "path": "templates/full-180s/intro_cues.template.json",
+      "bytes": 1124,
+      "sha256": "fb60a4738145cfd2a6c53b7ec0d0eeb0ed87ed7283de85df2db472f8d1ad9f7d"
+    },
+    {
+      "path": "templates/full-180s/script.template.json",
+      "bytes": 3974,
+      "sha256": "b21d041824c9d570f6bb6dde438960ede53f3e8da2c3e0d92133eb8db82b44db"
+    },
+    {
+      "path": "templates/full-180s/stage/assets/brand/logo_zhizhen.png",
+      "bytes": 302227,
+      "sha256": "d30af21fdee9e6e4979e10744016a4d3168eb0aa25fbe40b3c2bf4168945624e"
+    },
+    {
+      "path": "templates/full-180s/stage/assets/brand/logo_zhizhen_base.png",
+      "bytes": 301261,
+      "sha256": "52db47e3f185a2f6bfcf522c4b66b44759efd870e412d78bbe2c363fba446540"
+    },
+    {
+      "path": "templates/full-180s/stage/assets/brand/logo_zhizhen_lens.png",
+      "bytes": 13054,
+      "sha256": "4e76ba81469c0a395a513fc25951302e4d5e6e40fcdacf05e8ea1d4d54ff4864"
+    },
+    {
+      "path": "templates/full-180s/stage/film.js",
+      "bytes": 4055,
+      "sha256": "f33b1c1ea60960ae8512a77fe5435f66506bedb17a6a1a33bf779845b18d0d33"
+    },
+    {
+      "path": "templates/full-180s/stage/index.html",
+      "bytes": 1386,
+      "sha256": "49c389a96cc72156425fc795e33e53eb3d588ac50fc93f6e61d358c655030898"
+    },
+    {
+      "path": "templates/full-180s/stage/logo-motion.js",
+      "bytes": 1738,
+      "sha256": "71b1b77907f4ca2613c92e3d37d0aa0dd44feec1530a3d6c9d14157414e159dc"
+    },
+    {
+      "path": "templates/full-180s/stage/style.css",
+      "bytes": 4150,
+      "sha256": "3e00dd8c89d8fb8ab52380a33ba7e0e817f3f49423355e1021ced01c26bf1e5f"
+    },
+    {
+      "path": "templates/full-180s/stage_checks.template.json",
+      "bytes": 696,
+      "sha256": "939196e4327c52bb78c3f57b68a3c373a4dfc683bdad3a01e5de14431a42d714"
+    },
+    {
+      "path": "templates/full-180s/storyboard.template.md",
+      "bytes": 2959,
+      "sha256": "11f7c7dbeaa84033e2552a22d198d97a36d15846fba2f86e6641d480af66793d"
+    },
+    {
+      "path": "templates/full-180s/timeline.template.json",
+      "bytes": 3962,
+      "sha256": "df8d1a068fd0f12df33ec44991bc4002c93ec9b3596f351d5efa489330e9303f"
+    },
+    {
+      "path": "templates/glyph_timeline.template.json",
+      "bytes": 4456,
+      "sha256": "5542a63628ccf675d9e161381f089f97a346c247de561024751e4fefbaaf69f3"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/README.md",
+      "bytes": 9247,
+      "sha256": "3260e050c6bbcfc9fb3a2373cf13ea8ef3d2cf988375f9d04533f43258478e8e"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/checklist.md",
+      "bytes": 4178,
+      "sha256": "e58d6ffebfa7b33bc231ab064af81f9d9cd5cc196681ea73bf1b164dcf7435ce"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/prompts/h3_video_prompt.template.txt",
+      "bytes": 2644,
+      "sha256": "f8a21a9691e1928aaf1b54b9224c6705d7815fbb2194c1368bfa10798409cd9b"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/prompts/pair_characters.template.txt",
+      "bytes": 2288,
+      "sha256": "7987c302df0dab4ec6fdbd3d347ca43063be72d8d7685e16c2fc51111a49f94d"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/prompts/shadow_stage_bg.template.txt",
+      "bytes": 1412,
+      "sha256": "dfa989c039f82108cd859832388a497bd40673140db2dd88a627337411e2160b"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/prompts/worked_example_v6_medical.txt",
+      "bytes": 4961,
+      "sha256": "b758ede45b879c30a40f1f761762202e1c84b787b64a0f12f0a5002a1c6899bc"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/quiver_to_yi/README.md",
+      "bytes": 4710,
+      "sha256": "ada79d66a8186ac4832f7585be38e9533da5e1c5ec9460573ea80ed9463ec9ee"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/quiver_to_yi/assets/stage_closeup.jpg",
+      "bytes": 887100,
+      "sha256": "9a7fb87f79f003c38ace8a0dfb56715da42161853ed1507b4d60beb8dc78fa8a"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/quiver_to_yi/preview_hero.jpg",
+      "bytes": 266995,
+      "sha256": "f18cf4461bfe946d683ed029047e898df3ad13053a62391b624e3a0a4ab1c6bd"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/quiver_to_yi/render_vfx.mjs",
+      "bytes": 2081,
+      "sha256": "79345d544527ce255f1989514845cc7b6c14628ad86d483d7dae20496ec35c39"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/quiver_to_yi/shadow_vfx.js",
+      "bytes": 34269,
+      "sha256": "8d790ef005a24709b0d4a00c1f05874f95d4c0af8f7e51ff649116dae91ccdd7"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/quiver_to_yi/vfx.html",
+      "bytes": 763,
+      "sha256": "8fba381b98ec7b3bb492b24d9358da3afb7cbb6126f3b93e8267308a2fc3c322"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/storyboard.md",
+      "bytes": 6934,
+      "sha256": "4374561f16b144010d5e25d01aaaed04a65c2bdc3cc0bcc879e72b96b932a750"
+    },
+    {
+      "path": "templates/openings/guofeng-shadow/timeline.example.json",
+      "bytes": 1409,
+      "sha256": "0eb5ae3ba7b3fd03beb849f274fba104949b7e5e9d2990bc77ebead877149672"
+    },
+    {
+      "path": "templates/openings/midnight-archive/README.md",
+      "bytes": 4265,
+      "sha256": "c7c1d5cd390a798ad81e582b6596571d6a5976ec21430f30e96420fe15ac9b04"
+    },
+    {
+      "path": "templates/research/character-dossier.template.md",
+      "bytes": 3076,
+      "sha256": "0dbc180d1e53ea2aad35ec6bc390c06219966d80efe4d7c182e92b80894a0483"
+    },
+    {
+      "path": "templates/research/claims.template.csv",
+      "bytes": 759,
+      "sha256": "a9324d001e3a27621b6e1f671b688f7e7d9250f786207e96654e97b0b000c846"
+    },
+    {
+      "path": "templates/research/factcheck-report.template.md",
+      "bytes": 1379,
+      "sha256": "0e409b5143ae7446be3fe13fc2086ac4cb52d52ec8de3c90b7159b220ab1e21c"
+    },
+    {
+      "path": "templates/research/sources.template.csv",
+      "bytes": 873,
+      "sha256": "73cfd972cce2604e64295eb6f7e14f26d733d8d32af6bc4912b33f9b46104b56"
+    },
+    {
+      "path": "templates/stroke-writer/README.md",
+      "bytes": 3756,
+      "sha256": "55e68e39aa18af170c7566df0185496df8434032e927c50c5cc7a876b376b03c"
+    },
+    {
+      "path": "templates/stroke-writer/demo.html",
+      "bytes": 2821,
+      "sha256": "656cac08573c118249e240ec789de80c0d39994943f6decef863f22a7a64d537"
+    },
+    {
+      "path": "templates/stroke-writer/stroke-writer.css",
+      "bytes": 421,
+      "sha256": "d7c5c60861df732141002fa14b4adcb976d7badcffa1cecc5e9e773bdf1c152d"
+    },
+    {
+      "path": "templates/stroke-writer/stroke-writer.js",
+      "bytes": 9527,
+      "sha256": "c0ef8a9162a2931e8e7fdc78261a83bd5321726f77993d67660cb3af12856322"
+    },
+    {
+      "path": "templates/visual_sources.template.json",
+      "bytes": 1034,
+      "sha256": "2665148715b615aa1a21aa551aeb236206d35fa95d14019bce002ef630532a93"
+    },
+    {
+      "path": "templates/voice/README.md",
+      "bytes": 10851,
+      "sha256": "5a59fa177019f6bd7cd97e521b53fa23166e0666e520e0da7cfdd659fcf5b7d8"
+    },
+    {
+      "path": "templates/voice/lines.template.json",
+      "bytes": 1927,
+      "sha256": "578e3b408431b361613ba06fe0380fe2fda32a1becc55ce7678deb8a64930005"
+    },
+    {
+      "path": "templates/voice/listening-audit.template.csv",
+      "bytes": 1022,
+      "sha256": "fa768b9f0a50d6616838005d26a5d8b0d3e3dd7b1e07834ea15e31c3149ab28f"
+    },
+    {
+      "path": "templates/voice/mix_config.template.json",
+      "bytes": 1200,
+      "sha256": "fce1b3c859e416791ff0ecf6bbfca59a0e574a1759fff6eb1a740a4384c64f2b"
+    },
+    {
+      "path": "templates/voice/mix_template.py",
+      "bytes": 7506,
+      "sha256": "21b1ecabfb9380b8ce22eb41fd5c1bf8e9a2ef99444baa899b599c737e7e9088"
+    },
+    {
+      "path": "templates/voice/music_starter.py",
+      "bytes": 8725,
+      "sha256": "17caa52bfba28997c4ab6ae4742abffd518ab697c6d83cf2009a9627265c4c98"
+    },
+    {
+      "path": "templates/voice/pronunciation-audit.template.csv",
+      "bytes": 1782,
+      "sha256": "3d29a07824a96a0601d50c1847fc207250b09b00eed58c17ecf1a6b43642356e"
+    },
+    {
+      "path": "templates/voice/voice-casting.template.json",
+      "bytes": 2828,
+      "sha256": "3e3f2d0f2251747c051ec6a3e4c712069ea4f8af983ac18501440d2472e7fdb8"
+    }
+  ]
+}

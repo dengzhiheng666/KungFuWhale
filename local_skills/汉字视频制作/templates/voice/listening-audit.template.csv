@@ -1,0 +1,3 @@
+﻿cue_id,speaker,text,tts_text,polyphone_terms,audio_file,listener,listened_at,listened_full,heard_text,polyphone_heard,verdict,issue,action,retake_file,re_listened_at,human_attestation,notes
+s01,narrator,（示例行）这一句是字幕原文。,（示例行）这一句是 TTS 文本。,重（chóng）,audio/lines/s01.wav,张工（示例·请替换为真实听审人）,2026-12-24T18:05:12,yes,这一句是字幕原文,重 chóng ✓,ok,,,,,本人亲耳逐句试听,示例行：ok 的填法；正式听审请删除示例行
+s02,narrator,（示例行）这一句原来读错了，重录后复听。,（示例行）这一句改写后重录。,相（xiàng）,audio/lines/s02.wav,张工（示例·请替换为真实听审人）,2026-12-24T18:06:40,yes,这一句改写后重录,相 xiàng ✓,corrected,首轮「相邦」听成 xiāng,tts_text 改「相国」并重录,audio/lines/s02.wav,2026-12-24T18:20:05,本人亲耳逐句试听,示例行：corrected 的填法（issue/action/retake_file/re_listened_at 必填）

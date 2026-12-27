@@ -26,7 +26,9 @@ Skills are read from four roots, in precedence order:
 
 plus the built-in skills shipped with the app (``BUILTIN_SKILLS``, defined in
 ``builtin_skills.py``: ``skill-creator`` first, then the web/app programming set), which
-are available by default and have the lowest precedence.
+are available by default and have the lowest precedence. Larger packaged skills such as
+``汉字视频制作`` are not built-ins: they live under ``local_skills/`` in the distribution and
+the Windows installer seeds them into the user's global skill root.
 
 Project skills shadow global skills with the same name, and any user skill shadows a built-in
 skill with the same name. Disabled skills (built-ins included) are remembered in
@@ -290,13 +292,6 @@ def _builtin_skills():
     for folder, text in BUILTIN_SKILLS.items():
         frontmatter, body = parse_frontmatter(text)
         name = _squash(frontmatter.get("name") or folder, 64) or folder
-        bundle = builtin_skills.BUILTIN_SKILL_BUNDLES.get(folder)
-        bundle_dir = Path(bundle) if bundle is not None and Path(bundle).is_dir() else None
-        bundle_files = []
-        if bundle_dir is not None:
-            skill_file = _skill_file_in(bundle_dir)
-            if skill_file is not None:
-                bundle_files = _list_skill_files(bundle_dir, skill_file)
         result.append({
             "id": "%s:%s" % (BUILTIN_SCOPE, name),
             "name": name,
@@ -304,10 +299,10 @@ def _builtin_skills():
             "when_to_use": _squash(frontmatter.get("when_to_use") or "", 240),
             "scope": BUILTIN_SCOPE,
             "source": "kungfu",
-            "path": str(bundle_dir) if bundle_dir is not None else "",
+            "path": "",
             "body": body,
             "frontmatter": frontmatter,
-            "files": bundle_files,
+            "files": [],
             "updated_at": 0,
         })
     return result

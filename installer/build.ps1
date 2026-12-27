@@ -286,9 +286,14 @@ foreach ($name in $rootFiles) {
     if (-not (Test-Path -LiteralPath $source)) { throw "Missing application file: $source" }
     Copy-Item -LiteralPath $source -Destination $payload -Force
 }
-$bundledSkillsDir = Join-Path $root 'builtin_skill_bundles'
-if (-not (Test-Path -LiteralPath $bundledSkillsDir -PathType Container)) { throw "Missing bundled skills folder: $bundledSkillsDir" }
-Copy-Item -LiteralPath $bundledSkillsDir -Destination $payload -Recurse -Force
+$localSkillsDir = Join-Path $root 'local_skills'
+if (-not (Test-Path -LiteralPath $localSkillsDir -PathType Container)) { throw "Missing local skills folder: $localSkillsDir" }
+Copy-Item -LiteralPath $localSkillsDir -Destination $payload -Recurse -Force
+# These are installer seeds for user-owned local skills, never built-ins. Keep caches out of the payload.
+Get-ChildItem -LiteralPath (Join-Path $payload 'local_skills') -Recurse -Directory -Force -Filter '__pycache__' -ErrorAction SilentlyContinue |
+    Remove-Item -Recurse -Force
+Get-ChildItem -LiteralPath (Join-Path $payload 'local_skills') -Recurse -File -Force -Filter '*.pyc' -ErrorAction SilentlyContinue |
+    Remove-Item -Force
 $deepseekTokenizerDir = Join-Path $root 'deepseek_tokenizer'
 if (-not (Test-Path -LiteralPath $deepseekTokenizerDir -PathType Container)) { throw "Missing vendored DeepSeek tokenizer folder: $deepseekTokenizerDir" }
 Copy-Item -LiteralPath $deepseekTokenizerDir -Destination $payload -Recurse -Force
@@ -326,6 +331,16 @@ $requiredPayload = @(
 foreach ($relative in $requiredPayload) {
     if (-not (Test-Path -LiteralPath (Join-Path $payload $relative))) {
         throw "Installer payload is missing required file: $relative"
+    }
+}
+$localSkillDirs = @(Get-ChildItem -LiteralPath (Join-Path $payload 'local_skills') -Directory -ErrorAction SilentlyContinue)
+if ($localSkillDirs.Count -eq 0) { throw 'Installer payload is missing local skill seeds.' }
+foreach ($skillDir in $localSkillDirs) {
+    foreach ($requiredFile in @('SKILL.md', 'manifest.json', 'VERSION')) {
+        $relative = Join-Path (Join-Path 'local_skills' $skillDir.Name) $requiredFile
+        if (-not (Test-Path -LiteralPath (Join-Path $payload $relative))) {
+            throw "Installer payload is missing required local skill file: $relative"
+        }
     }
 }
 Write-Host ("Staged {0} application files." -f (Get-ChildItem -LiteralPath $payload -Recurse -File).Count)

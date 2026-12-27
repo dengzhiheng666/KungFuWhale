@@ -30,6 +30,7 @@ namespace KungFuWhale.Setup
         public bool LaunchNoOpen;
         public bool KeepData;
         public bool SkipDeps;
+        public string SkillsDir;
         public string LogPath;
         public bool Help;
 
@@ -64,6 +65,9 @@ namespace KungFuWhale.Setup
                     case "dir":
                     case "d":
                         if (!string.IsNullOrEmpty(value)) options.Dir = value.Trim('"');
+                        break;
+                    case "skillsdir":
+                        if (!string.IsNullOrEmpty(value)) options.SkillsDir = value.Trim('"');
                         break;
                     case "python":
                         if (!string.IsNullOrEmpty(value)) options.Python = value.Trim('"');
@@ -769,6 +773,10 @@ namespace KungFuWhale.Setup
                 ShellIntegration.RegisterUninstall(_target, PythonPath, _log);
                 ShellIntegration.WriteInstallMarker(_target, PythonPath, _log);
 
+                Report(94, "registry", "Installing local skills");
+                RemoveLegacyBuiltinSkills();
+                SeedLocalSkills();
+
                 Report(100, "finish", "Installation complete");
                 _log.Write("Installation complete.");
                 return null;
@@ -854,6 +862,78 @@ namespace KungFuWhale.Setup
                     }
                     _log.Write("Extracted " + done + " payload entries.");
                 }
+            }
+        }
+
+        /// <summary>
+        /// Copy bundled local skill seeds into the user's own skills folder. A local skill is
+        /// user-editable, so an existing folder is never overwritten by an upgrade or repair.
+        /// </summary>
+        private void SeedLocalSkills()
+        {
+            string sourceRoot = Path.Combine(_target, "local_skills");
+            if (!Directory.Exists(sourceRoot)) return;
+            string skillsRoot = ResolveSkillsDir();
+            Directory.CreateDirectory(skillsRoot);
+            foreach (string skillDir in Directory.GetDirectories(sourceRoot))
+            {
+                string name = Path.GetFileName(skillDir);
+                string destination = Path.Combine(skillsRoot, name);
+                if (Directory.Exists(destination))
+                {
+                    _log.Write("Local skill already exists; keeping user copy: " + destination);
+                    continue;
+                }
+                string staging = destination + ".installing-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                try
+                {
+                    CopyDirectory(skillDir, staging);
+                    Directory.Move(staging, destination);
+                    _log.Write("Installed local skill: " + destination);
+                }
+                catch
+                {
+                    try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch { }
+                    throw;
+                }
+            }
+        }
+
+        private string ResolveSkillsDir()
+        {
+            if (!string.IsNullOrEmpty(_options.SkillsDir)) return Path.GetFullPath(_options.SkillsDir);
+            string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (string.IsNullOrEmpty(profile)) profile = Environment.GetEnvironmentVariable("USERPROFILE");
+            if (string.IsNullOrEmpty(profile)) throw new InvalidOperationException("Could not locate the user profile for local skills.");
+            return Path.Combine(profile, ".kungfu", "skills");
+        }
+
+        private static void CopyDirectory(string source, string destination)
+        {
+            Directory.CreateDirectory(destination);
+            foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            {
+                string relative = file.Substring(source.Length).TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string target = Path.Combine(destination, relative);
+                string parent = Path.GetDirectoryName(target);
+                if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                File.Copy(file, target, false);
+            }
+        }
+
+        private void RemoveLegacyBuiltinSkills()
+        {
+            string legacy = Path.Combine(_target, "builtin_skill_bundles");
+            if (!Directory.Exists(legacy)) return;
+            try
+            {
+                Directory.Delete(legacy, true);
+                _log.Write("Removed legacy builtin_skill_bundles folder.");
+            }
+            catch (Exception ex)
+            {
+                // A stale read-only bundle must not block an otherwise healthy install.
+                _log.Write("Could not remove legacy builtin_skill_bundles folder: " + ex.Message);
             }
         }
 
@@ -1280,6 +1360,7 @@ namespace KungFuWhale.Setup
                 "Kung Fu Whale Setup " + AppInfo.Version + "\r\n\r\n" +
                 "/silent            Run without a user interface\r\n" +
                 "/dir=<folder>      Installation folder\r\n" +
+                "/skillsdir=<folder> Folder for seeded local skills (default %USERPROFILE%\\.kungfu\\skills)\r\n" +
                 "/python=<exe>      Python 3.12+ interpreter\r\n" +
                 "/key=<api key>     Save DEEPSEEK_API_KEY to .env\r\n" +
                 "/mirror=pypi|tsinghua|aliyun\r\n" +

@@ -1,0 +1,24 @@
+{
+  "version": "1.0",
+  "collected_date": "YYYY-MM-DD",
+  "policy": "只用公版/开放授权；逐项署名、链接、授权、改动说明；AI生成素材不得冒称真实文物",
+  "assets": [
+    {
+      "file": "meaningful_name.jpg",
+      "local": "assets/visual/meaningful_name.jpg",
+      "title": "official artifact title",
+      "author": "creator / photographer",
+      "source_page": "https://commons.wikimedia.org/wiki/File:...",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "description": "what this picture actually shows; do not imply more than the source supports",
+      "used_in": "which chapter / interaction uses it",
+      "modifications": "scale crop, Ken Burns, callouts, credit",
+      "bytes": 0,
+      "sha256": "fill after download"
+    }
+  ],
+  "generated_with_minimax": false,
+  "minimax_calls": [],
+  "note": "AI-generated illustrations must be listed separately and labelled 示意/AI生成, never as a real artifact photograph."
+}

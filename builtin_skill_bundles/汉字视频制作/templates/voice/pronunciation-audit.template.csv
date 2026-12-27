@@ -1,4 +1,0 @@
-﻿cue_id,text,review_term,expected_reading_here,other_readings,context_evidence,check_method,observed_pronunciation,status,correction_action,retry_count,final_audio_file,notes
-EXAMPLE-1,"银行里的档案","行","háng","xíng","“银行”固定读 yínháng","逐句审听（ASR 仅辅助）","háng","ok","none",0,"audio/lines/c05.wav","人工/审听确认后保留"
-EXAMPLE-2,"长大后才明白","长","zhǎng","cháng","“长大”表示成长，读 zhǎng","逐句审听","首轮 cháng（错）；重录后 zhǎng（通过）","corrected","只改 TTS 文本：同义改写/拆句后重合成",1,"audio/lines/c18_v2.wav","字幕保留原字；重录后复核通过"
-TEMPLATE-3,"{{待审核句子}}","{{目标汉字/词}}","{{此处正确读音与拼音}}","{{其他读音}}","{{词义/词典/专名/引文依据}}","{{逐句听审；ASR 仅辅助}}","{{实际听到的读音}}","pending|ok|corrected|failed","{{none 或改写后重合成；最多自动 3 次}}",0,"{{audio/lines/cXX_vN.wav}}","{{新版本/计费字符/未解决原因}}"

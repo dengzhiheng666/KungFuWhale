@@ -9,13 +9,10 @@ Settings → Skills. The guidance is generic for web/app projects, and each skil
 ``run_command``, ``ask_user``, ``progress_write``, ``run_tests``...); a test keeps those names in
 sync with the agent's tool list.
 
-The built-ins are inline Markdown. Optional package bundles can be registered in
-``BUILTIN_SKILL_BUNDLES`` (directory under ``builtin_skill_bundles/<name>/``), which exposes
-their resources read-only through ``load_skill(file=...)``. ``汉字视频制作`` is intentionally not
-registered as a built-in; projects can provide their own copy under ``.kungfu/skills``.
+The built-ins are inline Markdown. ``汉字视频制作`` is intentionally not a built-in: its full
+package lives under ``local_skills/汉字视频制作`` and is installed as a user-owned local skill,
+so it is discovered from the normal project/global skill roots and can be edited in Settings.
 """
-
-from pathlib import Path
 
 CODE_REVIEW_SKILL = """---
 name: code-review
@@ -1584,12 +1581,5 @@ BUILTIN_SKILLS = {
     "考据型资料页制作": EVIDENCE_DOSSIER_SKILL,
 }
 
-# Optional package built-ins would keep the complete portable skill (SKILL.md plus bundled
-# resources) in one read-only app directory. None are registered as built-ins right now:
-# 汉字视频制作 was moved out of the built-in catalog and is provided by projects under
-# <working folder>/.kungfu/skills/汉字视频制作. The resource directory is kept for those
-# project copies/tests, but the app no longer lists or loads it as a built-in.
-BUILTIN_SKILL_BUNDLE_ROOT = Path(__file__).resolve().parent / "builtin_skill_bundles"
-BUILTIN_SKILL_BUNDLES = {}
-for _bundle_name, _bundle_dir in BUILTIN_SKILL_BUNDLES.items():
-    BUILTIN_SKILLS[_bundle_name] = (_bundle_dir / "SKILL.md").read_text(encoding="utf-8-sig")
+# No package bundles are registered as built-ins. 汉字视频制作 is shipped as a local skill
+# (local_skills/汉字视频制作) and installed into the user's ~/.kungfu/skills directory.

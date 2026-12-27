@@ -17,7 +17,7 @@ import pytest
 from tools import file_tools, visual_tools
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = ROOT / "builtin_skill_bundles" / "汉字视频制作"
+BUNDLE = ROOT / "local_skills" / "汉字视频制作"
 PROJECT_TOOL = BUNDLE / "scripts" / "hanzi_project.py"
 
 

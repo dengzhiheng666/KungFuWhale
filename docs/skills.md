@@ -13,7 +13,7 @@ Skills are discovered from these folders, in precedence order:
 | Project (Claude-compatible) | `<working folder>/.claude/skills` |
 | Global | `~/.kungfu/skills` |
 | Global (Claude-compatible) | `~/.claude/skills` |
-| Built-in | Shipped with the app inline in `builtin_skills.py`; optional package bundles under `builtin_skill_bundles/` can be registered there |
+| Built-in | Shipped with the app inline in `builtin_skills.py` (instruction text only; packaged skills are never built-ins) |
 
 Each skill is a **folder** containing `SKILL.md` (or `skill.md`). Project skills take
 precedence over global skills with the same name, and any of your skills shadows a built-in
@@ -47,15 +47,18 @@ Twenty built-in skills are enabled by default, in this order:
 
 The newer skills include a short Chinese summary in their description.
 All built-ins are inline Markdown. `汉字视频制作` is intentionally **not** a built-in skill: it is
-not in `BUILTIN_SKILLS`/`BUILTIN_SKILL_BUNDLES`, so it never appears as a second built-in entry in
-Settings or in the agent catalog. Projects that need it provide their own copy under
-`<working folder>/.kungfu/skills/汉字视频制作` (or a global copy); it loads as a normal project/global
-skill and is editable like any other user skill. The resource directory
-`builtin_skill_bundles/汉字视频制作/` remains in this repository as a reference source for such
-copies and for tooling/tests only. Its single-character workflow uses `scripts/hanzi_project.py`
-to create or resume `W/<汉字>/`, automatically loads the inline `考据型资料页制作` skill, and
+not in `BUILTIN_SKILLS` and is not registered as a package built-in, so it never appears as a
+"Built-in" entry in Settings or in the agent catalog. Its complete v1.23.1 package lives under
+`local_skills/汉字视频制作/` in this repository, and the Windows installer seeds it as a
+user-owned **local skill** at `%USERPROFILE%\.kungfu\skills\汉字视频制作` on first install. If that
+folder already exists (for example after the user edited it), setup leaves the user copy untouched;
+upgrades, repairs and uninstalls do not overwrite or remove it. In KFW it appears with **Global**
+scope and can be edited, exported, copied, enabled or disabled like any other local skill. Put a
+copy under `<working folder>/.kungfu/skills/汉字视频制作` for a project-local version; project
+skills shadow global ones. Its single-character workflow uses `scripts/hanzi_project.py` to
+create or resume `W/<汉字>/`, automatically loads the inline `考据型资料页制作` built-in skill, and
 keeps every project file in that character folder. Different characters can run concurrently in
-separate KFW chats; see `references/00-single-input-and-parallel.md` in the project skill.
+separate KFW chats; see `references/00-single-input-and-parallel.md` in the skill package.
 Disable any of them in Settings → Skills, or copy one to the project or global scope (⋯ →
 **Copy to…**, or **Make editable copy** in the viewer) to customize it. Your copy then overrides
 the built-in version.

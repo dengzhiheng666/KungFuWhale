@@ -1,0 +1,25 @@
+{
+  "char": "字",
+  "title": "一个字的前世时间轴",
+  "note": "约数为通行字体分期；某字是否已见要逐项核证据，不能硬套。每站主视觉必须是该时期字形，或「未见确证 / 已见·无开放摹写」占位卡；不得用照片占主位，不得借字、借形，不得用构件拼合摹写顶替本字字形。",
+  "glyph_rules": {
+    "main_visual": "每站主视觉：① 该时期本字真摹写/开放授权字形；② 本字未见确证 → .era-placeholder 占位卡（大字「未见确证」+「本片检索所及，未见确证」）；③ 本字已见但本片无开放摹写 → .era-placeholder 占位卡（「已见·无开放摹写」+ 出处）；④ 楷书/简化字可用文字字形。不得用甲骨/青铜器/书页照片占主位。",
+    "single_glyph_height_px": [140, 160],
+    "double_glyph_heights_px": [100, 120],
+    "double_main_height_px": [135, 150],
+    "placeholder_height_px": [140, 160],
+    "object_fit": "contain",
+    "forbidden": "禁止借字/借形（其它字的字形顶替本字）、禁止拼合摹写进入成片时间轴/封面、禁止现代字体冒充甲骨/金文/小篆、禁止把占位写成「本字已见」。",
+    "placeholder_text": "未见确证 → 「未见确证」＋小字「本片检索所及，未见确证」；已见无摹写 → 「已见·无开放摹写」＋出处。可另用文字说明构件证据（如「构件「土」已见于甲骨」），但不得展示构件字形。",
+    "source_manifest": "research/visual-sources/glyph-sources.json"
+  },
+  "stages": [
+    {"dynasty": "商晚期", "date_range": "约公元前1250—前1046", "script": "甲骨文", "glyph": "本字甲骨文字形（有确证且有开放摹写时）", "glyph_asset": "assets/glyphs/<stage1>.png", "glyph_badge": "甲骨文", "placeholder": "本字未见确证 → 「未见确证」占位卡（不放任何字形）", "evidence": "甲骨文已见该字的证据 / 本片检索所及未见确证", "limits": "不能把后世字形倒推；未见确证就写未见确证，不得借字/借形", "visual": "该时期本字字形 或 未见确证占位卡（不用甲骨照片占主位）"},
+    {"dynasty": "商周至战国", "date_range": "约公元前11世纪—前221", "script": "金文", "glyph": "金文「X」（有确证且有开放摹写时）", "glyph_asset": "assets/glyphs/<stage2>.png", "glyph_badge": "金文", "placeholder": "已见但无开放摹写 → 「已见·无开放摹写」占位卡＋出处", "evidence": "金文字形从…（注明器名/出处）", "limits": "摹写非原件；已见不等于有开放字形；不得用拼合摹写顶替", "visual": "公有领域金文字形 或 已见·无开放摹写占位卡"},
+    {"dynasty": "秦—西汉初", "date_range": "前221—前2世纪", "script": "小篆", "glyph": "小篆「X」", "glyph_asset": "assets/glyphs/<stage3>.png", "glyph_badge": "小篆", "placeholder": "已见但无开放摹写 → 「已见·无开放摹写」占位卡＋出处", "evidence": "小篆字形/《说文》析形", "limits": "《说文》是东汉分析；不得用拼合摹写顶替", "visual": "公有领域小篆字形 或 已见·无开放摹写占位卡"},
+    {"dynasty": "西汉—魏晋", "date_range": "成熟于西汉，通行至魏晋", "script": "隶书", "glyph": "隶书「X」", "glyph_asset": "assets/glyphs/<stage4>.png", "glyph_badge": "隶书·示意", "placeholder": "无合法隶书字形时 → 占位卡（写明「无开放摹写」）", "evidence": "隶变发生的关键部件变化", "limits": "字体成熟期不等于词义产生期；示意需标注", "visual": "隶书字形（可用合法隶书字体，标示意）"},
+    {"dynasty": "魏晋—今", "date_range": "约3世纪起", "script": "楷书", "glyph": "楷书「X」", "glyph_asset": "assets/glyphs/<stage5>.svg", "glyph_badge": "楷书", "evidence": "繁体字形定型", "limits": "勿写某年突然发明", "visual": "矢量楷书字形（文字字形）"},
+    {"dynasty": "1956—今", "date_range": "1956方案；2013规范", "script": "简化字", "glyph": "繁体「X」→简化「X」", "glyph_asset": "assets/glyphs/<stage6>.svg", "glyph_badge": "简化字", "evidence": "简化/规范对照", "limits": "不能倒推古文字本义", "visual": "双字形矢量对照（每字≥100px，主字≥135px）"}
+  ],
+  "source_ids": ["S01", "S02", "S06", "S08", "S09"]
+}
