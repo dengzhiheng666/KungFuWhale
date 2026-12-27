@@ -16,6 +16,17 @@ imageio-ffmpeg>=0.4.9
 # Free first-pass neural narration for Video Studio (Microsoft Edge TTS, online)
 edge-tts>=7.0.0
 
+# HTTP client used by Video Studio's MiniMax integration (imported during app startup)
+requests>=2.31.0
+
+# Raster rendering for Video Studio title cards, subtitles and covers
+Pillow>=10.0.0
+
+# Bundled local 汉字视频制作 skill: audio synthesis, tone checks and pinyin subtitles
+numpy>=1.26
+scipy>=1.11
+pypinyin>=0.51.0
+
 # --- Development / testing (optional; install separately) ---
 # pip install pytest
 # python -m pytest

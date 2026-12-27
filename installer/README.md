@@ -67,7 +67,9 @@ rail) and click **Demo** to load a four-database insurance workspace — no API 
   default options is ideal). The wizard detects `py.exe`, the registry, `PATH` and common install
   folders, or lets the user browse for `python.exe`.
 - Internet access for the one-time `pip install` (PyPI, or the Tsinghua/Aliyun mirror selectable in
-  the wizard).
+  the wizard). It installs `requirements.txt` — `openai`, `tokenizers`, `imageio-ffmpeg`,
+  `edge-tts`, `requests`, `Pillow`, `numpy`, `scipy` and `pypinyin` — and setup imports every one of
+  these packages in the new runtime before reporting success.
 - **Node.js 22.x LTS** for JavaScript/TypeScript notebook cells and Video Studio's HTML/CSS/GSAP
   scenes. The installer ships GSAP and playwright-core; an installed Chromium, Chrome or Edge
   provides the rendering engine.
@@ -470,6 +472,7 @@ wizard was reviewed page-by-page in English and Chinese by loading the compiled 
 | --- | --- |
 | “No compatible Python found” | Install Python 3.12+ from python.org with the default options, then click **Detect again**. The Microsoft Store alias may not expose pip to a venv; use the python.org build. |
 | Dependency install fails | Check the network/proxy, choose the Tsinghua or Aliyun mirror, or retry. The wizard keeps a detailed log; **Open log** shows pip output. |
+| App log shows `ModuleNotFoundError` (for example `requests`) | An older build left the runtime incomplete. Re-run the newest installer and choose **Upgrade / repair**, or run `<install>\runtime\Scripts\pip.exe install -r <install>\requirements.txt`. Setup now imports every runtime package before reporting success. |
 | “Application Control policy blocked this file” | Smart App Control blocked an unsigned build. Sign the setup and launcher (see **Code signing**), or disable Smart App Control (not recommended, and one-way). |
 | SmartScreen warning | Expected for unsigned/low-reputation publishers; signing with an EV certificate removes it. |
 | Port 8888 already in use | The app reuses 8888 by design and closes a stale instance. Set `LLM_CHAT_PORT` in `.env` before launching if another service needs that port. |

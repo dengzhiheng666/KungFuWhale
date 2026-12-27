@@ -52,7 +52,7 @@
 - <img src="docs/assets/icons/mic.svg" width="18" height="18" alt=""> **语音与媒体**：听写、转写、朗读，以及旁白 + 分镜合成 MP4，都在对话里完成。
 - <img src="docs/assets/icons/shield.svg" width="18" height="18" alt=""> **你说了算**：文件读写限制在所选目录；Plan / Ask / Agent 三档权限，修改前自动创建检查点。
 - <img src="docs/assets/icons/receipt.svg" width="18" height="18" alt=""> **账目透明**：每条回答显示用时与费用，余额、速度与 Token 用量实时更新。
-- <img src="docs/assets/icons/code.svg" width="18" height="18" alt=""> **轻到可以改**：后端只依赖标准库、`openai` 与内置 FFmpeg；前端无构建；Windows 可一键安装。
+- <img src="docs/assets/icons/code.svg" width="18" height="18" alt=""> **轻到可以改**：后端以标准库为主，仅依赖 `requirements.txt` 中的少量包（`openai`、`requests`、`Pillow` 等）与内置 FFmpeg；前端无构建；Windows 可一键安装。
 
 ---
 
@@ -303,7 +303,7 @@ python -m pip install pytest
 python -m pytest            # 413 项测试，无需 API Key 或网络
 ```
 
-测试覆盖 Agent 安全边界、Auto 路由、电脑操作（CUA）与按应用授权、连接检测、会话上下文、Notebook、本地技能、系统提示词管理、TTS、ASR、Files API、媒体合成、视觉测试、Data Studio 数据引擎与数据目录、更新逻辑。项目保持“零框架”：后端标准库 + `openai` + 内置 FFmpeg，前端无构建步骤。
+测试覆盖 Agent 安全边界、Auto 路由、电脑操作（CUA）与按应用授权、连接检测、会话上下文、Notebook、本地技能、系统提示词管理、TTS、ASR、Files API、媒体合成、视觉测试、Data Studio 数据引擎与数据目录、更新逻辑。项目保持“零框架”：后端以标准库为主 + `requirements.txt` 中的少量 Python 包 + 内置 FFmpeg，前端无构建步骤。
 
 **Data Studio 可选连接器**（SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet）默认不安装，按需运行 `pip install -r requirements-data.txt`；应用会检测缺失驱动并显示安装指引。
 
@@ -328,6 +328,7 @@ python -m pytest            # 413 项测试，无需 API Key 或网络
 | 问题 | 解决 |
 | --- | --- |
 | Python 版本不对 | `py -3.12 -m venv .venv`（Windows）或 `python3.12 -m venv .venv`，激活后再安装依赖。 |
+| 启动时报 `ModuleNotFoundError`（如 `requests`） | 依赖未装全或使用了旧安装包。重新运行新版安装器选择“升级 / 修复”，或执行 `pip install -r requirements.txt`。 |
 | 安装包被 Windows 拦截 | 未签名构建会被智能应用控制拦截，请从源码运行，详见 [installer/README.md](installer/README.md#troubleshooting)。 |
 | 端口冲突 | `python app.py --port 8080`，或在 `.env` 中设置 `LLM_CHAT_PORT`。 |
 | 麦克风无法录音 | 允许浏览器访问麦克风，并通过 `http://127.0.0.1` 或 HTTPS 打开应用。 |

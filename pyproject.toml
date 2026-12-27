@@ -14,6 +14,11 @@ dependencies = [
     "tokenizers>=0.20.0",
     "imageio-ffmpeg>=0.4.9",
     "edge-tts>=7.0.0",
+    "requests>=2.31.0",
+    "Pillow>=10.0.0",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "pypinyin>=0.51.0",
 ]
 
 [project.optional-dependencies]

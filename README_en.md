@@ -52,7 +52,7 @@ Highlights:
 - <img src="docs/assets/icons/mic.svg" width="18" height="18" alt=""> **Voice and media**: dictation, transcription, read-aloud, and narration + storyboard → MP4, all inside the conversation.
 - <img src="docs/assets/icons/shield.svg" width="18" height="18" alt=""> **You stay in control**: file access stays inside the folder you choose; Plan / Ask / Agent modes, with a checkpoint before every edit.
 - <img src="docs/assets/icons/receipt.svg" width="18" height="18" alt=""> **Transparent costs**: time and cost under every answer; balance, speed and token usage update live.
-- <img src="docs/assets/icons/code.svg" width="18" height="18" alt=""> **Small enough to hack on**: the backend needs only the standard library, `openai` and bundled FFmpeg; the frontend is build-free; Windows gets a one-click installer.
+- <img src="docs/assets/icons/code.svg" width="18" height="18" alt=""> **Small enough to hack on**: the backend is mostly standard library, with only a few packages from `requirements.txt` (`openai`, `requests`, `Pillow`, etc.) plus bundled FFmpeg; the frontend is build-free; Windows gets a one-click installer.
 
 ---
 
@@ -303,7 +303,7 @@ python -m pip install pytest
 python -m pytest            # 413 tests, no API key or network needed
 ```
 
-Tests cover agent safety boundaries, Auto routing, Computer Use (CUA) and per-app consent, connection checks, session context, notebooks, local skills, editable system prompts, TTS, ASR, Files API, media composition, visual tests, the Data Studio source engine and catalogue, and updates. The project stays framework-free: standard library + `openai` + bundled FFmpeg on the backend, no build step on the frontend.
+Tests cover agent safety boundaries, Auto routing, Computer Use (CUA) and per-app consent, connection checks, session context, notebooks, local skills, editable system prompts, TTS, ASR, Files API, media composition, visual tests, the Data Studio source engine and catalogue, and updates. The project stays framework-free: mostly standard library plus a few packages from `requirements.txt` and bundled FFmpeg on the backend, with no build step on the frontend.
 
 **Optional Data Studio connectors** (SQL Server / Oracle / Access / Trino / PostgreSQL / MySQL / Parquet) are not installed by default. Install them with `pip install -r requirements-data.txt`; the app detects missing drivers and shows the relevant setup guidance.
 
@@ -328,6 +328,7 @@ No telemetry, no analytics. Full details in [PRIVACY.md](PRIVACY.md).
 | Problem | Fix |
 | --- | --- |
 | Wrong Python version | `py -3.12 -m venv .venv` (Windows) or `python3.12 -m venv .venv`, activate it, then install dependencies. |
+| Startup fails with `ModuleNotFoundError` (for example `requests`) | Python packages are incomplete or an older installer was used. Re-run the newest installer and choose **Upgrade / repair**, or run `pip install -r requirements.txt`. |
 | Windows blocks the installer | Smart App Control blocks unsigned builds — run from source instead; see [installer/README.md](installer/README.md#troubleshooting). |
 | Port conflict | `python app.py --port 8080`, or set `LLM_CHAT_PORT` in `.env`. |
 | Microphone won't record | Allow microphone access and open the app via `http://127.0.0.1` or HTTPS. |

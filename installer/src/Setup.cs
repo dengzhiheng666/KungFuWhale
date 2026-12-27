@@ -1029,7 +1029,10 @@ namespace KungFuWhale.Setup
             Report(80, "verify", "Checking Python packages");
             string output;
             int exitCode;
-            bool ok = ProcessUtil.RunCapture(pip, "-c \"import openai, imageio_ffmpeg; print('ok')\"", _target, 120000, out output, out exitCode);
+            bool ok = ProcessUtil.RunCapture(
+                pip,
+                "-c \"import openai, tokenizers, imageio_ffmpeg, edge_tts, requests, PIL, numpy, scipy, pypinyin; print('ok')\"",
+                _target, 120000, out output, out exitCode);
             if (!ok || exitCode != 0)
             {
                 _log.Write("Verification output: " + output);
