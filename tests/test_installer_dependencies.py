@@ -75,10 +75,19 @@ def test_pyproject_dependencies_match_runtime_requirements():
     assert _declared_requirements() <= pyproject_names
 
 
+def test_tokenizers_is_pinned_below_the_breaking_1_0_api():
+    requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8")
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert "tokenizers>=0.20.0,<1.0.0" in requirements
+    assert '"tokenizers>=0.20.0,<1.0.0"' in pyproject
+
+
 def test_installer_verifies_runtime_imports_before_completing():
     setup = (ROOT / "installer" / "src" / "Setup.cs").read_text(encoding="utf-8")
     verify = setup[setup.index("private void VerifyInstall()"):setup.index("private static string MirrorUrl")]
-    assert "import openai, tokenizers, imageio_ffmpeg, edge_tts, requests, PIL, numpy, scipy, pypinyin; print('ok')" in verify
+    assert "import openai, tokenizers, imageio_ffmpeg, edge_tts, requests, PIL, numpy, scipy, pypinyin, deepseek_tokens;" in verify
+    assert "assert hasattr(tokenizers.Tokenizer, 'encode')" in verify
+    assert "assert deepseek_tokens.count_text('ok') > 0" in verify
     assert "throw new InvalidOperationException(I18n.T(\"error.verify\")" in verify
     # The verification runs in the installed runtime after pip installs requirements.txt.
     assert "Path.Combine(Path.Combine(Path.Combine(_target, \"runtime\"), \"Scripts\"), \"python.exe\")" in verify

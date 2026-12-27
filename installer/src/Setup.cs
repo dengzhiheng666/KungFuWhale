@@ -1031,7 +1031,7 @@ namespace KungFuWhale.Setup
             int exitCode;
             bool ok = ProcessUtil.RunCapture(
                 pip,
-                "-c \"import openai, tokenizers, imageio_ffmpeg, edge_tts, requests, PIL, numpy, scipy, pypinyin; print('ok')\"",
+                "-c \"import openai, tokenizers, imageio_ffmpeg, edge_tts, requests, PIL, numpy, scipy, pypinyin, deepseek_tokens; assert hasattr(tokenizers.Tokenizer, 'encode'); assert deepseek_tokens.count_text('ok') > 0; print('ok')\"",
                 _target, 120000, out output, out exitCode);
             if (!ok || exitCode != 0)
             {

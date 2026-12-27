@@ -11,7 +11,7 @@ requires-python = ">=3.8"
 license = { file = "LICENSE" }
 dependencies = [
     "openai>=2.48.0",
-    "tokenizers>=0.20.0",
+    "tokenizers>=0.20.0,<1.0.0",
     "imageio-ffmpeg>=0.4.9",
     "edge-tts>=7.0.0",
     "requests>=2.31.0",

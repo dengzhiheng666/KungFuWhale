@@ -328,7 +328,7 @@ No telemetry, no analytics. Full details in [PRIVACY.md](PRIVACY.md).
 | Problem | Fix |
 | --- | --- |
 | Wrong Python version | `py -3.12 -m venv .venv` (Windows) or `python3.12 -m venv .venv`, activate it, then install dependencies. |
-| Startup fails with `ModuleNotFoundError` (for example `requests`) | Python packages are incomplete or an older installer was used. Re-run the newest installer and choose **Upgrade / repair**, or run `pip install -r requirements.txt`. |
+| Startup or runtime dependency errors (for example `ModuleNotFoundError: requests` or `'tokenizers.Tokenizer' object has no attribute 'encode'`) | Python packages are incomplete, incompatible, or from an older installer. Re-run the newest installer and choose **Upgrade / repair**, or run `pip install -r requirements.txt` (`tokenizers<1.0` is pinned). |
 | Windows blocks the installer | Smart App Control blocks unsigned builds — run from source instead; see [installer/README.md](installer/README.md#troubleshooting). |
 | Port conflict | `python app.py --port 8080`, or set `LLM_CHAT_PORT` in `.env`. |
 | Microphone won't record | Allow microphone access and open the app via `http://127.0.0.1` or HTTPS. |

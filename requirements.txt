@@ -8,7 +8,8 @@
 openai>=2.48.0
 
 # DeepSeek's official offline tokenizer (local exact context accounting).
-tokenizers>=0.20.0
+# tokenizers 1.x removed Tokenizer.encode, which deepseek_tokens.py relies on.
+tokenizers>=0.20.0,<1.0.0
 
 # Media composition (bundled ffmpeg binary for compose_media)
 imageio-ffmpeg>=0.4.9

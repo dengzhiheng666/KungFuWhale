@@ -328,7 +328,7 @@ python -m pytest            # 413 项测试，无需 API Key 或网络
 | 问题 | 解决 |
 | --- | --- |
 | Python 版本不对 | `py -3.12 -m venv .venv`（Windows）或 `python3.12 -m venv .venv`，激活后再安装依赖。 |
-| 启动时报 `ModuleNotFoundError`（如 `requests`） | 依赖未装全或使用了旧安装包。重新运行新版安装器选择“升级 / 修复”，或执行 `pip install -r requirements.txt`。 |
+| 启动或运行时依赖报错（如 `ModuleNotFoundError: requests`、`'tokenizers.Tokenizer' object has no attribute 'encode'`） | 依赖未装全、版本不兼容或使用了旧安装包。重新运行新版安装器选择“升级 / 修复”，或执行 `pip install -r requirements.txt`（已锁定 `tokenizers<1.0`）。 |
 | 安装包被 Windows 拦截 | 未签名构建会被智能应用控制拦截，请从源码运行，详见 [installer/README.md](installer/README.md#troubleshooting)。 |
 | 端口冲突 | `python app.py --port 8080`，或在 `.env` 中设置 `LLM_CHAT_PORT`。 |
 | 麦克风无法录音 | 允许浏览器访问麦克风，并通过 `http://127.0.0.1` 或 HTTPS 打开应用。 |
