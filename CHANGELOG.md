@@ -6,6 +6,11 @@ All notable changes to **Kung Fu Whale (武鲸)** are documented here. The forma
 
 ## [Unreleased]
 
+### Fixed
+
+- **Release publishing is now safe on weak networks** — `tools/publish_release.py` prefers the system `curl` (with a `urllib` fallback), retries transient API and upload failures with exponential backoff, detects uploads that Gitee accepted before a dropped connection so they are not duplicated, and always sends the logical attachment filename for curl multipart uploads (`latest.json` included). Replacement installer, checksum and manifest are uploaded **before** superseded assets are deleted, followed by a final asset check, so a dropped connection can no longer leave a release without its installer or manifest. Offline regression tests are in `tests/test_publish_release.py`.
+- **弱网下发布 Release 不再误删资产** — `tools/publish_release.py` 优先使用系统 `curl`（`urllib` 作为回退），对 API 与上传的瞬时失败做指数退避重试；如果 Gitee 已接收上传但连接中断，会先查询服务端新增附件并复用，避免重复上传；curl 上传始终显式传入附件名（包括 `latest.json`）。新的安装包、校验和与清单会**全部上传成功后才删除**旧资产，并在最后核对资产齐全；新增离线回归测试见 `tests/test_publish_release.py`。
+
 ## [0.8.0] - 2026-12-27
 
 ### Added
