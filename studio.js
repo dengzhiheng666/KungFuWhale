@@ -959,11 +959,6 @@
   }
   function updateWorkspaceChrome() {
     updateTabBadges();
-    const label = $("studioWorkspaceLabel");
-    if (label) {
-      label.textContent = runtime.folder ? baseName(runtime.folder) : "Local workspace";
-      label.title = runtime.folder || "Saved in the app folder";
-    }
     const folderText = $("studioFolderText");
     if (folderText) {
       folderText.textContent = runtime.folder || "App storage";
@@ -1072,7 +1067,7 @@
       <aside class="studio-sidebar" id="studioSidebar">
         <div class="studio-side-head">
           <div class="studio-brand-mark">${icon("database")}</div>
-          <div class="studio-brand-copy"><b>Data Studio</b><span id="studioWorkspaceLabel">Local workspace</span></div>
+          <div class="studio-brand-copy"><b>Data Studio</b></div>
           <button type="button" class="studio-iconbtn bordered" id="studioRefreshSidebar" title="Refresh sources">${icon("refresh")}</button>
         </div>
         <div class="studio-side-actions">
@@ -1112,8 +1107,7 @@
             <button type="button" class="studio-demo-launch" id="studioDemoBtn" title="Load the insurance demo">${icon("sparkle")}<span>Demo</span></button>
             <span class="studio-save-status" id="studioSaveStatus"><span class="dot"></span><span>All changes saved</span></span>
             <button type="button" class="studio-iconbtn" id="studioRefreshAll" title="Refresh active workspace">${icon("refresh")}</button>
-            <button type="button" class="studio-iconbtn" id="studioAIHeaderBtn" title="Toggle AI copilot">${icon("sparkle")}</button>
-            <button type="button" class="studio-iconbtn" id="studioClose" title="Close Data Studio (Esc)">${icon("close")}</button>
+            <button type="button" class="studio-iconbtn" id="studioAIHeaderBtn" title="Toggle Data Agent">${icon("sparkle")}</button>
           </div>
         </header>
         <div class="studio-demo-banner" id="studioDemoBanner" hidden>
@@ -1143,8 +1137,10 @@
             ${analysisViewMarkup()}
             ${automationViewMarkup()}
           </div>
+          <div class="studio-resizer studio-ai-resizer" id="studioAiResizer" role="separator" aria-orientation="vertical" aria-label="Resize Data Agent" aria-controls="studioAiPanel" title="Resize Data Agent" tabindex="0"></div>
           ${aiPanelMarkup()}
         </div>
+        <button type="button" class="studio-agent-reopen" id="studioAIReopenBtn" title="Expand Data Agent" aria-label="Expand Data Agent">${icon("chevronLeft")}</button>
         <footer class="studio-statusbar">
           <span class="status-item" id="studioStatusLeft">Ready</span>
           <span class="grow"></span>
@@ -1548,7 +1544,7 @@
               <div class="s-empty" id="analysisEmpty">
                 <div class="s-empty-icon">${icon("analysis")}</div>
                 <h3>Turn data into a decision-ready report</h3>
-                <p>Start with a goal, a dataset and a template. The copilot drafts each section; you can redraft any part, attach exhibits and export the result.</p>
+                <p>Start with a goal, a dataset and a template. Data Agent drafts each section; you can redraft any part, attach exhibits and export the result.</p>
                 <div class="s-empty-actions"><button type="button" class="s-btn primary" id="analysisEmptyNew">${icon("plus")}<span>Create analysis</span></button><button type="button" class="s-btn" id="analysisEmptyTemplate">${icon("layers")}<span>Use a template</span></button></div>
               </div>
               <div class="analysis-doc s-hidden" id="analysisDoc"></div>
@@ -1578,7 +1574,7 @@
             <div class="s-empty" id="automationEmpty">
               <div class="s-empty-icon">${icon("automation")}</div>
               <h3>Put recurring analysis on autopilot</h3>
-              <p>Describe a recurring task in plain language. The copilot turns it into a schedule and an ordered runbook you can review before enabling.</p>
+              <p>Describe a recurring task in plain language. Data Agent turns it into a schedule and an ordered runbook you can review before enabling.</p>
               <div class="s-empty-actions"><button type="button" class="s-btn primary" id="automationEmptyNew">${icon("plus")}<span>Create automation</span></button><button type="button" class="s-btn" id="automationEmptyAI">${icon("sparkle")}<span>Describe it for me</span></button></div>
             </div>
             <div class="automation-scroll s-hidden" id="automationScroll">
@@ -1594,12 +1590,25 @@
       <aside class="studio-ai" id="studioAiPanel">
         <div class="studio-ai-head">
           <div class="ai-orb">${icon("sparkle")}</div>
-          <div class="ai-head-copy"><b>Whale Copilot</b><span id="aiContextLabel">SQL editor</span></div>
-          <select class="ai-model-select" id="aiModelSelect" title="Copilot model"><option value="deepseek">Flash</option><option value="deepseek-v4-pro">V4 Pro</option></select>
-          <button type="button" class="studio-iconbtn" id="aiCloseBtn" title="Hide copilot">${icon("close")}</button>
+          <div class="ai-head-copy"><b>Data Agent</b><span id="aiContextLabel">SQL editor</span></div>
+          <select class="ai-model-select" id="aiModelSelect" title="Data Agent model"><option value="deepseek">Flash</option><option value="deepseek-v4-pro">V4 Pro</option></select>
+          <button type="button" class="studio-iconbtn ai-collapse-btn" id="aiCloseBtn" title="Collapse Data Agent" aria-label="Collapse Data Agent">${icon("chevronRight")}</button>
         </div>
         <div class="ai-context-strip">${icon("database")}<span class="ctx" id="aiContextStrip" data-no-i18n>No source selected</span><span class="sep">·</span><span id="aiContextMeta">read-only</span></div>
-        <div class="ai-messages" id="aiMessages"></div>
+        <div class="ai-conversation-body">
+          <div class="ai-messages" id="aiMessages"></div>
+          <aside class="ai-question-dock" id="aiQuestionNav" hidden>
+            <button type="button" class="ai-question-bubble" id="aiQuestionBubble" aria-haspopup="dialog" aria-expanded="false" aria-controls="aiQuestionPanel" title="Questions in this conversation — click to open the list"><span id="aiQuestionCount">0</span></button>
+            <div class="ai-question-panel" id="aiQuestionPanel" role="dialog" aria-label="Questions" hidden>
+              <div class="ai-question-panel-head">
+                <div class="ai-question-panel-title"><span>Questions</span><span class="ai-question-count-pill" id="aiQuestionPanelCount">0</span></div>
+                <button type="button" class="ai-question-panel-close" id="aiQuestionPanelClose" title="Close" aria-label="Close">${icon("close")}</button>
+              </div>
+              <div class="ai-question-list" id="aiQuestionList"></div>
+              <div class="ai-question-panel-foot">Select a question to jump to it.</div>
+            </div>
+          </aside>
+        </div>
         <div class="ai-compose">
           <div class="ai-compose-box">
             <textarea class="ai-input" id="aiInput" placeholder="Ask about this data, or describe a result…" rows="2"></textarea>
@@ -4312,12 +4321,14 @@
     if (!el) return;
     el.hidden = false;
     document.body.classList.add("studio-open");
+    applyAIWidthPreference();
     updateRailActive();
     if (window.StudioI18N) window.StudioI18N.start();
     loadWorkspaceState(false).then(() => {
       if (!runtime.loaded) return;
       if (!state.sources.length && runtime.folder && !runtime.filesScanned) scanWorkspaceFiles();
       renderAll();
+      requestAnimationFrame(() => { applyAIWidthPreference(); redrawVisibleCharts(); });
       setTimeout(() => {
         const editor = $("sqlEditor");
         if (editor && (runtime.activeTab === "sql")) editor.focus();
@@ -4378,7 +4389,6 @@
     }
   }
   function bindStudioGlobals() {
-    $("studioClose").addEventListener("click", () => closeStudio());
     $("studioDemoBtn").addEventListener("click", () => loadDemo());
     $("studioDemoExit").addEventListener("click", () => exitDemo());
     $("studioDemoAsk").addEventListener("click", askDemoAI);
@@ -4416,6 +4426,8 @@
     });
     // Sidebar resize.
     setupSidebarResizer();
+    // Data Agent (right panel) resize.
+    setupAIResizer();
     // Theme observer keeps chart colors in sync with the app theme.
     new MutationObserver(() => { redrawVisibleCharts(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     // The legacy folder button also toggles the explorer; keep the rail indicator in sync.
@@ -4531,6 +4543,197 @@
       document.addEventListener("mouseup", up);
     });
   }
+
+  // ---------------------------------------------------------------------------
+  // Data Agent (right panel) width resizer
+  // ---------------------------------------------------------------------------
+  const AI_WIDTH_KEY = "kf-studio-ai-width";
+  let aiWidthPreference = null;
+
+  function aiPanelWidthLimits(totalWidth, resizerWidth, viewportWidth) {
+    // Desktop: keep the main workspace usable (at least 320px) and cap the agent at 760px.
+    // Narrow layouts render the agent as an overlay, so it may cover all but a slim edge.
+    if (viewportWidth <= 920) {
+      const max = Math.max(200, Math.round(totalWidth - 16));
+      return { min: Math.min(260, max), max: max };
+    }
+    const min = 260;
+    const max = Math.max(min, Math.min(760, Math.round(totalWidth - 320 - (resizerWidth || 5))));
+    return { min: min, max: max };
+  }
+  function aiPanelBounds() {
+    const body = $("studioMainBody");
+    const resizer = $("studioAiResizer");
+    const total = body ? body.getBoundingClientRect().width : 0;
+    const gutter = resizer ? (resizer.getBoundingClientRect().width || 5) : 5;
+    return aiPanelWidthLimits(total, gutter, window.innerWidth);
+  }
+  function clampAIWidth(width) {
+    const bounds = aiPanelBounds();
+    return clamp(Math.round(Number(width) || 0), bounds.min, bounds.max);
+  }
+  function syncAIResizerUI() {
+    const shell = $("dataStudio"), body = $("studioMainBody");
+    const panel = $("studioAiPanel"), resizer = $("studioAiResizer");
+    if (!shell || !body || !panel || !resizer) return;
+    const collapsed = body.classList.contains("ai-collapsed");
+    resizer.hidden = collapsed;
+    if (shell.hidden || collapsed) return;
+    const bounds = aiPanelBounds();
+    const actual = Math.round(panel.getBoundingClientRect().width);
+    shell.style.setProperty("--studio-ai-current-w", actual + "px");
+    resizer.setAttribute("aria-valuemin", String(bounds.min));
+    resizer.setAttribute("aria-valuemax", String(bounds.max));
+    resizer.setAttribute("aria-valuenow", String(clamp(actual, bounds.min, bounds.max)));
+    resizer.setAttribute("aria-valuetext", actual + " px");
+  }
+  function applyAIWidthPreference() {
+    const shell = $("dataStudio"), panel = $("studioAiPanel");
+    if (!shell || !panel) return;
+    if (aiWidthPreference == null) {
+      panel.style.width = "";
+      if (!shell.hidden) {
+        const bounds = aiPanelBounds();
+        const actual = panel.getBoundingClientRect().width;
+        if (actual > bounds.max) panel.style.width = bounds.max + "px";
+        else if (actual < bounds.min) panel.style.width = bounds.min + "px";
+      }
+    } else {
+      panel.style.width = Math.max(0, Math.round(shell.hidden ? aiWidthPreference : clampAIWidth(aiWidthPreference))) + "px";
+    }
+    syncAIResizerUI();
+  }
+  function setAIWidth(width, persist) {
+    const panel = $("studioAiPanel");
+    if (!panel) return;
+    const value = clampAIWidth(width);
+    aiWidthPreference = value;
+    panel.style.width = value + "px";
+    if (persist) {
+      try { localStorage.setItem(AI_WIDTH_KEY, String(value)); } catch (err) {}
+    }
+    syncAIResizerUI();
+  }
+  function setupAIResizer() {
+    const resizer = $("studioAiResizer"), panel = $("studioAiPanel"), shell = $("dataStudio");
+    if (!resizer || !panel || !shell) return;
+    try {
+      const saved = parseInt(localStorage.getItem(AI_WIDTH_KEY) || "", 10);
+      if (Number.isFinite(saved) && saved >= 200 && saved <= 1200) aiWidthPreference = saved;
+    } catch (err) {}
+
+    let drag = null;
+    const finishDrag = (ev) => {
+      if (!drag) return;
+      const current = drag;
+      if (ev && ev.pointerId !== undefined && ev.pointerId !== current.pointerId) return;
+      if (current.raf) { cancelAnimationFrame(current.raf); current.raf = 0; }
+      if (current.pendingWidth != null) {
+        current.lastWidth = current.pendingWidth;
+        current.pendingWidth = null;
+        panel.style.width = current.lastWidth + "px";
+        shell.style.setProperty("--studio-ai-current-w", current.lastWidth + "px");
+      }
+      drag = null;
+      resizer.removeEventListener("pointermove", current.move);
+      resizer.removeEventListener("pointerup", current.up);
+      resizer.removeEventListener("pointercancel", current.up);
+      resizer.removeEventListener("lostpointercapture", current.up);
+      try { resizer.releasePointerCapture(current.pointerId); } catch (err) {}
+      resizer.classList.remove("active");
+      document.body.classList.remove("studio-ai-resizing");
+      if (current.moved) {
+        aiWidthPreference = current.lastWidth;
+        try { localStorage.setItem(AI_WIDTH_KEY, String(aiWidthPreference)); } catch (err) {}
+        redrawVisibleCharts();
+      }
+      syncAIResizerUI();
+    };
+
+    resizer.addEventListener("pointerdown", (e) => {
+      if (drag || (e.button !== undefined && e.button !== 0)) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startWidth = panel.getBoundingClientRect().width;
+      const bounds = aiPanelBounds();
+      const current = {
+        pointerId: e.pointerId, startX, startWidth, bounds, lastWidth: startWidth,
+        pendingWidth: null, raf: 0, moved: false, move: null, up: finishDrag,
+      };
+      drag = current;
+      resizer.classList.add("active");
+      document.body.classList.add("studio-ai-resizing");
+      try { resizer.setPointerCapture(e.pointerId); } catch (err) {}
+
+      // Keep the drag on the compositor-friendly path: compute from bounds captured at
+      // pointerdown, paint width once per animation frame, and do not read layout or touch
+      // localStorage inside pointermove. syncAIResizerUI() (which measures the DOM) runs only
+      // after the gesture ends; the mobile fixed handle follows --studio-ai-current-w.
+      const move = (ev) => {
+        if (drag !== current || ev.pointerId !== current.pointerId) return;
+        if (!current.moved && Math.abs(ev.clientX - startX) < 2) return;
+        const next = clamp(Math.round(startWidth + (startX - ev.clientX)), bounds.min, bounds.max);
+        if (next === current.lastWidth) {
+          current.pendingWidth = null;
+          if (current.raf) { cancelAnimationFrame(current.raf); current.raf = 0; }
+          return;
+        }
+        current.moved = true;
+        current.pendingWidth = next;
+        if (!current.raf) {
+          current.raf = requestAnimationFrame(() => {
+            current.raf = 0;
+            if (drag !== current || current.pendingWidth == null) return;
+            const value = current.pendingWidth;
+            current.pendingWidth = null;
+            current.lastWidth = value;
+            aiWidthPreference = value;
+            panel.style.width = value + "px";
+            shell.style.setProperty("--studio-ai-current-w", value + "px");
+            resizer.setAttribute("aria-valuemin", String(bounds.min));
+            resizer.setAttribute("aria-valuemax", String(bounds.max));
+            resizer.setAttribute("aria-valuenow", String(value));
+            resizer.setAttribute("aria-valuetext", value + " px");
+          });
+        }
+      };
+      current.move = move;
+      resizer.addEventListener("pointermove", move);
+      resizer.addEventListener("pointerup", current.up);
+      resizer.addEventListener("pointercancel", current.up);
+      resizer.addEventListener("lostpointercapture", current.up);
+    });
+
+    resizer.addEventListener("keydown", (e) => {
+      const bounds = aiPanelBounds();
+      const current = Math.round(panel.getBoundingClientRect().width);
+      const step = e.shiftKey ? 48 : 16;
+      let next = null;
+      if (e.key === "ArrowLeft") next = current + step;   // separator moves left -> agent widens
+      else if (e.key === "ArrowRight") next = current - step;
+      else if (e.key === "Home") next = bounds.min;
+      else if (e.key === "End") next = bounds.max;
+      if (next === null) return;
+      e.preventDefault();
+      setAIWidth(next, true);
+      redrawVisibleCharts();
+    });
+
+    resizer.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      aiWidthPreference = null;
+      try { localStorage.removeItem(AI_WIDTH_KEY); } catch (err) {}
+      applyAIWidthPreference();
+      redrawVisibleCharts();
+    });
+
+    window.addEventListener("resize", () => {
+      if (!isStudioOpen()) return;
+      applyAIWidthPreference();
+      redrawVisibleCharts();
+    });
+    applyAIWidthPreference();
+  }
   function activateTab(tab, options) {
     closeDataFilterPopover();
     if (!activeTabValid(tab)) tab = "sql";
@@ -4573,11 +4776,14 @@
   function toggleAI() {
     const body = $("studioMainBody");
     const collapsed = body.classList.toggle("ai-collapsed");
+    const resizer = $("studioAiResizer");
+    if (resizer) resizer.hidden = collapsed;
     $("studioAIHeaderBtn").classList.toggle("active", !collapsed);
     try { localStorage.setItem("kf-studio-ai-open", collapsed ? "0" : "1"); } catch (e) {}
     if (!collapsed) {
+      applyAIWidthPreference();
       renderAIPanel();
-      setTimeout(redrawVisibleCharts, 60);
+      setTimeout(() => { applyAIWidthPreference(); redrawVisibleCharts(); }, 60);
     } else {
       setTimeout(redrawVisibleCharts, 60);
     }
@@ -4659,7 +4865,7 @@
   }
   function showShortcutsModal() {
     const rows = [
-      ["Ctrl / ⌘ + Enter", "Run SQL query or send copilot prompt"],
+      ["Ctrl / ⌘ + Enter", "Run SQL query or send Data Agent prompt"],
       ["Ctrl / ⌘ + K", "Command palette"],
       ["Ctrl / ⌘ + S", "Save Data Studio"],
       ["Ctrl / ⌘ + Shift + D", "Toggle Data Studio"],
@@ -4672,10 +4878,11 @@
   }
 
   function bindShell() {
-    // Restore the copilot visibility for this browser session.
+    // Restore the Data Agent visibility for this browser session.
     const aiOpen = desiredAIOpen();
     $("studioMainBody").classList.toggle("ai-collapsed", !aiOpen);
     $("studioAIHeaderBtn").classList.toggle("active", aiOpen);
+    applyAIWidthPreference();
   }
   function bindSourceEvents() {
     // Source cards, schema rows and workspace files are wired during render because they are
@@ -4704,6 +4911,7 @@
     const aiOpen = desiredAIOpen();
     $("studioMainBody").classList.toggle("ai-collapsed", !aiOpen);
     $("studioAIHeaderBtn").classList.toggle("active", aiOpen);
+    applyAIWidthPreference();
     setSaveStatus("saved");
   }
   function desiredAIOpen() {
@@ -5674,7 +5882,7 @@
     $("resultInsights").innerHTML = '<div class="insight-empty">' + icon("sparkle") + "<h3>Fix the query to analyze results</h3><p>AI can explain the error and propose a correction.</p></div>";
   }
   function insightEmptyMarkup() {
-    return '<div class="insight-empty">' + icon("sparkle") + "<h3>Let the copilot read the result</h3><p>Get a plain-English summary, notable observations and a recommended chart. Only a small sample is sent.</p><button type=\"button\" class=\"s-btn primary\" id=\"insightGenerate\">" + icon("sparkle") + "<span>Generate insights</span></button></div>";
+    return '<div class="insight-empty">' + icon("sparkle") + "<h3>Let Data Agent read the result</h3><p>Get a plain-English summary, notable observations and a recommended chart. Only a small sample is sent.</p><button type=\"button\" class=\"s-btn primary\" id=\"insightGenerate\">" + icon("sparkle") + "<span>Generate insights</span></button></div>";
   }
   function setResultPane(pane) {
     runtime.sql.resultPane = pane;
@@ -5701,7 +5909,7 @@
     const wrap = $("resultInsights");
     if (!wrap) return;
     setResultPane("insights");
-    wrap.innerHTML = '<div class="insight-empty"><span class="s-loading"><i></i> Reading the result…</span><p>The copilot is looking for patterns, outliers and a chart.</p></div>';
+    wrap.innerHTML = '<div class="insight-empty"><span class="s-loading"><i></i> Reading the result…</span><p>Data Agent is looking for patterns, outliers and a chart.</p></div>';
     try {
       const data = await aiTask("insight", "Analyze this query result. Summarize the headline, notable observations and recommended next actions. Suggest the best chart.", {
         columns: result.columns,
@@ -5715,7 +5923,7 @@
       wrap.innerHTML = '<div class="s-md insight-summary">' + markdownToHtml(r.summary || "") + "</div>" +
         (r.observations && r.observations.length ? '<div class="insight-cols"><div class="insight-block"><h4>Observations</h4><ul>' + r.observations.map((x) => "<li>" + markdownInline(x) + "</li>").join("") + "</ul></div>" : "") +
         (r.recommendations && r.recommendations.length ? '<div class="insight-block"><h4>Recommended actions</h4><ul>' + r.recommendations.map((x) => "<li>" + markdownInline(x) + "</li>").join("") + "</ul></div></div>" : "") +
-        '<div class="insight-foot">Whale Copilot · ' + esc(data.model || "DeepSeek") + " · " + fmtDuration(data.elapsedMs) + " · only a sample was shared</div>";
+        '<div class="insight-foot">Data Agent · ' + esc(data.model || "DeepSeek") + " · " + fmtDuration(data.elapsedMs) + " · only a sample was shared</div>";
       if (r.chart) {
         runtime.sql.autoChart = Object.assign({}, r.chart, { title: r.chart.title || "AI suggested visual" });
         prepareResultVisual(result, runtime.sql.autoChart);
@@ -5886,7 +6094,7 @@
   async function fixSQLWithAI() {
     const query = activeQuery();
     if (!query) return;
-    const modal = openModal({ title: "Fix query with AI", subtitle: "The copilot sees the SQL, error and schema — never the full dataset.", wide: true });
+    const modal = openModal({ title: "Fix query with AI", subtitle: "Data Agent sees the SQL, error and schema — never the full dataset.", wide: true });
     modal.body.innerHTML = '<div class="s-form-field"><label>What is wrong?</label><textarea id="fixPrompt" style="min-height:70px">The query failed with this error:\n' + esc(runtime.sql.error || "") + "\n\nFix it and keep the same intent.</textarea></div><div class=\"modal-note\">The corrected SQL is applied to the editor; nothing runs until you press Run.</div>";
     setModalFoot(modal, [{ label: "Cancel", onClick: () => modal.close() }, { label: "Generate fix", primary: true, icon: "sparkle", onClick: async (btn) => {
       btn.classList.add("loading"); btn.disabled = true;
@@ -5900,7 +6108,7 @@
           modal.close();
           toast(data.result.explanation || "SQL corrected", "ok", 4800);
         } else {
-          toast((data.result.warnings || []).join(" ") || "The copilot did not return a valid read-only query.", "error", 5000);
+          toast((data.result.warnings || []).join(" ") || "Data Agent did not return a valid read-only query.", "error", 5000);
         }
       } catch (err) { toast(err.message, "error", 5000); }
       finally { btn.classList.remove("loading"); btn.disabled = false; }
@@ -5909,7 +6117,7 @@
   function openGenerateSQLModal() {
     const source = activeSource();
     if (!source) { toast("Add a data source first", "error"); return; }
-    const modal = openModal({ title: "Generate SQL", subtitle: "Describe the result you need. The copilot writes a read-only query for " + source.name + ".", wide: true });
+    const modal = openModal({ title: "Generate SQL", subtitle: "Describe the result you need. Data Agent writes a read-only query for " + source.name + ".", wide: true });
     modal.body.innerHTML = `
       <div class="s-form-field"><label>What do you want to know?</label><textarea id="genSQLPrompt" placeholder="e.g. Show monthly revenue by region for 2026, only won deals, sorted by revenue" style="min-height:92px"></textarea></div>
       <div class="s-form-row"><div class="s-form-field"><label>Model</label><select class="s-select" id="genSQLModel"><option value="deepseek">DeepSeek Flash — fast</option><option value="deepseek-v4-pro">DeepSeek V4 Pro — deeper reasoning</option></select></div><div class="s-form-field"><label>After generating</label><select class="s-select" id="genSQLAfter"><option value="run">Apply and run</option><option value="apply">Apply to editor only</option></select></div></div>
@@ -6210,7 +6418,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // AI copilot core
+  // AI Data Agent core
   // ---------------------------------------------------------------------------
   const AI_QUICK_PROMPTS = {
     sql: [
@@ -6269,27 +6477,31 @@
     }
     renderAIPanel();
   }
+  function aiText(text) {
+    try { return window.StudioI18N && typeof window.StudioI18N.tr === "function" ? window.StudioI18N.tr(text) : text; } catch (e) { return text; }
+  }
   function renderAIPanel() {
     const messages = $("aiMessages");
     if (!messages) return;
     if (!runtime.ai.messages.length) {
       const quick = AI_QUICK_PROMPTS[runtime.activeTab] || AI_QUICK_PROMPTS.sql;
-      messages.innerHTML = '<div class="ai-empty"><div class="ai-greeting">Make the data answer back.</div><div class="ai-sub">Ask for a query, a pivot, a visual or a decision-ready narrative. The copilot sees only the schema and a small sample.</div><div class="ai-quick-list">' +
-        quick.map((q) => '<button type="button" class="ai-quick" data-quick="' + esc(q) + '">' + icon("sparkle") + "<span>" + esc(q) + "</span></button>").join("") + "</div></div>";
+      messages.innerHTML = '<div class="ai-empty"><div class="ai-greeting">Make the data answer back.</div><div class="ai-sub">Ask for a query, a pivot, a visual or a decision-ready narrative. Data Agent sees only the schema and a small sample.</div><div class="ai-quick-list">' +
+      quick.map((q) => '<button type="button" class="ai-quick" data-quick="' + esc(q) + '">' + icon("sparkle") + "<span>" + esc(q) + "</span></button>").join("") + "</div></div>";
       $$("[data-quick]", messages).forEach((btn) => btn.addEventListener("click", () => { $("aiInput").value = btn.dataset.quick; $("aiInput").focus(); }));
+      renderAIQuestionNav();
       return;
     }
     messages.innerHTML = runtime.ai.messages.map((msg, idx) => {
       if (msg.role === "user") {
-        return '<div class="ai-msg user"><div class="ai-msg-head"><span class="avatar">' + icon("user") + '</span><span>You</span></div><div class="ai-bubble">' + esc(msg.content) + '</div></div>';
+        return '<div class="ai-msg user" data-ai-msg-index="' + idx + '"><div class="ai-msg-head"><span class="avatar">' + icon("user") + '</span><span>You</span></div><div class="ai-bubble">' + esc(msg.content) + '</div></div>';
       }
       if (msg.role === "loading") {
-        return '<div class="ai-msg assistant"><div class="ai-msg-head"><span class="avatar">' + icon("sparkle") + '</span><span>Whale Copilot</span></div><div class="ai-bubble"><span class="ai-thinking"><i></i><i></i><i></i></span> <span class="s-muted">' + esc(msg.content || "Thinking…") + '</span></div></div>';
+        return '<div class="ai-msg assistant" data-ai-msg-index="' + idx + '"><div class="ai-msg-head"><span class="avatar">' + icon("sparkle") + '</span><span>' + aiText("Data Agent") + '</span></div><div class="ai-bubble"><span class="ai-thinking"><i></i><i></i><i></i></span> <span class="s-muted">' + esc(msg.content || "Thinking…") + '</span></div></div>';
       }
       if (msg.role === "error") {
-        return '<div class="ai-msg assistant"><div class="ai-msg-head"><span class="avatar" style="color:var(--studio-danger)">' + icon("warning") + '</span><span>Whale Copilot</span></div><div class="ai-bubble"><div class="ai-error">' + esc(msg.content) + '</div></div></div>';
+        return '<div class="ai-msg assistant" data-ai-msg-index="' + idx + '"><div class="ai-msg-head"><span class="avatar" style="color:var(--studio-danger)">' + icon("warning") + '</span><span>' + aiText("Data Agent") + '</span></div><div class="ai-bubble"><div class="ai-error">' + esc(msg.content) + '</div></div></div>';
       }
-      return '<div class="ai-msg assistant"><div class="ai-msg-head"><span class="avatar">' + icon("sparkle") + '</span><span>Whale Copilot</span></div><div class="ai-bubble s-md">' + markdownToHtml(msg.content || "") + '</div><div class="ai-msg-foot"><span>' + esc(msg.meta || "AI") + "</span><span class=\"grow\"></span>" + (msg.actions || []).map((a, i) => '<button type="button" data-ai-action="' + idx + ":" + i + '">' + esc(a.label) + "</button>").join("") + '</div></div>';
+      return '<div class="ai-msg assistant" data-ai-msg-index="' + idx + '"><div class="ai-msg-head"><span class="avatar">' + icon("sparkle") + '</span><span>' + aiText("Data Agent") + '</span></div><div class="ai-bubble s-md">' + markdownToHtml(msg.content || "") + '</div><div class="ai-msg-foot"><span>' + esc(msg.meta || "AI") + "</span><span class=\"grow\"></span>" + (msg.actions || []).map((a, i) => '<button type="button" data-ai-action="' + idx + ":" + i + '">' + esc(a.label) + "</button>").join("") + '</div></div>';
     }).join("");
     messages.querySelectorAll("[data-ai-action]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -6299,7 +6511,93 @@
       });
     });
     messages.scrollTop = messages.scrollHeight;
+    renderAIQuestionNav();
+    if (aiQuestionNavOpen) updateAIQuestionActiveState();
   }
+  let aiQuestionNavOpen = false;
+  let aiQuestionActiveIndex = null;
+  function aiQuestionData() {
+    const out = [];
+    (runtime.ai.messages || []).forEach((msg, idx) => {
+      if (msg.role === "user") out.push({ index: idx, question: String(msg.content || "").trim() });
+    });
+    return out;
+  }
+  function markAIQuestionActive(index) {
+    aiQuestionActiveIndex = index;
+    $$("#aiQuestionList .ai-question-item").forEach((item) => {
+      const on = Number(item.dataset.aiMsgIndex) === Number(index);
+      item.classList.toggle("active", on);
+      if (on) item.setAttribute("aria-current", "true"); else item.removeAttribute("aria-current");
+    });
+  }
+  function updateAIQuestionActiveState() {
+    const messages = $("aiMessages");
+    const data = aiQuestionData();
+    if (!messages || !data.length) return;
+    const top = messages.getBoundingClientRect().top + 76;
+    let active = data[0].index;
+    for (const d of data) {
+      const row = messages.querySelector('.ai-msg[data-ai-msg-index="' + d.index + '"]');
+      if (!row) continue;
+      if (row.getBoundingClientRect().top <= top) active = d.index; else break;
+    }
+    markAIQuestionActive(active);
+  }
+  function setAIQuestionPanelOpen(open) {
+    const dock = $("aiQuestionNav"), panel = $("aiQuestionPanel"), bubble = $("aiQuestionBubble");
+    if (!dock || !panel || !bubble) return;
+    const next = !!open && !dock.hidden;
+    aiQuestionNavOpen = next;
+    dock.classList.toggle("open", next);
+    panel.hidden = !next;
+    bubble.setAttribute("aria-expanded", next ? "true" : "false");
+    if (next) updateAIQuestionActiveState();
+  }
+  function jumpToAIMessage(index) {
+    const messages = $("aiMessages");
+    if (!messages) return;
+    const row = messages.querySelector('.ai-msg[data-ai-msg-index="' + index + '"]');
+    if (!row) return;
+    const r = messages.getBoundingClientRect(), rr = row.getBoundingClientRect();
+    const target = messages.scrollTop + (rr.top - r.top) - 16;
+    messages.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
+    row.classList.remove("flash");
+    void row.offsetWidth;
+    row.classList.add("flash");
+    setTimeout(() => row.classList.remove("flash"), 1400);
+    markAIQuestionActive(index);
+  }
+  function renderAIQuestionNav() {
+    const dock = $("aiQuestionNav"), bubble = $("aiQuestionBubble"), panel = $("aiQuestionPanel"), list = $("aiQuestionList");
+    const count = $("aiQuestionCount"), panelCount = $("aiQuestionPanelCount");
+    if (!dock || !bubble || !panel || !list) return;
+    const data = aiQuestionData();
+    if (!data.length) {
+      dock.hidden = true; aiQuestionNavOpen = false; aiQuestionActiveIndex = null;
+      panel.hidden = true; bubble.setAttribute("aria-expanded", "false"); list.innerHTML = "";
+      return;
+    }
+    dock.hidden = false;
+    if (count) count.textContent = String(data.length);
+    if (panelCount) panelCount.textContent = String(data.length);
+    panel.hidden = !aiQuestionNavOpen;
+    dock.classList.toggle("open", aiQuestionNavOpen);
+    bubble.setAttribute("aria-expanded", aiQuestionNavOpen ? "true" : "false");
+    list.innerHTML = "";
+    data.forEach((d, n) => {
+      const item = document.createElement("button");
+      item.type = "button"; item.className = "ai-question-item"; item.dataset.aiMsgIndex = String(d.index); item.title = d.question || "";
+      const idx = document.createElement("span"); idx.className = "ai-question-item-index"; idx.textContent = String(n + 1);
+      const txt = document.createElement("span"); txt.className = "ai-question-item-text"; txt.textContent = d.question || "…";
+      item.appendChild(idx); item.appendChild(txt);
+      item.addEventListener("click", () => { jumpToAIMessage(d.index); setAIQuestionPanelOpen(false); });
+      list.appendChild(item);
+    });
+    if (data.some(d => d.index === aiQuestionActiveIndex)) markAIQuestionActive(aiQuestionActiveIndex);
+    else updateAIQuestionActiveState();
+  }
+
   function appendAIMessage(role, content, data, actions) {
     runtime.ai.messages.push({ role, content, meta: data ? ((data.model || "DeepSeek") + " · " + fmtDuration(data.elapsedMs)) : "", actions: actions || [] });
     renderAIPanel();
@@ -6495,6 +6793,14 @@
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendAIPrompt(); }
     });
     $("aiInput").addEventListener("input", (e) => { e.target.style.height = "auto"; e.target.style.height = Math.min(150, e.target.scrollHeight) + "px"; });
+    const aiReopen = $("studioAIReopenBtn"); if (aiReopen) aiReopen.addEventListener("click", toggleAI);
+    const aiBubble = $("aiQuestionBubble"), aiDock = $("aiQuestionNav"), aiMessages = $("aiMessages");
+    if (aiBubble) aiBubble.addEventListener("click", (e) => { e.stopPropagation(); setAIQuestionPanelOpen(!aiQuestionNavOpen); });
+    $("aiQuestionPanelClose") && $("aiQuestionPanelClose").addEventListener("click", (e) => { e.stopPropagation(); setAIQuestionPanelOpen(false); aiBubble && aiBubble.focus(); });
+    if (aiDock) aiDock.addEventListener("click", (e) => e.stopPropagation());
+    document.addEventListener("click", (e) => { if (aiQuestionNavOpen && aiDock && !aiDock.contains(e.target)) setAIQuestionPanelOpen(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && aiQuestionNavOpen) { setAIQuestionPanelOpen(false); aiBubble && aiBubble.focus(); } });
+    if (aiMessages) aiMessages.addEventListener("scroll", () => { if (aiQuestionNavOpen) updateAIQuestionActiveState(); }, { passive: true });
   }
 
   // ---------------------------------------------------------------------------
@@ -7193,7 +7499,7 @@
   function openPivotAIModal() {
     const source = activeSource();
     if (!source) { toast("Add a data source first", "error"); return; }
-    const modal = openModal({ title: "AI pivot builder", subtitle: "Describe the comparison you need. The copilot configures rows, columns, measures and filters.", wide: true });
+    const modal = openModal({ title: "AI pivot builder", subtitle: "Describe the comparison you need. Data Agent configures rows, columns, measures and filters.", wide: true });
     modal.body.innerHTML = `
       <div class="s-form-field"><label>What should the pivot show?</label><textarea id="pivotAIPrompt" placeholder="e.g. Revenue by region and product, only won deals, newest regions first" style="min-height:88px"></textarea></div>
       <div class="s-form-row"><div class="s-form-field"><label>Model</label><select class="s-select" id="pivotAIModel"><option value="deepseek">DeepSeek Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></div><div class="s-form-field"><label>Dataset</label><select class="s-select" id="pivotAIDataset">${state.queries.map((q) => '<option value="' + q.id + '"' + (activePivot() && activePivot().queryId === q.id ? " selected" : "") + ">" + esc(q.name || "Untitled query") + "</option>").join("")}</select></div></div>
@@ -7596,7 +7902,7 @@
     const source = activeSource();
     if (!source) { toast("Add a data source first", "error"); return; }
     const chart = activeChart();
-    const modal = openModal({ title: "AI chart builder", subtitle: "Describe the story you want to see. The copilot picks the chart and measures.", wide: true });
+    const modal = openModal({ title: "AI chart builder", subtitle: "Describe the story you want to see. Data Agent picks the chart and measures.", wide: true });
     modal.body.innerHTML = `
       <div class="s-form-field"><label>What should the chart communicate?</label><textarea id="chartAIPrompt" placeholder="e.g. Revenue trend by month, highlighting the strongest quarter" style="min-height:82px"></textarea></div>
       <div class="s-form-row"><div class="s-form-field"><label>Dataset</label><select class="s-select" id="chartAIDataset">${state.queries.map((q) => '<option value="' + q.id + '"' + (chart && chart.queryId === q.id ? " selected" : "") + ">" + esc(q.name || "Untitled query") + "</option>").join("")}</select></div><div class="s-form-field"><label>Model</label><select class="s-select" id="chartAIModel"><option value="deepseek">DeepSeek Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></div></div>
@@ -8124,7 +8430,7 @@
     }
     return '<div class="dash-empty"><div class="s-empty-icon">' + icon("dashboard") + '</div><h3>Your canvas is empty</h3><p>' + (hasAssets
       ? "Add a pivot, chart, KPI card or note — then drag it anywhere and resize it from any edge."
-      : "Create a pivot table or chart first, or let the copilot lay out a dashboard from your saved assets.") + '</p><div class="dash-empty-actions"><button type="button" class="s-btn primary" id="dashEmptyAdd">' + icon("plus") + '<span>Add widget</span></button><button type="button" class="s-btn" id="dashEmptyAI">' + icon("sparkle") + '<span>Build with AI</span></button></div></div>';
+      : "Create a pivot table or chart first, or let Data Agent lay out a dashboard from your saved assets.") + '</p><div class="dash-empty-actions"><button type="button" class="s-btn primary" id="dashEmptyAdd">' + icon("plus") + '<span>Add widget</span></button><button type="button" class="s-btn" id="dashEmptyAI">' + icon("sparkle") + '<span>Build with AI</span></button></div></div>';
   }
   function bindDashboardEmptyActions(dash) {
     const create = $("dashEmptyCreate");
@@ -9583,13 +9889,13 @@
     const hasAssets = state.pivots.length || state.charts.length;
     if (!hasAssets) {
       const ok = await ensureDashboardAssets();
-      if (!ok) { toast("Run a SQL query first so the copilot has data to arrange", "error"); return; }
+      if (!ok) { toast("Run a SQL query first so Data Agent has data to arrange", "error"); return; }
     }
-    const modal = openModal({ title: "AI dashboard builder", subtitle: "Describe the story. The copilot arranges your saved pivots, charts and KPIs into a dashboard.", wide: true });
+    const modal = openModal({ title: "AI dashboard builder", subtitle: "Describe the story. Data Agent arranges your saved pivots, charts and KPIs into a dashboard.", wide: true });
     modal.body.innerHTML = `
       <div class="s-form-field"><label>What is this dashboard for?</label><textarea id="dashAIPrompt" placeholder="e.g. Executive sales review focused on regional performance, product mix and risks" style="min-height:84px"></textarea></div>
       <div class="s-form-row"><div class="s-form-field"><label>Model</label><select class="s-select" id="dashAIModel"><option value="deepseek">DeepSeek Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></div><div class="s-form-field"><label>Assets available</label><input class="s-input" value="${state.pivots.length} pivots · ${state.charts.length} charts" data-i18n-value="${state.pivots.length} pivots · ${state.charts.length} charts" disabled></div></div>
-      <div class="modal-note">The copilot only references existing assets by id, so every widget remains linked and refreshable. The result is laid out with your current canvas settings.</div>
+      <div class="modal-note">Data Agent only references existing assets by id, so every widget remains linked and refreshable. The result is laid out with your current canvas settings.</div>
     `;
     setModalFoot(modal, [{ label: "Cancel", onClick: () => modal.close() }, { label: "Build dashboard", primary: true, icon: "sparkle", onClick: async (btn) => {
       const prompt = $("dashAIPrompt").value.trim();
@@ -9601,7 +9907,7 @@
         const data = await aiTask("dashboard", prompt, context, { model: $("dashAIModel").value, silent: true });
         const count = applyDashboardAILayout(dash, data.result, data);
         if (!count) {
-          toast("The copilot needs at least one pivot or chart to arrange. Create assets first.", "error", 5000);
+          toast("Data Agent needs at least one pivot or chart to arrange. Create assets first.", "error", 5000);
           return;
         }
         runtime.activeDashboardId = dash.id;
@@ -10138,13 +10444,13 @@
     const templateOptions = allTemplates();
     const defaultTpl = preselectTemplateId || (templateOptions[0] ? templateOptions[0].id : "");
     const defaultQuery = activeQuery() || latestQueryForSource(activeSource() ? activeSource().id : null);
-    const modal = openModal({ title: "Create analysis", subtitle: "Start with a goal, a dataset and an outline. The copilot can plan and draft every section.", wide: true });
+    const modal = openModal({ title: "Create analysis", subtitle: "Start with a goal, a dataset and an outline. Data Agent can plan and draft every section.", wide: true });
     modal.body.innerHTML = `
       <div class="s-form-field"><label>Analysis goal</label><textarea id="analysisGoalInput" placeholder="e.g. Explain Q1 revenue performance, identify the strongest regions and recommend where to focus next quarter." style="min-height:86px"></textarea></div>
       <div class="s-form-row"><div class="s-form-field"><label>Dataset</label><select class="s-select" id="analysisDatasetSelect">${state.queries.length ? state.queries.map((q) => '<option value="' + q.id + '"' + (defaultQuery && q.id === defaultQuery.id ? " selected" : "") + ">" + esc(q.name || "Untitled query") + "</option>").join("") : '<option value="">No query datasets</option>'}</select></div><div class="s-form-field"><label>Template</label><select class="s-select" id="analysisTemplateSelect">${templateOptions.map((t) => '<option value="' + t.id + '"' + (t.id === defaultTpl ? " selected" : "") + ">" + esc(t.name) + (t.builtin ? "" : " · saved") + "</option>").join("")}</select></div></div>
       <div class="s-form-field"><label>Model</label><select class="s-select" id="analysisModelSelect"><option value="deepseek">DeepSeek Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></div>
       <div class="s-form-field"><label>Attach exhibits <span class="optional">optional</span></label><div class="asset-picker" id="analysisAttachPicker">${attachmentPickerMarkup([])}</div></div>
-      <div class="modal-note">Create &amp; plan uses the copilot to tailor the outline to your goal. Generation is a separate step, so you can review the outline first.</div>
+      <div class="modal-note">Create &amp; plan uses Data Agent to tailor the outline to your goal. Generation is a separate step, so you can review the outline first.</div>
     `;
     setModalFoot(modal, [
       { label: "Cancel", onClick: () => modal.close() },
@@ -10268,7 +10574,7 @@
       </div>
       <div id="analysisSections">${analysis.sections.map((section, i) => analysisSectionHTML(analysis, section, i, preview)).join("")}</div>
       ${analysis.attachments && analysis.attachments.length ? '<div class="analysis-exhibits" id="analysisExhibits"><h3>Supporting exhibits</h3><div class="exhibit-grid">' + analysis.attachments.map((att) => exhibitHTML(att)).join("") + '</div></div>' : ""}
-      <div class="s-form-hint" style="margin-top:24px;text-align:right">Generated with Whale Copilot · review before sharing</div>
+      <div class="s-form-hint" style="margin-top:24px;text-align:right">Generated with Data Agent · review before sharing</div>
     `;
     const titleInput = $("analysisTitleInput");
     if (titleInput) titleInput.addEventListener("input", () => { analysis.name = titleInput.value; analysis.updatedAt = new Date().toISOString(); markDirtyQuiet(); renderAnalysisOutline(analysis); });
@@ -10308,7 +10614,7 @@
     const actions = preview ? "" : '<div class="analysis-section-actions"><button type="button" class="studio-iconbtn" data-sec-action="' + (section.content ? "regenerate" : "generate") + '" data-idx="' + index + '" title="' + (section.content ? "Regenerate" : "Generate") + '">' + icon("refresh") + '</button><button type="button" class="studio-iconbtn" data-sec-action="redraft" data-idx="' + index + '" title="Redraft with AI">' + icon("sparkle") + '</button><button type="button" class="studio-iconbtn" data-sec-action="edit" data-idx="' + index + '" title="Edit Markdown">' + icon("edit") + '</button><button type="button" class="studio-iconbtn" data-sec-action="delete" data-idx="' + index + '" title="Remove section">' + icon("trash") + '</button></div>';
     return '<section class="analysis-section ' + (running ? "running" : section.content ? "done" : "") + '" data-section-index="' + index + '">' +
       '<div class="analysis-section-head"><span class="analysis-section-num">' + (section.content ? "✓" : String(index + 1)) + '</span><h2 class="analysis-section-title" data-no-i18n>' + esc(section.title) + "</h2>" + actions + "</div>" +
-      (running ? '<div class="analysis-section-empty"><span class="s-loading"><i></i> Drafting with the copilot…</span></div>' : content) +
+      (running ? '<div class="analysis-section-empty"><span class="s-loading"><i></i> Drafting with Data Agent…</span></div>' : content) +
       (!preview && section.content ? '<div class="analysis-section-prompt" data-no-i18n>' + esc(section.prompt || "") + "</div>" : "") +
       "</section>";
   }
@@ -10501,7 +10807,7 @@
     const section = analysis.sections[index];
     if (!section) return;
     const modal = openModal({ title: "Redraft section", subtitle: section.title, wide: true });
-    modal.body.innerHTML = '<div class="s-form-field"><label>How should it change?</label><textarea id="redraftPrompt" placeholder="e.g. Make it more concise and lead with the revenue number; add a risk about data completeness." style="min-height:84px"></textarea></div><div class="modal-note">The copilot sees the current draft, the dataset evidence and the attached exhibits.</div>';
+    modal.body.innerHTML = '<div class="s-form-field"><label>How should it change?</label><textarea id="redraftPrompt" placeholder="e.g. Make it more concise and lead with the revenue number; add a risk about data completeness." style="min-height:84px"></textarea></div><div class="modal-note">The Data Agent sees the current draft, the dataset evidence and the attached exhibits.</div>';
     setModalFoot(modal, [{ label: "Cancel", onClick: () => modal.close() }, { label: "Redraft", primary: true, icon: "sparkle", onClick: async (btn) => {
       const instruction = $("redraftPrompt").value.trim();
       if (!instruction) { $("redraftPrompt").focus(); return; }
@@ -11130,7 +11436,7 @@
     modal.body.innerHTML = `
       <div class="s-form-field"><label>Recurring task in plain language</label><textarea id="autoAIPrompt" placeholder="e.g. Every Monday at 8am, refresh the sales pivot, generate the executive analysis and export it as HTML, then notify me." style="min-height:100px"></textarea></div>
       <div class="s-form-row"><div class="s-form-field"><label>Model</label><select class="s-select" id="autoAIModel"><option value="deepseek">DeepSeek Flash</option><option value="deepseek-v4-pro">DeepSeek V4 Pro</option></select></div><div class="s-form-field"><label>Assets</label><input class="s-input" disabled value="${state.queries.length} queries · ${state.pivots.length} pivots · ${state.analyses.length} analyses" data-i18n-value="${state.queries.length} queries · ${state.pivots.length} pivots · ${state.analyses.length} analyses"></div></div>
-      <div class="modal-note">The copilot only schedules refresh, export, analysis and notification steps. Nothing is enabled until you switch it on.</div>
+      <div class="modal-note">Data Agent only schedules refresh, export, analysis and notification steps. Nothing is enabled until you switch it on.</div>
     `;
     setModalFoot(modal, [{ label: "Cancel", onClick: () => modal.close() }, { label: "Draft automation", primary: true, icon: "sparkle", onClick: async (btn) => {
       const prompt = $("autoAIPrompt").value.trim();
@@ -11294,7 +11600,7 @@
     const context = buildAIBaseContext({ assets: assets });
     const data = await aiTask("dashboard", step.message || "Arrange the available assets into an executive dashboard.", context, { silent: true });
     const result = data.result;
-    if (!result.widgets || !result.widgets.length) throw new Error("The copilot did not return usable dashboard widgets");
+    if (!result.widgets || !result.widgets.length) throw new Error("Data Agent did not return usable dashboard widgets");
     const dash = {
       id: uid("dash"), name: result.name || ("Scheduled dashboard " + dateStamp()),
       description: result.description || "", widgets: [], createdAt: new Date().toISOString(),

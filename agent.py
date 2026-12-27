@@ -17,7 +17,7 @@ from common import (
     APIStatusError,
     APITimeoutError,
     APIConnectionError,
-    _GEN_SLOTS,
+    acquire_generation_slot,
     _create_compatible,
     _consume_stream,
     _context_window,
@@ -29,13 +29,20 @@ from common import (
     build_usage_breakdown,
     clients,
     content_text,
+    current_generation_lease,
     estimate_tokens,
+    generation_conflicts,
+    is_context_overflow_error,
+    reduce_context_now,
     get_agent_max_iters,
+    get_auto_checkpoint_enabled,
     get_edit_chunk_chars,
     shrink_edit_chunk_chars,
+    release_generation_slot,
     sse,
 )
 from tools import asr_tools, computer_tools, file_tools, db_tools, media_tools, shell_tools, interactive_tools, lint_tools, test_tools, web_tools, vision_tools, visual_tools
+import command_runs
 from tools.shell_tools import COMMAND_TOOL_NAMES
 
 
@@ -227,7 +234,7 @@ AGENT_TOOLS = [
         "type": "function",
         "function": {
             "name": "run_command",
-            "description": "Execute a shell command in the working folder (such as running a script, running tests, building, etc.) and return standard output and exit code. A confirmation dialog is shown to the user before execution.",
+            "description": "Execute a shell command in the working folder (such as running a script, running tests, building, etc.) and return standard output and exit code. A confirmation dialog is shown to the user before execution. Output streams live into an embedded terminal card; the full transcript is retained after completion and the result carries a command_run_id you can revisit/search with read_command_run.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -463,7 +470,9 @@ AGENT_TOOLS = [
                 "deleting data, closing apps or documents with unsaved work, changing "
                 "security/privacy settings, installing software or accepting terms, unless their "
                 "instruction already explicitly authorizes that concrete action. Available only "
-                "with a vision-capable Flash/Auto step."
+                "with a vision-capable Flash/Auto step. For UI self-verification, run visual_test "
+                "first in an isolated sandbox, then use CUA only for the targeted stateful/live-window "
+                "journeys described in the cua-live-verification skill."
             ),
             "parameters": {
                 "type": "object",
@@ -509,8 +518,9 @@ AGENT_TOOLS = [
         "function": {
             "name": "visual_test",
             "description": (
-                "MANDATORY for any task that builds, modifies or tests a web app/website or a "
-                "desktop GUI. Launches the app/server (optional `command`) and drives each `url` "
+                "MANDATORY broad automated UI check for any task that builds, modifies or tests a "
+                "web app/website or a desktop GUI. Launches the app/server (optional `command`) and "
+                "drives each `url` "
                 "in a real headless browser: scrolls the page (or its main scroll container) "
                 "segment by segment, runs optional `steps` (click/hover/type/select/press/scroll/"
                 "wait/goto/screenshot) for the flows that matter in this task, and auto-explores "
@@ -519,14 +529,18 @@ AGENT_TOOLS = [
                 "load timing, UI response times, controls that did nothing, console errors and "
                 "failed requests, and has every screenshot reviewed visually; `desktop=true` "
                 "captures the desktop instead. Screenshots are shown live and saved in the "
-                "conversation. Call it at the END of every UI/app task, fix the reported issues, "
-                "then run it again until the result is clean. Do not claim a UI task is complete "
-                "without it."
+                "conversation. Call it for every UI/app task, fix the reported issues, then run it "
+                "again until the result is clean. Run it in an isolated sandbox on a separate port/data "
+                "directory before any CUA pass. A targeted CUA pass for 1-3 stateful/live-window "
+                "journeys (load the cua-live-verification skill) follows only after this baseline is "
+                "clean and must not run concurrently on the same port or data. Do not claim a UI task "
+                "is complete without it."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "title": {"type": "string", "description": "Short title shown in the test window"},
+                    "output_dir": {"type": "string", "description": "Optional relative folder inside the working folder for this run's screenshots and logs (for example 医/logs/evidence-page-visual). Defaults to .visual_tests; every run gets a unique subfolder."},
                     "command": {"type": "string", "description": "Optional command to start the app or web server in the working folder (e.g. 'python -m http.server 8000')"},
                     "urls": {"type": "array", "items": {"type": "string"}, "description": "Web page URLs to test (http/https, or a local file inside the working folder)"},
                     "url": {"type": "string", "description": "Single URL shorthand"},
@@ -643,6 +657,28 @@ AGENT_TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_command_run",
+            "description": (
+                "Read-only: inspect the complete transcript of a previous or still-running command run. "
+                "Every command tool result includes a command_run_id; use this id (or omit id / use 'latest' for the most recent run) "
+                "to page through the full stdout/stderr saved locally when the result was truncated, or pass query to search "
+                "matching output lines with line numbers. This is the way to revisit old command details for debugging or context."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "command_run_id from a command result; omit or 'latest' for the newest run in this conversation"},
+                    "offset": {"type": "integer", "description": "Character offset to read from (default 0)"},
+                    "limit": {"type": "integer", "description": "Maximum characters to return (default 12000, max 30000)"},
+                    "query": {"type": "string", "description": "Optional case-insensitive text search; returns matching lines with line numbers"},
+                    "max_matches": {"type": "integer", "description": "Maximum matching lines when query is set (default 30)"},
+                },
+            },
+        },
+    },
 ]
 # switch for the next step (the router validates it and caps switches per phase).
 ROUTE_MODEL_TOOL = {
@@ -739,13 +775,117 @@ _PROJECT_INSTRUCTIONS_PREFIX = "[Project instructions"
 def _get_progress(run_id):
     """Return a copy of the current phase plan for a run (empty list when none)."""
     with _PROGRESS_LOCK:
-        return list(_PROGRESS_STATE.get(run_id) or [])
+        return [dict(p) for p in (_PROGRESS_STATE.get(run_id) or []) if isinstance(p, dict)]
 
 
 def _set_progress(run_id, phases):
-    """Store the phase plan for a run."""
+    """Store the phase plan for a run while keeping phase ids stable across rewrites.
+
+    The browser groups work steps by phase id.  ``progress_write`` sends the full plan again
+    on every update (normally without ids), so preserve the id of an existing phase when:
+      1. the caller supplied an explicit matching id;
+      2. an id-less phase has the same normalized title as an unmatched existing phase; or
+      3. an id-less phase still occupies the same position as an unmatched existing phase
+         (which lets a phase title be corrected without orphaning its recorded steps).
+    Removed phases leave this run's active plan, but their steps are retained by the browser's
+    history groups.  Nothing in this helper raises for a partial or reordered rewrite.
+    """
     with _PROGRESS_LOCK:
-        _PROGRESS_STATE[run_id] = phases
+        old = [dict(p) for p in (_PROGRESS_STATE.get(run_id) or []) if isinstance(p, dict)]
+        incoming = [dict(p) for p in (phases or []) if isinstance(p, dict)]
+        if not incoming:
+            _PROGRESS_STATE[run_id] = []
+            return []
+
+        used = set()
+        next_num = [1]
+
+        def _reserve(pid):
+            try:
+                num = int(str(pid)[1:]) if str(pid).startswith("p") else 0
+            except (TypeError, ValueError):
+                num = 0
+            if num >= next_num[0]:
+                next_num[0] = num + 1
+
+        def _next_id():
+            while True:
+                candidate = "p%d" % next_num[0]
+                next_num[0] += 1
+                if candidate not in used:
+                    used.add(candidate)
+                    return candidate
+
+        # Make sure every existing phase has a unique id before aligning the rewrite with it.
+        for phase in old:
+            pid = str(phase.get("id") or "").strip()
+            if pid and pid not in used:
+                phase["id"] = pid
+                used.add(pid)
+                _reserve(pid)
+            else:
+                phase["id"] = _next_id()
+
+        # Explicit ids in the incoming plan keep priority.  Duplicate ids are ignored for the
+        # duplicate row and a fresh id will be assigned to it below.
+        incoming_ids = []
+        seen_incoming = set()
+        for phase in incoming:
+            pid = str(phase.get("id") or "").strip()
+            if pid and pid not in seen_incoming:
+                seen_incoming.add(pid)
+                incoming_ids.append(pid)
+                used.add(pid)
+                _reserve(pid)
+            else:
+                incoming_ids.append("")
+
+        old_by_id = {p["id"]: p for p in old}
+        assigned = [None] * len(incoming)
+        matched_old = set()
+
+        # 1. Explicit ids.
+        for i, pid in enumerate(incoming_ids):
+            if pid and pid in old_by_id and pid not in matched_old:
+                assigned[i] = old_by_id[pid]
+                matched_old.add(pid)
+
+        # 2. Same normalized title for phases that came without an id.
+        for i, phase in enumerate(incoming):
+            if assigned[i] is not None or incoming_ids[i]:
+                continue
+            title = " ".join(str(phase.get("title") or "").split()).strip().lower()
+            if not title:
+                continue
+            for prior in old:
+                if prior["id"] in matched_old:
+                    continue
+                prior_title = " ".join(str(prior.get("title") or "").split()).strip().lower()
+                if prior_title == title:
+                    assigned[i] = prior
+                    matched_old.add(prior["id"])
+                    break
+
+        # 3. Same position for a remaining id-less phase (supports title corrections).
+        for i, phase in enumerate(incoming):
+            if assigned[i] is not None or incoming_ids[i]:
+                continue
+            if i < len(old) and old[i]["id"] not in matched_old:
+                assigned[i] = old[i]
+                matched_old.add(old[i]["id"])
+
+        result = []
+        for i, phase in enumerate(incoming):
+            stored = dict(phase)
+            if assigned[i] is not None:
+                stored["id"] = assigned[i]["id"]
+            elif incoming_ids[i]:
+                stored["id"] = incoming_ids[i]
+            else:
+                stored["id"] = _next_id()
+            result.append(stored)
+        _PROGRESS_STATE[run_id] = result
+        return [dict(p) for p in result]
 
 
 def _render_progress(phases):
@@ -783,8 +923,7 @@ def _close_open_phases(run_id, stopped=False, failed=False):
             changed = True
     if not changed:
         return None
-    _set_progress(run_id, phases)
-    return phases
+    return _set_progress(run_id, phases)
 
 
 def _drop_plan_progress(messages):
@@ -840,7 +979,7 @@ def _agent_progress_write(args, wfile, run_id):
     in_progress = sum(1 for p in phases if p["status"] == "in_progress")
     if in_progress > 1:
         return "Error: at most one phase may be in_progress (got %d)" % in_progress
-    _set_progress(run_id, phases)
+    phases = _set_progress(run_id, phases)
     sse(wfile, {"type": "progress", "phases": phases})
     return "Updated phase plan (%d phases)." % len(phases)
 
@@ -849,7 +988,7 @@ def _agent_progress_write(args, wfile, run_id):
 PLAN_READ_ONLY_TOOLS = frozenset({
     "list_files", "read_file", "grep", "glob", "db_schema", "lint", "test_result",
     "ask_user", "progress_write", "web_search", "web_fetch", "ocr", "vision_read",
-    "speech_to_text", "load_skill",
+    "speech_to_text", "load_skill", "read_command_run",
 })
 # db_query is additionally offered in plan mode, but only read-only SQL is allowed at runtime.
 _PLAN_TOOL_NAMES = PLAN_READ_ONLY_TOOLS | {"db_query"}
@@ -964,6 +1103,8 @@ def _agent_execute_tool(name, args, root, wfile=None, pending_ids=None, run_id=N
             return file_tools.tool_glob(root, args)
         if name == "load_skill":
             return skills.load_skill(root, args)
+        if name == "read_command_run":
+            return command_runs.tool_read_command_run(args)
         if name == "read_file":
             return file_tools.tool_read_file(root, args)
         if name == "write_file":
@@ -1010,10 +1151,23 @@ def _agent_execute_tool(name, args, root, wfile=None, pending_ids=None, run_id=N
         return "Error: " + str(e)
 
 
+def _emit_tool_usage(emit, name, result, index=None):
+    """Emit one ``tool_usage`` SSE event per billable tool result record."""
+    for raw in (getattr(result, "usage", None) or []):
+        if not isinstance(raw, dict):
+            continue
+        usage = dict(raw)
+        usage.setdefault("completed_at_ms", int(time.time() * 1000))
+        event = {"type": "tool_usage", "name": name, "usage": usage}
+        if index is not None:
+            event["index"] = index
+        emit(event)
+
+
 # ------------------------- Auto model: Pro planner + Pro/Flash executor routing -------------------------
 _PLANNER_TOOL_NAMES = frozenset({
     "list_files", "read_file", "grep", "glob", "db_schema", "lint",
-    "web_search", "web_fetch", "ocr", "vision_read",
+    "web_search", "web_fetch", "ocr", "vision_read", "read_command_run",
 })
 _MEDIA_PART_TYPES = ("image_url", "input_image", "file", "document")
 
@@ -1185,7 +1339,7 @@ def _plan_auto_route(wfile, messages, folder, zh=False):
         u = getattr(resp, "usage", None)
         if u is not None:
             for k in usage_acc:
-                usage_acc[k] += getattr(u, k, 0) or 0
+                usage_acc[k] += int(getattr(u, k, 0) or 0)
         return u
 
     for _round in range(config.AUTO_MAX_TOOL_CALLS + 3):
@@ -1245,6 +1399,7 @@ def _plan_auto_route(wfile, messages, folder, zh=False):
                 except Exception:
                     args = {}
                 result = _agent_execute_tool(name, args, folder)
+                _emit_tool_usage(_plan_event, name, result)
                 result = _truncate_for_model(result, config.TOOL_RESULT_MAX_BYTES)
             planner_messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
             # Stream a compact view of each exploration call to the process box.
@@ -1328,12 +1483,11 @@ def _plan_auto_route(wfile, messages, folder, zh=False):
 
     _plan_event({"type": "plan_trace_end", "rationale": rationale, "calls": calls})
 
-    if usage_acc["total_tokens"] == 0:
-        usage_acc = build_usage(planner_messages)
-    try:
-        _emit_usage(wfile, usage_acc, started, None, model=plan_cfg["model"])
-    except (BrokenPipeError, ConnectionResetError):
-        pass
+    if usage_acc["total_tokens"] > 0:
+        try:
+            _emit_usage(wfile, usage_acc, started, None, model=plan_cfg["model"])
+        except (BrokenPipeError, ConnectionResetError):
+            pass
     return phases, rationale
 
 
@@ -1424,7 +1578,7 @@ def run_auto_agent(wfile, messages, max_tokens, temperature, top_p, folder,
     phases, rationale = _plan_auto_route(wfile, messages, folder, zh=zh)
     if phases:
         phases[0]["status"] = "in_progress"
-    _set_progress(run_id, phases)
+    phases = _set_progress(run_id, phases)
     try:
         sse(wfile, {"type": "route_plan", "phases": phases, "rationale": rationale,
                     "planner": config.AUTO_PLANNER_MODEL})
@@ -1591,16 +1745,55 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
         sse(wfile, {"type": "error", "message": ("Agent 模式需要一个有效的工作文件夹" if zh else "Agent mode requires a valid folder")})
         return
 
-    if not _GEN_SLOTS.acquire(timeout=config.MAX_WAIT):
-        sse(wfile, {"type": "error", "message": ("服务器繁忙，请稍后再试" if zh else "Server is busy, please try again later")})
-        return
-
     if not run_id:
         run_id = uuid.uuid4().hex
+    # Register cancellation before admission so a queued task can be stopped too.
+    _register_cancel(run_id)
+
+    def _generation_wait(status):
+        # Waiting-position events double as a heartbeat: if the browser closed
+        # or aborted while queued, sse() raises and the gate removes this waiter.
+        sse(wfile, {"type": "generation_queue", **status})
+
+    try:
+        admitted = acquire_generation_slot(
+            run_id=run_id, folder=str(root), label=mode,
+            on_wait=_generation_wait,
+            should_cancel=lambda: _is_cancelled(run_id),
+        )
+    except (BrokenPipeError, ConnectionResetError, OSError):
+        _unregister_cancel(run_id)
+        return
+    if not admitted:
+        _unregister_cancel(run_id)
+        if not _is_cancelled(run_id):
+            try:
+                sse(wfile, {"type": "error", "message": ("服务器繁忙，请稍后再试" if zh else "Server is busy, please try again later")})
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+        return
+
     started_at = time.time()
     read_paths = set()  # Files successfully read this run (read-before-write guardrail)
     pending_approval_ids = []  # Approval ids currently waiting on the user (persisted with the session)
-    _register_cancel(run_id)
+    lease = current_generation_lease() or {}
+    try:
+        sse(wfile, {"type": "generation_queue", "state": "running", "run_id": run_id,
+                    "active": lease.get("active", 1), "limit": lease.get("limit", 0),
+                    "waited_ms": lease.get("waited_ms", 0)})
+        conflicts = lease.get("conflicts") or generation_conflicts(str(root), run_id)
+        if conflicts:
+            folder_msg = (
+                "提醒：另一个会话正在同一个文件夹中运行。可以继续并行，但请避免同时修改同一个文件。"
+                if zh else
+                "Notice: another chat is running in this same folder. Parallel work is allowed, "
+                "but avoid editing the same file at the same time."
+            )
+            sse(wfile, {"type": "folder_conflict", "message": folder_msg, "count": len(conflicts)})
+    except (BrokenPipeError, ConnectionResetError, OSError):
+        _unregister_cancel(run_id)
+        release_generation_slot()
+        return
     # Each user request starts with fresh per-app CUA consent and screenshot coordinates.
     computer_tools.reset_run(run_id)
 
@@ -1682,18 +1875,13 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
         if _vnote and not _has_vnote:
             messages.append({"role": "system", "content": _vnote})
 
-    start_time = time.monotonic()
-    first_token_time = None
-    completion_text = ""
-    reasoning_text = ""
-    usage_acc = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
-                 "prompt_cache_hit_tokens": 0, "prompt_cache_miss_tokens": 0}
     tool_base = 0  # Global tool index across turns, so the frontend can correctly map tool calls to results
     truncation_continues = 0  # Consecutive replies cut off by the output token limit
+    context_recovery_attempts = 0  # Provider-confirmed overflow recovery retries
     auto_checkpoint_done = False  # Whether an auto checkpoint has already been created for this Agent session
     recent_tool_calls = []  # Last six (tool_name, sha256(arguments)) tuples for dead-loop detection
-    model_usages = {}  # API model id -> its token counts (Auto runs use more than one model)
-    last_model = (cfg or {}).get("model")
+    # Usage is reported per completed provider call (never as a run-level estimate), matching
+    # DSH's settled tokenUsage/sessionStats semantics on the client.
     base_tools = list(toolset or AGENT_TOOLS)
     if active_skills and not any(
         isinstance(tool, dict) and (tool.get("function") or {}).get("name") == "load_skill"
@@ -1751,13 +1939,13 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                     if (phases_now and 0 <= _idx < len(phases_now)
                             and phases_now[_idx].get("model") != step_model):
                         phases_now[_idx]["model"] = step_model
-                        _set_progress(run_id, phases_now)
+                        phases_now = _set_progress(run_id, phases_now)
                         sse(wfile, {"type": "progress", "phases": phases_now})
                 except (BrokenPipeError, ConnectionResetError):
                     return
             else:
                 step_cfg, step_client, step_model = cfg, client, (cfg or {}).get("model")
-            last_model = (step_cfg or {}).get("model") or last_model
+            call_start_time = time.monotonic()
             # Mark the start of a new reasoning/tool step so the frontend can render the
             # chain-of-thought as separate, collapsible steps instead of one giant block.
             sse(wfile, {"type": "step_start", "index": _iter + 1, "model": step_model})
@@ -1783,12 +1971,45 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
             # Plan mode only exposes read-only tools; text-only models never receive tools whose
             # results include screenshots (e.g. CUA) because they could not actually see them.
             tools = _tools_for_step(base_tools, step_cfg, mode)
+            step_effort = (
+                config.normalize_reasoning_effort(
+                    reasoning_effort or step_cfg.get("reasoning_effort")
+                    or config.DEEPSEEK_REASONING_EFFORT
+                )
+                if enable_thinking else None
+            )
+
+            # Count this exact request with DeepSeek's official tokenizer
+            # (including echoed reasoning, tool calls/results and tool schemas).
+            # Clamp max_tokens to the real remaining room before every call, and
+            # release old tool output if the prompt gets too close to the window.
+            _bd = build_usage_breakdown(
+                call_messages, tools,
+                enable_thinking=enable_thinking, reasoning_effort=step_effort,
+            )
+            before_budget_messages = call_messages
+            call_messages, call_max_tokens = _fit_context(
+                step_client, step_cfg, call_messages, max_tokens, zh=zh,
+                tools=tools, enable_thinking=enable_thinking,
+                reasoning_effort=step_effort,
+                prompt_tokens=_bd["total"],
+            )
+            if call_messages is not before_budget_messages:
+                # Keep later iterations and the persisted session on the reduced history.
+                messages[:] = call_messages
+                _bd = build_usage_breakdown(
+                    call_messages, tools,
+                    enable_thinking=enable_thinking, reasoning_effort=step_effort,
+                )
+                persist()
+                sse(wfile, {"type": "context_reduced"})
+
             create_kwargs = dict(
                 model=step_cfg["model"],
                 messages=call_messages,
                 temperature=temperature,
                 top_p=top_p,
-                max_tokens=max_tokens,
+                max_tokens=call_max_tokens,
                 stream=True,
                 stream_options={"include_usage": True},
                 tools=tools,
@@ -1801,10 +2022,7 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                     "thinking": {"type": "enabled" if enable_thinking else "disabled"},
                 }
                 if enable_thinking:
-                    create_kwargs["reasoning_effort"] = config.normalize_reasoning_effort(
-                        reasoning_effort or step_cfg.get("reasoning_effort")
-                        or config.DEEPSEEK_REASONING_EFFORT
-                    )
+                    create_kwargs["reasoning_effort"] = step_effort
 
             # Expose the prompt sent to the model this turn so the frontend can show it in the
             # step's collapsible details (bounded preview; the full context stays on the server).
@@ -1812,16 +2030,16 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
             sse(wfile, {"type": "step_prompt", "index": _iter + 1,
                         "messages": _preview, "truncated": bool(_preview_truncated)})
 
-            # Real-time context breakdown for the frontend context manager (system prompt,
-            # tool definitions, tool calls, and conversation messages).
-            _bd = build_usage_breakdown(call_messages, tools)
+            # Real-time context breakdown for the frontend context manager.
             sse(wfile, {"type": "context",
                         "system": _bd["system"],
                         "definitions": _bd["definitions"],
                         "tool_calls": _bd["tool_calls"],
                         "conversation": _bd["conversation"],
                         "total": _bd["total"],
-                        "window": _context_window(step_cfg)})
+                        "window": _context_window(step_cfg),
+                        "max_output": call_max_tokens,
+                        "source": _bd.get("source", "heuristic_fallback")})
 
             turn_usage = {
                 "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
@@ -1831,28 +2049,42 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                 # Degrades automatically when the backend rejects optional parameters, so the
                 # agent keeps working with any OpenAI-compatible model.
                 stream = _create_compatible(step_client, create_kwargs)
-                turn_text, turn_reasoning, tool_acc, _turn_usage, turn_first, finish_reason = _consume_stream(
-                    stream, wfile, start_time, tool_base=tool_base, usage_acc=turn_usage)
-                reasoning_text += turn_reasoning
-                completion_text += turn_text
-                if first_token_time is None:
-                    first_token_time = turn_first
-                # Accumulate the run total and, for Auto, the per-model split used for pricing.
-                for _k in usage_acc:
-                    usage_acc[_k] += turn_usage.get(_k, 0) or 0
-                if turn_usage["total_tokens"]:
-                    bucket = model_usages.setdefault(step_cfg["model"], {
-                        "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
-                        "prompt_cache_hit_tokens": 0, "prompt_cache_miss_tokens": 0,
-                    })
-                    for _k in bucket:
-                        bucket[_k] += turn_usage.get(_k, 0) or 0
+                turn_text, turn_reasoning, tool_acc, turn_usage, turn_first, finish_reason = _consume_stream(
+                    stream, wfile, call_start_time, tool_base=tool_base)
+                call_completion_time = time.monotonic()
+                # Emit the settled provider usage for THIS call immediately after its stream ends,
+                # before tool execution. This keeps the session token total and decode throughput
+                # aligned with DSH: every call contributes its whole prompt+output, and speed uses
+                # only first-token → finish time. Do not fabricate a fallback when usage is absent.
+                if turn_usage and (turn_usage.get("total_tokens") or turn_usage.get("completion_tokens")):
+                    _emit_usage(
+                        wfile, turn_usage, call_start_time, turn_first,
+                        model=step_model,
+                        model_usages={step_model: dict(turn_usage)},
+                        completion_time=call_completion_time,
+                    )
             except (BrokenPipeError, ConnectionResetError):
                 return  # Client disconnected
             except (APITimeoutError, APIConnectionError):
                 sse(wfile, {"type": "error", "message": (("无法连接到模型服务 %s（%s），请检查后端配置" % (step_cfg["name"], step_cfg["base_url"])) if zh else "Cannot connect to model service %s (%s), please check the backend configuration" % (step_cfg["name"], step_cfg["base_url"]))})
                 return
             except APIStatusError as e:
+                error_text = getattr(e, "message", "") or str(e)
+                if (is_context_overflow_error(error_text)
+                        and context_recovery_attempts < config.CONTEXT_MAX_RECOVERY_ATTEMPTS):
+                    # The provider counts prompt + full completion allowance. If
+                    # our reservation was still optimistic, release old tool
+                    # output and retry from a fresh step instead of surfacing 400.
+                    reduced, changed = reduce_context_now(
+                        call_messages, step_cfg, tools,
+                        enable_thinking=enable_thinking, reasoning_effort=step_effort,
+                    )
+                    if changed:
+                        context_recovery_attempts += 1
+                        messages[:] = reduced
+                        persist()
+                        sse(wfile, {"type": "context_reduced", "reason": "context_overflow"})
+                        continue
                 sse(wfile, {"type": "error", "message": (("模型服务返回错误 %s：%s" % (e.status_code, getattr(e, "message", "") or "")) if zh else "Model service returned error %s: %s" % (e.status_code, getattr(e, "message", "") or ""))})
                 return
 
@@ -1926,6 +2158,16 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                                     + " " + _piece_size_hint(new_size, zh=zh)),
                     })
                     continue
+                # Keep the final answer in the persisted session too.  Without this the raw
+                # snapshot always stopped at the last tool result, so a history recovered
+                # from .sessions could restore the work but never the answer itself.
+                if turn_text:
+                    messages.append({
+                        "role": "assistant",
+                        "content": turn_text,
+                        "reasoning_content": turn_reasoning or None,
+                    })
+                    persist()
                 break  # No tool calls this turn; the final answer has already been streamed out
 
             messages.append({
@@ -1938,10 +2180,13 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                     for tc in tool_calls
                 ],
             })
+            # Snapshot the tool-call turn before executing its tools.  A long tool batch or a
+            # crash in the middle must not lose the reasoning/tool step that just completed.
+            persist()
 
             # If this turn includes tools that add/delete/modify files, and no auto checkpoint has been created yet in this session,
             # snapshot the current folder first so the user can later restore to the pre-modification state with one click.
-            if (not auto_checkpoint_done and
+            if (get_auto_checkpoint_enabled() and not auto_checkpoint_done and
                     any(checkpoints._tool_call_modifies(tc["name"], tc["arguments"]) for tc in tool_calls)):
                 try:
                     cp = checkpoints._create_checkpoint(folder, None, auto=True)
@@ -2083,6 +2328,10 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                         sse(wfile, {"type": "media_artifact", "artifact": artifact})
                     except (BrokenPipeError, ConnectionResetError):
                         return
+                try:
+                    _emit_tool_usage(lambda ev: sse(wfile, ev), tc["name"], result, tc["index"])
+                except (BrokenPipeError, ConnectionResetError):
+                    return
                 # Stream any file changes (red/green diff appendix) captured by the file tools.
                 for change in file_tools.drain_changes():
                     sse(wfile, {"type": "file_change", "change": change})
@@ -2103,6 +2352,9 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
                     "tool_call_id": tc["id"],
                     "content": _tool_message_content(result, result_images),
                 })
+                # Persist each completed tool result (and progress_write changes) so the raw
+                # session file is a usable incremental backup while the run is still going.
+                persist()
                 if result_images:
                     _prune_computer_screenshots(
                         messages, config.COMPUTER_USE_CONTEXT_SCREENSHOTS)
@@ -2146,7 +2398,7 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
         _unregister_cancel(run_id)
         computer_tools.drop_run(run_id)
         persist()
-        _GEN_SLOTS.release()
+        release_generation_slot()
 
     if fatal_error is None and exhausted:
         fatal_error = (
@@ -2168,23 +2420,10 @@ def run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, fold
     _final_phases = _close_open_phases(
         run_id, stopped=stopped, failed=fatal_error is not None)
     if _final_phases:
+        persist()
         try:
             sse(wfile, {"type": "progress", "phases": _final_phases})
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    if usage_acc["total_tokens"] == 0:
-        usage_acc = build_usage(messages)
-        usage_acc["completion_tokens"] = estimate_tokens(completion_text) + estimate_tokens(reasoning_text)
-        usage_acc["total_tokens"] = usage_acc["prompt_tokens"] + usage_acc["completion_tokens"]
-        model_usages = {last_model or "": {
-            "prompt_tokens": usage_acc.get("prompt_tokens", 0),
-            "completion_tokens": usage_acc.get("completion_tokens", 0),
-            "total_tokens": usage_acc.get("total_tokens", 0),
-            "prompt_cache_hit_tokens": 0,
-            "prompt_cache_miss_tokens": 0,
-        }}
-
-    _emit_usage(wfile, usage_acc, start_time, first_token_time,
-                model=last_model, model_usages=model_usages or None)
     sse(wfile, {"type": "done", "stopped": True} if stopped else {"type": "done"})

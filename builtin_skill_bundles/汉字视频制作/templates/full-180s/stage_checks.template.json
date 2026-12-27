@@ -1,0 +1,13 @@
+{
+  "_comment": "Copy to <汉字>/script/stage_checks.json. List every stable state where a highlight, outline, quote card or overlay can misalign. pair active card and its glow using data-card-index / data-glow-index.",
+  "times": [15.0, 60.0, 105.0, 150.0],
+  "box": [
+    {"name": "quote card expected coordinates", "time": 60.0, "selector": "[data-role=quote]", "x": 120, "y": 230, "w": 1680, "tolerance": 2}
+  ],
+  "align": [
+    {"name": "highlight frames active card 0", "time": 15.0, "a": "[data-card-index=\"0\"]", "b": "[data-glow-index=\"0\"]", "tolerance": 10}
+  ],
+  "visible": [
+    {"name": "highlight is really visible", "time": 15.0, "selector": "[data-glow-index=\"0\"]"}
+  ]
+}

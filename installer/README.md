@@ -24,7 +24,8 @@ modified. This keeps the download at ~1 MB instead of bundling a 200 MB Python r
 | Shortcuts | Desktop and Start Menu |
 | Add/Remove Programs entry | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KungFuWhale` |
 | API key (optional) | `<install>\.env` |
-| Sessions / checkpoints | `<install>\.sessions`, `<install>\.checkpoints`, `<install>\.memory.json` |
+| Sessions / memory | `<install>\.sessions`, `<install>\.memory.json` |
+| Checkpoints | `<working folder>\.checkpoints` (each workspace owns its snapshots) |
 | System prompt customizations | `<install>\.system-prompts.json` (custom prompts, revision history and saved profiles) |
 | Data Studio workspace | `<install>\.kungfu-studio` (saved workspace, exports, uploads and demo databases) |
 | Local skills | `<install>\.kungfu\skills`; global skills and enable state live in `%USERPROFILE%\.kungfu\skills` and `%USERPROFILE%\.kungfu\skills.json` |

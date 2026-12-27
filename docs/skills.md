@@ -13,14 +13,14 @@ Skills are discovered from these folders, in precedence order:
 | Project (Claude-compatible) | `<working folder>/.claude/skills` |
 | Global | `~/.kungfu/skills` |
 | Global (Claude-compatible) | `~/.claude/skills` |
-| Built-in | Shipped with the app (`builtin_skills.py`); see the list below |
+| Built-in | Shipped with the app inline in `builtin_skills.py`; optional package bundles under `builtin_skill_bundles/` can be registered there |
 
 Each skill is a **folder** containing `SKILL.md` (or `skill.md`). Project skills take
 precedence over global skills with the same name, and any of your skills shadows a built-in
 skill with the same name. Claude-compatible folders are read as
 well, so existing `.claude/skills` packs work without moving them.
 
-Eighteen built-in skills are enabled by default, in this order:
+Twenty built-in skills are enabled by default, in this order:
 
 | Skill | Use it for |
 | --- | --- |
@@ -28,6 +28,7 @@ Eighteen built-in skills are enabled by default, in this order:
 | `web-feature-delivery` | Shipping a full-stack feature end to end: explore → clarify → plan → backend API → frontend → i18n → tests → docs → verify → report. |
 | `ui-ux-polish` | A UI quality checklist: design-system reuse, empty/loading/error states, safe destructive actions, keyboard/a11y, complete i18n, search/filters/bulk actions, plus consistent cards, tables and tokens for analytics and dashboard screens. |
 | `web-ui-testing` | Verifying UI without touching user data: an isolated sandbox inside the working folder (`.kungfu/sandbox`, redirected home folder, other port, demo data), the required `visual_test` screenshot review, optional Playwright flows through `run_command`, matrix verification of visual components (jsdom smoke test, system-browser screenshots, contact sheets), console/a11y checks and cleanup. |
+| `cua-live-verification` | The second, targeted gate after `visual_test`: verifying 1–3 critical stateful/live-window journeys with native CUA (`computer_use`) — observe → one action → inspect the fresh screenshot, check reload persistence, multi-step async flow, bulk actions, errors/retry and focus; protect user data with backups and scratch sessions, never share the sandbox port/data concurrently, clean up tabs/servers/test data, and report an evidence matrix. Static visual-only tweaks skip CUA; `visual_test` always remains mandatory. |
 | `code-review` | Reviewing a diff, branch, commit or files for correctness, security, compatibility and tests. Findings are grouped as **Must fix / Should fix / Suggestions** with `file:line`. |
 | `safe-file-operations` | Writing file, folder and zip features that can't lose data: containment, atomic/staged writes, recoverable deletes, mtime conflicts, keeping line endings, size limits, zip-slip protection. |
 | `app-troubleshooting` | Diagnosing "I don't see it / it doesn't work" layer by layer: running process vs code, API, browser cache, state files, name vs folder, environment. |
@@ -42,9 +43,19 @@ Eighteen built-in skills are enabled by default, in this order:
 | `hero-image-composition` | Building a cover or banner from real screenshots with HTML and headless Chrome: layered windows, bilingual variants, exact size and text-fit checks. |
 | `windows-powershell-pitfalls` | Avoiding Windows PowerShell 5.1 traps: here-strings, array flattening, .NET working directory, literal vs regex replace, execution policy, encodings and line endings. |
 | `csdn-release-article` | Drafting or rewriting a Chinese CSDN release post in Markdown: weave earlier coverage into a new story, run the examples, and verify release claims and media. Use light humor when requested. Example: “用 `csdn-release-article` 把旧版的打砖块演示和新版的 Data Studio 实战写成一篇有点幽默的长文。” |
+| `考据型资料页制作` | Building an evidence-graded dossier for a contested or popular-science topic: separate graphemes, meanings and historical facts; grade evidence A–D with locatable citations; mark uncertainty and unverified secondary sources; audit image rights and relevance; inline CSS; validate anchors, images, external links, `visual_test` and `cua-live-verification`; package a true offline single-file HTML version and document risks. |
 
 The newer skills include a short Chinese summary in their description.
-
+All built-ins are inline Markdown. `汉字视频制作` is intentionally **not** a built-in skill: it is
+not in `BUILTIN_SKILLS`/`BUILTIN_SKILL_BUNDLES`, so it never appears as a second built-in entry in
+Settings or in the agent catalog. Projects that need it provide their own copy under
+`<working folder>/.kungfu/skills/汉字视频制作` (or a global copy); it loads as a normal project/global
+skill and is editable like any other user skill. The resource directory
+`builtin_skill_bundles/汉字视频制作/` remains in this repository as a reference source for such
+copies and for tooling/tests only. Its single-character workflow uses `scripts/hanzi_project.py`
+to create or resume `W/<汉字>/`, automatically loads the inline `考据型资料页制作` skill, and
+keeps every project file in that character folder. Different characters can run concurrently in
+separate KFW chats; see `references/00-single-input-and-parallel.md` in the project skill.
 Disable any of them in Settings → Skills, or copy one to the project or global scope (⋯ →
 **Copy to…**, or **Make editable copy** in the viewer) to customize it. Your copy then overrides
 the built-in version.

@@ -1,0 +1,25 @@
+{
+  "duration": 15.0,
+  "sample_rate": 48000,
+  "out": "audio/from_config_mix.wav",
+  "voice_target_rms": 0.13,
+  "voice_lines": [
+    {"file": "audio/tts/s1.mp3", "start": 0.30, "pan": 0.0},
+    {"file": "audio/tts/s2.mp3", "start": 2.85, "pan": 0.0},
+    {"file": "audio/tts/s3.mp3", "start": 5.767, "pan": 0.0},
+    {"file": "audio/tts/s4.mp3", "start": 8.061, "pan": 0.0},
+    {"file": "audio/tts/s5.mp3", "start": 10.395, "pan": 0.0},
+    {"file": "audio/tts/s6.mp3", "start": 12.08, "pan": 0.0}
+  ],
+  "sfx_gain": 2.8,
+  "music": {"file": "audio/music_starter.wav", "rms": 0.020, "duck_db": 9.0, "gain": 1.0},
+  "sfx": [
+    {"file": "assets/sfx/thump.wav", "start": 0.08, "gain": 0.16, "pan": 0.0},
+    {"file": "assets/sfx/whoosh.wav", "start": 5.52, "gain": 0.15, "pan": 0.0},
+    {"file": "assets/sfx/gavel.wav", "start": 7.15, "gain": 0.08, "pan": 0.0},
+    {"file": "assets/sfx/ding_warm.wav", "start": 7.15, "gain": 0.07, "pan": 0.0},
+    {"file": "assets/sfx/thump.wav", "start": 11.20, "gain": 0.30, "pan": 0.0},
+    {"file": "assets/sfx/gavel.wav", "start": 11.20, "gain": 0.14, "pan": 0.0}
+  ],
+  "loudnorm": {"I": -14.5, "TP": -1.0, "LRA": 7.0, "fade_in": 0.12, "fade_out": 0.53}
+}

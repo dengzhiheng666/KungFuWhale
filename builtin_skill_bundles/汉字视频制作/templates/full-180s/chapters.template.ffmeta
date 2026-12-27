@@ -1,0 +1,41 @@
+;FFMETADATA1
+title=一个字，两份档案｜汉字「{{CHAR}}」的字形悬案（180 秒）
+artist={{字侦探事务所 / 你的署名}}
+album=汉字源流科普 · {{版本}}
+genre=Education
+comment={{AIGC/来源/授权说明：无生成式模型时也要写清参考素材与制作工具。}}
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+END=15598
+title=冷开场｜盯住这个字
+[CHAPTER]
+TIMEBASE=1/1000
+START=15598
+END=38510
+title=两份档案｜{{yì 与 yī / 其他冲突}}
+[CHAPTER]
+TIMEBASE=1/1000
+START=38510
+END=65930
+title=线索一｜拆古字「{{CHAR}}」
+[CHAPTER]
+TIMEBASE=1/1000
+START=65930
+END=99180
+title=线索二｜{{组装本字/异体}}
+[CHAPTER]
+TIMEBASE=1/1000
+START=99180
+END=122403
+title=线索三｜查年代，看字形
+[CHAPTER]
+TIMEBASE=1/1000
+START=122403
+END=149309
+title=线索四｜{{1956 同形时刻 / 你的年代线索}}
+[CHAPTER]
+TIMEBASE=1/1000
+START=149309
+END=180000
+title=结案陈词｜{{同形，不同源}}

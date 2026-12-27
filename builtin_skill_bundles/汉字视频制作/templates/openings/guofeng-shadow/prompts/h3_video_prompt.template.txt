@@ -1,0 +1,14 @@
+High-end 3D animated family fantasy film clip, 9 seconds, 16:9, 2K, Pixar-style cute chibi characters, Chinese guofeng fantasy aesthetic, warm amber and deep teal palette, NOT photorealistic. Use reference image 1 ([CHARACTER A: age, face, hair/headwear (or bald), exact outfit and prop]) and reference image 2 ([CHARACTER B: age, hair, exact outfit, prop]). Keep both characters' faces, hairstyles and Chinese outfits identical in every shot; no other people. Setting: [SETTING — e.g. an enchanting ancient Chinese shadow-puppet theater at night: carved dark-red lacquered wooden stage, a huge luminous ivory silk shadow screen glowing warm amber, rich red velvet curtains with tassels, glowing red and gold lanterns above, drifting peach blossom petals, deep teal shadows and warm candlelight].
+
+0-2.8s: [SHOT 1 — action / camera distance / who does what / expressions]. 
+2.8-5.2s: [SHOT 2 — closer reactions; use the characters' faces to build warmth].
+5.2-9s: [SHOT 3 — from behind the characters, the big luminous screen fills the frame; keep the screen center empty/soft for your own transformation VFX; optionally a simple glowing prop/teaser shape appears, no readable text].
+
+Audio: playful mysterious Chinese guofeng instrumental only, pipa-like plucked strings, small dizi flute, soft woodblock, tiny drum, chime sparkles, gentle whoosh; no dialogue, no singing, no narration, no lip-sync. No readable text, no letters, no logos, no watermarks, no signs on the screen. NO antler hat, NO antlers, NO antler glow, NO deer antlers (remove this line if antlers are part of your approved design). Bright, cute, safe, family-friendly; no horror, no danger, no other people; anatomically correct hands.
+
+USAGE NOTES
+- 9s 2K H3 reference-to-video was the V6 choice: 2 reference images; cost $1.17 at the Dec-2026 price; used only the first 5.6s in the final 15s opening. The native audio was not used.
+- The prompt above is a skeleton; the exact 2,369-char prompt used for the delivered V6 film is in `worked_example_v6_medical.txt` (for study only; its characters are specific to that project).
+- Reference images should be single-character crops, clear, consistent with the prompt. H3 may still drift; inspect keyframes: faces, outfit, fingers, number of people, leftover/unnamed characters, requested negative elements, no readable gibberish text.
+- Do not ask the video model to write Hanzi/titles; overlay all text in post.
+- Set duration to exactly the seconds you need (9 is a sweet spot when later VFX will do the transformation); 12s/15s cost more. Never auto-retry a paid generation without diagnosing first.

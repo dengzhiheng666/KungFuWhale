@@ -1,0 +1,31 @@
+[
+  {
+    "id": "s1", "speaker": "xi", "role": "主旁白（默认 DeepSeek Stella 女声）", "provider": "deepseek",
+    "text": "{{开场第 1 句：短、好奇、有钩子。}}",
+    "tts_text": "{{给 DeepSeek TTS 的纯文本：普通中文标点/短句；不要 MiniMax 的 <#…#> 标签或 Markdown。}}",
+    "voice_id": "stella",
+    "start": 0.30, "target_dur": 2.4, "subtitle": "{{字幕文本（= text 的朗读版）}}", "keywords": []
+  },
+  {
+    "id": "s2", "speaker": "xi", "role": "主旁白（默认 DeepSeek Stella 女声）", "provider": "deepseek",
+    "text": "{{第二句：提出冲突/悬念；不要一次讲完所有信息。}}",
+    "tts_text": "{{...}}",
+    "voice_id": "stella",
+    "start": 2.85, "target_dur": 2.6, "subtitle": "{{...}}", "keywords": ["{{关键词}}"]
+  },
+  {
+    "id": "s3", "speaker": "xi", "role": "主旁白（默认 DeepSeek Stella 女声）", "provider": "deepseek",
+    "text": "{{第三条：需要与画面关键事件对齐的句子。}}",
+    "tts_text": "{{...}}",
+    "voice_id": "stella",
+    "start": 5.77, "target_dur": 1.95, "subtitle": "{{...}}",
+    "keywords": [{"word": "{{关键词}}", "time_abs": 7.15, "alignment": "sentence_only | asr | forced", "note": "DeepSeek TTS 无逐字时间戳：先按实际音频时长做句级对齐；只有 ASR/forced alignment 实测后才填精确 time_abs，否则删去精确值并如实说明"}]
+  },
+  {
+    "id": "s4", "speaker": "yi", "role": "小问（可选，需 MiniMax key）", "provider": "minimax",
+    "text": "{{小问的追问：不超过主旁白三分之一存在感。}}",
+    "tts_text": "{{可选 MiniMax 专用文本：才可含 <#0.15#> 停顿。没有 MiniMax key 时删除本条或改用可用声线。}}",
+    "voice_id": "Chinese (Mandarin)_ExplorativeGirl", "speed": 1.05, "pitch": 0, "emotion": "happy",
+    "start": 20.0, "target_dur": 1.8, "subtitle": "{{...}}", "keywords": []
+  }
+]

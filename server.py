@@ -25,10 +25,16 @@ from pathlib import Path
 
 import agent
 import asr_api
+import chat_followups
+import checkpoints
 import config
+import command_runs
 import files_api
+import history_recovery
+import html_preview
 import notebook
 import notebook_langs
+import read_limit
 import skills
 import studio_ai
 import studio_catalog
@@ -37,6 +43,17 @@ import studio_demo
 import system_prompts
 import tts_api
 import updates
+import usage_costs
+import video_delivery
+import video_director
+import video_html
+import video_manim
+import video_minimax
+import video_prompt_consult
+import video_studio
+import video_subtitles
+import workspace_ops
+import workspace_watch
 from agent import _cancel_run
 from checkpoints import _create_checkpoint, _delete_checkpoints, _list_checkpoints, _restore_checkpoint
 from session import load_session as _load_session
@@ -50,37 +67,59 @@ from common import (
     INDEX_FILE,
     IS_WIN,
     MAX_BODY_BYTES,
-    _GEN_SLOTS,
+    acquire_generation_slot,
     _compress_history,
     _consume_stream,
     _create_compatible,
     _emit_usage,
     _fit_context,
+    _context_window,
     _num,
     build_client,
     build_usage,
+    build_usage_breakdown,
     clients,
     content_text,
+    current_generation_lease,
     estimate_tokens,
     get_agent_max_iters,
+    get_auto_checkpoint_enabled,
     get_continue_enabled,
     get_continue_max_rounds,
+    generation_snapshot,
     get_current_python,
     get_edit_chunk_chars,
     get_read_limit,
+    get_read_limit_enabled,
     get_remembered_folder,
     set_agent_max_iters,
+    set_auto_checkpoint_enabled,
     set_backend_api_key,
     set_continue_enabled,
     set_continue_max_rounds,
     set_current_python,
     set_edit_chunk_chars,
     set_read_limit,
+    set_read_limit_enabled,
     set_remembered_folder,
+    release_generation_slot,
     sse,
+    set_generation_limit,
 )
 from python_env import _py_version, _terminate_process, _venv_activate, _venv_name, discover_python_envs
 from tools import db_tools, interactive_tools
+
+
+def _read_limit_settings_payload():
+    """Current file-read limit, its switch and the recommendation for this machine."""
+    recommendation = read_limit.recommend_read_limit()
+    return {
+        "read_limit_enabled": get_read_limit_enabled(),
+        "max_read_bytes": get_read_limit(),
+        "recommended_read_bytes": recommendation["bytes"],
+        "recommended_read_mb": recommendation["mb"],
+        "read_limit_recommendation": recommendation,
+    }
 
 
 CONTEXT_HEADER = (
@@ -138,7 +177,8 @@ UPLOAD_BODY_MAX_BYTES = 140 * 1024 * 1024
 # cannot erase the user's history. The file lives in the install folder (ACL-protected) and is
 # preserved by upgrades and by the uninstaller's keep-data mode.
 CHAT_HISTORY_FILE = BASE_DIR / ".chat-history.json"
-CHAT_HISTORY_MAX_BYTES = 8 * 1024 * 1024
+# Full work-process steps make a conversation history larger than the old 8 MiB cap.
+CHAT_HISTORY_MAX_BYTES = 96 * 1024 * 1024
 _CHAT_HISTORY_LOCK = threading.Lock()
 
 # Image types the editor and the chat screenshot strip can display.
@@ -309,6 +349,8 @@ def list_folder(path_str):
         raise PermissionError("No permission to access the folder: " + path_str)
     entries = []
     for child in children:
+        if child.name in (checkpoints.CHECKPOINT_DIR_NAME, checkpoints.CHECKPOINT_TRASH_DIR_NAME):
+            continue  # internal checkpoint store / staged deletions, not workspace files
         try:
             stat = child.stat()
         except OSError:
@@ -674,6 +716,8 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_static(BASE_DIR / "app-icon.svg", "image/svg+xml")
         elif self.path == "/whale-logo.svg":
             self._serve_static(BASE_DIR / "whale-logo.svg", "image/svg+xml")
+        elif urllib.parse.urlparse(self.path).path == "/api/files/watch":
+            self.handle_watch_poll()
         elif self.path.startswith("/api/files/search"):
             self.handle_files_search()
         elif self.path.startswith("/api/deepseek/files/list"):
@@ -684,6 +728,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_api_files()
         elif self.path.startswith("/api/file/image"):
             self.handle_file_image()
+        elif self.path.startswith("/api/file/stat"):
+            self.handle_file_stat()
         elif self.path.startswith("/api/file/raw"):
             self.handle_file_raw()
         elif self.path.startswith("/api/file/read"):
@@ -714,10 +760,17 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_context_get()
         elif self.path.startswith("/api/memory"):
             self.handle_memory_get()
+        elif self.path.split("?", 1)[0] == "/api/command-run":
+            self.handle_command_run_get()
         elif self.path.startswith("/api/session/"):
             self.handle_session_get()
         elif self.path.startswith("/api/studio/state"):
             self.handle_studio_state_get()
+        elif self.path.split("?", 1)[0] in (
+                "/video_studio.css", "/video_studio.js", "/video_studio_zh.js"):
+            self.handle_video_asset()
+        elif self.path.startswith("/api/video/"):
+            self.handle_video_get()
         elif self.path.split("?", 1)[0] in ("/studio.css", "/studio.js", "/studio_layout.js", "/studio_charts.js", "/studio_i18n.js", "/studio_zh.js"):
             self.handle_studio_asset()
         else:
@@ -795,6 +848,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_update_install_post()
         elif self.path == "/api/chat-history":
             self.handle_chat_history_post()
+        elif self.path == "/api/chat/followups":
+            self.handle_chat_followups()
         elif self.path == "/api/shutdown":
             self.handle_shutdown()
         elif self.path == "/chat":
@@ -803,10 +858,20 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_folder_select()
         elif self.path == "/api/file/write":
             self.handle_file_write()
+        elif self.path == "/api/html-preview/open":
+            self.handle_html_preview_open()
+        elif self.path == "/api/files/op":
+            self.handle_file_operation()
+        elif self.path == "/api/files/watch/start":
+            self.handle_watch_start()
+        elif self.path == "/api/files/watch/stop":
+            self.handle_watch_stop()
         elif self.path == "/api/db/query":
             self.handle_db_query()
         elif self.path == "/api/checkpoint/create":
             self.handle_checkpoint_create()
+        elif self.path == "/api/checkpoint/open":
+            self.handle_checkpoint_open()
         elif self.path == "/api/checkpoint/restore":
             self.handle_checkpoint_restore()
         elif self.path == "/api/checkpoint/delete":
@@ -835,6 +900,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_command_approval()
         elif self.path == "/api/ask/answer":
             self.handle_ask_answer()
+        elif self.path == "/api/command-run/stop":
+            self.handle_command_run_stop()
         elif self.path == "/api/agent/stop":
             self.handle_agent_stop()
         elif self.path == "/api/skills/draft":
@@ -883,6 +950,8 @@ class Handler(BaseHTTPRequestHandler):
             self.handle_studio_state_post()
         elif self.path == "/api/studio/ai":
             self.handle_studio_ai()
+        elif self.path.startswith("/api/video/"):
+            self.handle_video_post()
         elif self.path == "/api/ocr":
             self.handle_ocr()
         else:
@@ -996,7 +1065,7 @@ class Handler(BaseHTTPRequestHandler):
         visited = [0]
         max_results = 60
         skip = {".git", "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache",
-                ".checkpoints", "dist", "build", ".next", ".turbo", ".idea", "target"}
+                ".checkpoints", ".checkpoints-trash", "dist", "build", ".next", ".turbo", ".idea", "target"}
 
         def add(p, rel):
             if len(entries) >= max_results:
@@ -1071,6 +1140,32 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(500, {"ok": False, "error": str(e)})
             return
         self._send_bytes(200, data, mime)
+
+    def handle_file_stat(self):
+        """GET /api/file/stat?path=<absolute path> — lightweight existence/size metadata.
+
+        Chat file links use this before opening a viewer so a moved or misunderstood relative
+        path is reported as "not found" instead of reaching an HTML media element, where every
+        failed HTTP response would otherwise look like an unsupported video format.
+        """
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        path_str = (qs.get("path") or [""])[0].strip()
+        if not path_str:
+            self._send_json(400, {"ok": False, "error": "Missing path parameter"})
+            return
+        try:
+            p = Path(path_str).expanduser().resolve()
+            if not p.exists():
+                self._send_json(200, {"ok": True, "exists": False, "path": str(p)})
+                return
+            stat = p.stat()
+            self._send_json(200, {
+                "ok": True, "exists": True, "path": str(p), "is_dir": p.is_dir(),
+                "size": int(stat.st_size),
+            })
+        except OSError as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
 
     def handle_file_raw(self):
         """GET /api/file/raw?path=<absolute path>[&download=1] — stream any file's bytes.
@@ -1170,7 +1265,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": "Not a file: " + path_str})
             return
         try:
-            if p.stat().st_size > get_read_limit():
+            if get_read_limit_enabled() and p.stat().st_size > get_read_limit():
                 self._send_json(413, {"ok": False, "too_large": True, "size": p.stat().st_size,
                                       "error": "File too large (exceeds %d MB), cannot open in the editor" % (get_read_limit() // (1024 * 1024))})
                 return
@@ -1214,6 +1309,81 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(500, {"ok": False, "error": str(e)})
             return
         self._send_json(200, {"ok": True, "path": str(p)})
+
+    def handle_html_preview_open(self):
+        """POST /api/html-preview/open — the client saves first, then this opens the
+        isolated HTTP preview in the operating system's default browser."""
+        payload, err = self._read_json_body(max_bytes=64 * 1024)
+        if err:
+            self._send_json(400, {"ok": False, "error": err, "code": "invalid_request"})
+            return
+        try:
+            result = html_preview.open_preview(
+                (payload or {}).get("path"),
+                (payload or {}).get("root") or "",
+            )
+        except html_preview.PreviewError as exc:
+            self._send_json(exc.status, {"ok": False, "error": exc.message, "code": exc.code})
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": str(exc)[:1000], "code": "preview_error"})
+            return
+        self._send_json(200, result)
+
+    def handle_file_operation(self):
+        """POST /api/files/op — Coding Studio explorer actions (reveal/rename/create/delete)."""
+        payload, err = self._read_json_body(max_bytes=64 * 1024)
+        if err:
+            self._send_json(400, {"ok": False, "error": err, "code": "invalid_request"})
+            return
+        try:
+            result = workspace_ops.perform_action(payload)
+        except workspace_ops.WorkspaceOpError as exc:
+            self._send_json(exc.status, {"ok": False, "error": exc.message, "code": exc.code})
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": str(exc)[:1000], "code": "io_error"})
+            return
+        self._send_json(200, result)
+
+    def handle_watch_start(self):
+        """POST /api/files/watch/start — capture a baseline for automatic refresh."""
+        payload, err = self._read_json_body(max_bytes=64 * 1024)
+        if err:
+            self._send_json(400, {"ok": False, "error": err, "code": "invalid_request"})
+            return
+        try:
+            result = workspace_watch.start_watch((payload or {}).get("path"))
+        except workspace_watch.WatchError as exc:
+            self._send_json(exc.status, {"ok": False, "error": exc.message, "code": exc.code})
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": str(exc)[:1000], "code": "io_error"})
+            return
+        self._send_json(200, result)
+
+    def handle_watch_poll(self):
+        """GET /api/files/watch?token=... — return filesystem changes since the last poll."""
+        parsed = urllib.parse.urlparse(self.path)
+        params = urllib.parse.parse_qs(parsed.query)
+        token = (params.get("token") or [""])[0]
+        try:
+            result = workspace_watch.poll_watch(token)
+        except workspace_watch.WatchError as exc:
+            self._send_json(exc.status, {"ok": False, "error": exc.message, "code": exc.code})
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": str(exc)[:1000], "code": "io_error"})
+            return
+        self._send_json(200, result)
+
+    def handle_watch_stop(self):
+        """POST /api/files/watch/stop — release a watcher when changing folders or closing the tab."""
+        payload, err = self._read_json_body(max_bytes=64 * 1024)
+        if err:
+            self._send_json(400, {"ok": False, "error": err, "code": "invalid_request"})
+            return
+        self._send_json(200, workspace_watch.stop_watch((payload or {}).get("token")))
 
     # --- SQLite database viewer ---
     def handle_db_schema(self):
@@ -1265,6 +1435,507 @@ class Handler(BaseHTTPRequestHandler):
         self._send_json(200, {
             "ok": True, "columns": columns, "rows": rows, "truncated": bool(truncated),
         })
+
+    # --- Video Studio ---
+    def handle_video_asset(self):
+        """Serve Video Studio CSS/JS assets without a build step."""
+        name = self.path.split("?", 1)[0].lstrip("/")
+        if name not in ("video_studio.css", "video_studio.js", "video_studio_zh.js"):
+            self.send_error(404)
+            return
+        path = BASE_DIR / name
+        if not path.is_file():
+            self.send_error(404)
+            return
+        data = path.read_bytes()
+        ctype = "text/css; charset=utf-8" if name.endswith(".css") else "application/javascript; charset=utf-8"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _video_error(self, exc):
+        if isinstance(exc, video_studio.VideoStudioError):
+            status, kind, message = exc.status, exc.kind, exc.message
+            if kind == "not_found": status = 404
+        elif isinstance(exc, video_minimax.MinimaxError):
+            kind, message = exc.kind, exc.message
+            status = 400 if kind in ("validation", "no_key", "no_admin_key", "validation") else 502
+            if kind in ("auth", "admin_key_mismatch"): status = 401
+            if kind == "rate_limit": status = 429
+            if kind == "billing": status = 402
+            if kind == "content": status = 422
+        else:
+            status, kind, message = 500, "internal", str(exc)[:1000]
+        self._send_json(status, {"ok": False, "error": message, "kind": kind})
+
+    def _video_state_payload(self, project):
+        region = project.get("region") or "cn"
+        return {
+            "ok": True, "project": project,
+            "voices": video_studio.list_voices(region=region),
+            "capabilities": video_minimax.get_capabilities(region),
+            "regions": video_minimax.all_region_statuses()["regions"],
+            "manim": video_manim.runtime_info(),
+            "trash": video_studio.list_trash(),
+            "subtitle_presets": video_subtitles.presets(),
+            "html_runtime": video_html.runtime_info(),
+            "lookbook": video_studio.lookbook_payload(project),
+        }
+
+    def _serve_video_file(self, project_id, asset_id):
+        """Range-capable asset streaming so HTML5 video can seek accurately."""
+        path = video_studio.resolve_asset_path(project_id, asset_id)
+        self._serve_file_path(path)
+
+    def _serve_file_path(self, path, *, mime=None):
+        """Range-capable file streaming for project assets and saved delivery packages."""
+        if not path.is_file():
+            self.send_error(404)
+            return
+        size = path.stat().st_size
+        mime = mime or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if path.suffix.lower() == ".wav": mime = "audio/wav"
+        if path.suffix.lower() == ".mp3": mime = "audio/mpeg"
+        if path.suffix.lower() == ".mp4": mime = "video/mp4"
+        start, end, status = 0, size - 1, 200
+        rng = (self.headers.get("Range") or "").strip()
+        if rng.startswith("bytes="):
+            try:
+                spec = rng[6:].split(",", 1)[0]
+                a, b = spec.split("-", 1)
+                if a == "":
+                    length = int(b)
+                    start = max(0, size - length)
+                else:
+                    start = int(a)
+                    if b:
+                        end = min(size - 1, int(b))
+                if start > end or start < 0 or start >= size:
+                    self.send_response(416)
+                    self.send_header("Content-Range", "bytes */%d" % size)
+                    self.end_headers()
+                    return
+                status = 206
+            except Exception:
+                start, end, status = 0, size - 1, 200
+        length = max(0, end - start + 1)
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(length))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Disposition", "inline; filename*=UTF-8''%s" % urllib.parse.quote(path.name))
+        if status == 206:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.end_headers()
+        try:
+            with path.open("rb") as fh:
+                fh.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = fh.read(min(256 * 1024, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+
+    def handle_video_get(self):
+        parsed = urllib.parse.urlparse(self.path)
+        route = parsed.path.rstrip("/") or parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+        try:
+            if route == "/api/video/bootstrap":
+                deepseek_cfg = config.BACKENDS.get("deepseek") or {}
+                deepseek_configured = bool((deepseek_cfg.get("api_key") or "").strip() or (config.DEEPSEEK_API_KEY or "").strip())
+                self._send_json(200, {
+                    "ok": True,
+                    "regions": video_minimax.all_region_statuses()["regions"],
+                    "capabilities": {r: video_minimax.get_capabilities(r) for r in ("us", "cn")},
+                "templates": [],  # template presets removed from the product; project creation starts from the brief
+                    "projects": video_studio.list_projects(),
+                    "voices": video_studio.list_voices(),
+                    "deepseek": {"configured": deepseek_configured, "model": deepseek_cfg.get("model")},
+                    "manim": video_manim.runtime_info(),
+                    "trash": video_studio.list_trash(),
+                    "subtitle_presets": video_subtitles.presets(),
+                    "delivery_platforms": video_delivery.list_platforms(),
+                    "html_runtime": video_html.runtime_info(),
+                })
+                return
+            if route == "/api/video/state":
+                pid = (qs.get("id") or qs.get("project_id") or [""])[0].strip()
+                if not pid:
+                    self._send_json(400, {"ok": False, "error": "Missing project id."})
+                    return
+                self._send_json(200, self._video_state_payload(video_studio.get_project(pid)))
+                return
+            if route == "/api/video/template":
+                tid = (qs.get("id") or [""])[0].strip()
+                ver = (qs.get("version") or [None])[0]
+                item = video_studio.get_template(tid, int(ver) if ver else None)
+                self._send_json(200, {"ok": True, "template": item})
+                return
+            if route == "/api/video/balance":
+                region = (qs.get("region") or ["cn"])[0].strip().lower()
+                if region not in video_minimax.REGIONS:
+                    self._send_json(400, {"ok": False, "error": "Unknown region."})
+                    return
+                try:
+                    balance = video_minimax.get_balance(region)
+                    self._send_json(200, {
+                        "ok": True, "available": True, "region": region, "balance": balance,
+                        "currency": video_minimax.currency(region), "symbol": video_minimax.symbol(region),
+                        "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    })
+                except video_minimax.MinimaxError as exc:
+                    self._send_json(200, {
+                        "ok": False, "available": False, "region": region, "kind": exc.kind,
+                        "error": exc.message, "currency": video_minimax.currency(region),
+                        "symbol": video_minimax.symbol(region),
+                    })
+                return
+            if route.startswith("/api/video/asset/"):
+                parts = route.split("/")
+                if len(parts) != 6:
+                    self._send_json(400, {"ok": False, "error": "Invalid asset URL."})
+                    return
+                self._serve_video_file(parts[4], parts[5])
+                return
+            if route == "/api/video/review-frame":
+                pid = (qs.get("project_id") or [""])[0]
+                name = (qs.get("name") or [""])[0]
+                import video_review
+                path = video_review.review_frame_path(pid, name)
+                self._serve_file_path(path, mime="image/jpeg")
+                return
+            if route == "/api/video/delivery-file":
+                pid = (qs.get("project_id") or [""])[0]
+                did = (qs.get("delivery_id") or [""])[0]
+                name = (qs.get("name") or [""])[0]
+                path, mime = video_delivery.delivery_file_path(pid, did, name)
+                self._serve_file_path(path, mime=mime)
+                return
+            self._send_json(404, {"ok": False, "error": "Unknown Video Studio endpoint."})
+        except Exception as exc:
+            self._video_error(exc)
+
+    def handle_video_upload(self, parsed, qs):
+        project_id = (qs.get("project_id") or [""])[0].strip()
+        kind = (qs.get("kind") or ["video"])[0].strip().lower()
+        name = urllib.parse.unquote((qs.get("name") or [""])[0] or (self.headers.get("X-Filename") or "upload"))
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            length = 0
+        if not project_id:
+            self._send_json(400, {"ok": False, "error": "Missing project id."})
+            return
+        if length <= 0:
+            self._send_json(400, {"ok": False, "error": "The uploaded file is empty."})
+            return
+        if length > 260 * 1024 * 1024:
+            self._send_json(413, {"ok": False, "error": "File is larger than this input allows (maximum 260 MB)."})
+            return
+        data = self.rfile.read(length)
+        try:
+            result = video_studio.add_uploaded_asset(
+                project_id, kind=kind, name=Path(name).name or "upload", data=data,
+                mime=(self.headers.get("Content-Type") or "").split(";", 1)[0].strip() or None,
+            )
+            self._send_json(200, {"ok": True, **result})
+        except Exception as exc:
+            self._video_error(exc)
+
+    def handle_video_post(self):
+        parsed = urllib.parse.urlparse(self.path)
+        route = parsed.path.rstrip("/") or parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+        if route == "/api/video/upload":
+            self.handle_video_upload(parsed, qs)
+            return
+        payload, err = self._read_json_body(8 * 1024 * 1024)
+        if err:
+            self._send_json(400, {"ok": False, "error": err})
+            return
+        if not isinstance(payload, dict):
+            self._send_json(400, {"ok": False, "error": "Expected a JSON object."})
+            return
+        try:
+            if route == "/api/video/settings":
+                region = str(payload.get("region") or "").lower()
+                if region not in video_minimax.REGIONS:
+                    raise video_studio.VideoStudioError("Unknown MiniMax region.")
+                if payload.get("use_env_api"):
+                    video_minimax.set_credential(region, "api", use_env=True)
+                elif "api_key" in payload:
+                    video_minimax.set_credential(region, "api", str(payload.get("api_key") or ""))
+                if payload.get("use_env_admin"):
+                    video_minimax.set_credential(region, "admin", use_env=True)
+                elif "admin_key" in payload:
+                    video_minimax.set_credential(region, "admin", str(payload.get("admin_key") or ""))
+                self._send_json(200, {"ok": True, "regions": video_minimax.all_region_statuses()["regions"]})
+                return
+            if route == "/api/video/templates":
+                action = str(payload.get("action") or "create").lower()
+                if action == "create":
+                    item = video_studio.create_template(payload)
+                elif action == "update":
+                    item = video_studio.update_template(
+                        str(payload.get("id") or ""), payload.get("changes") or {},
+                        spec=payload.get("spec"), note=str(payload.get("note") or ""),
+                        title=payload.get("title"), description=payload.get("description"),
+                        tags=payload.get("tags"),
+                    )
+                elif action == "restore":
+                    item = video_studio.restore_template(str(payload.get("id") or ""),
+                                                         int(payload.get("version") or 0),
+                                                         str(payload.get("note") or ""))
+                elif action == "delete":
+                    video_studio.delete_template(str(payload.get("id") or ""))
+                    self._send_json(200, {"ok": True, "templates": video_studio.list_templates()})
+                    return
+                else:
+                    raise video_studio.VideoStudioError("Unknown template action.")
+                self._send_json(200, {"ok": True, "template": item, "templates": video_studio.list_templates()})
+                return
+            if route == "/api/video/projects":
+                project = video_studio.create_project(
+                    name=str(payload.get("name") or ""), template_id=str(payload.get("template_id") or ""),
+                    brief=payload.get("brief") if isinstance(payload.get("brief"), dict) else {},
+                    region=str(payload.get("region") or "cn"), lang=str(payload.get("lang") or "en"),
+                    folder=(str(payload.get("folder") or "").strip() or None),
+                )
+                self._send_json(200, self._video_state_payload(project))
+                return
+            if route == "/api/video/project-folder":
+                action = str(payload.get("action") or "move").strip().lower()
+                project = video_studio.move_project_folder(
+                    str(payload.get("project_id") or payload.get("id") or "").strip(),
+                    str(payload.get("folder") or "").strip() or None, use_default=(action == "default"))
+                self._send_json(200, self._video_state_payload(project))
+                return
+            if route == "/api/video/project-folder/open":
+                target_pid = str(payload.get("project_id") or payload.get("id") or "").strip()
+                video_studio.get_project(target_pid, touch_jobs=False)
+                folder = video_studio.project_folder_info(target_pid)
+                target_path = Path(folder["path"])
+                if not target_path.is_dir():
+                    raise video_studio.VideoStudioError("Project folder was not found: %s" % target_path, kind="not_found")
+                open_in_file_manager(target_path)
+                self._send_json(200, {"ok": True, "path": str(target_path)})
+                return
+            if route == "/api/video/asset":
+                action = str(payload.get("action") or "update").strip().lower()
+                target_pid = str(payload.get("project_id") or payload.get("id") or "").strip()
+                aid = str(payload.get("asset_id") or "").strip()
+                if action == "update":
+                    changes = payload.get("changes") if isinstance(payload.get("changes"), dict) else {
+                        k: payload[k] for k in ("name", "notes") if k in payload}
+                    project = video_studio.update_asset(target_pid, aid, changes)
+                elif action == "delete":
+                    project = video_studio.delete_asset(target_pid, aid)
+                elif action == "replace_file":
+                    project = video_studio.replace_asset_file(target_pid, aid, str(payload.get("source_asset_id") or ""))
+                else:
+                    raise video_studio.VideoStudioError("Unknown asset action.")
+                self._send_json(200, self._video_state_payload(project))
+                return
+            if route == "/api/video/projects/delete":
+                trashed = video_studio.trash_project(str(payload.get("project_id") or payload.get("id") or ""))
+                self._send_json(200, {"ok": True, "trashed": trashed, "projects": video_studio.list_projects(),
+                                      "trash": video_studio.list_trash()})
+                return
+            if route == "/api/video/projects/rename":
+                renamed = video_studio.rename_project(str(payload.get("project_id") or payload.get("id") or ""), str(payload.get("name") or ""))
+                state = self._video_state_payload(renamed)
+                state["projects"] = video_studio.list_projects()
+                self._send_json(200, state)
+                return
+            if route == "/api/video/trash/restore":
+                project = video_studio.restore_trash_entry(str(payload.get("trash_id") or ""))
+                state = self._video_state_payload(project)
+                state["projects"] = video_studio.list_projects()
+                self._send_json(200, state)
+                return
+            if route == "/api/video/trash/delete":
+                video_studio.delete_trash_entry(str(payload.get("trash_id") or ""))
+                self._send_json(200, {"ok": True, "trash": video_studio.list_trash(), "projects": video_studio.list_projects()})
+                return
+            if route == "/api/video/trash/empty":
+                removed = video_studio.empty_trash()
+                self._send_json(200, {"ok": True, "removed": removed, "trash": video_studio.list_trash()})
+                return
+            if route == "/api/video/prompt-consult":
+                action = str(payload.get("action") or "").strip().lower()
+                cid = str(payload.get("consult_id") or payload.get("id") or "")
+                if action == "start":
+                    consult = video_prompt_consult.start(str(payload.get("mode") or "new"), str(payload.get("project_id") or "") or None, str(payload.get("lang") or "zh"))
+                    self._send_json(200, {"ok": True, "consult": consult}); return
+                if action == "get":
+                    self._send_json(200, {"ok": True, "consult": video_prompt_consult.get_consult(cid)}); return
+                if action == "message":
+                    consult = video_prompt_consult.message(cid, str(payload.get("message") or ""), payload.get("draft") if isinstance(payload.get("draft"), dict) else None)
+                    self._send_json(200, {"ok": True, "consult": consult}); return
+                if action == "approve":
+                    consult, new_pid, project = video_prompt_consult.approve(cid, payload.get("final_prompt") if isinstance(payload.get("final_prompt"), dict) else None,
+                                                                            str(payload.get("model") or "flash"))
+                    self._send_json(200, {"ok": True, "consult": consult, "project_id": new_pid, "state": self._video_state_payload(project)}); return
+                if action == "cancel":
+                    self._send_json(200, {"ok": True, "consult": video_prompt_consult.cancel(cid)}); return
+                raise video_studio.VideoStudioError("Unknown prompt consultation action.")
+            pid = str(payload.get("project_id") or payload.get("id") or "").strip()
+            if not pid:
+                raise video_studio.VideoStudioError("Missing project id.")
+            if route == "/api/video/production-confirm":
+                project = video_studio.confirm_production_prompt(pid)
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/meta":
+                fields = payload.get("fields") if isinstance(payload.get("fields"), dict) else {
+                    k: v for k, v in payload.items() if k in ("name", "brief", "settings", "region")}
+                project = video_studio.update_project_meta(pid, fields)
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/plan":
+                action = str(payload.get("action") or "save").lower()
+                if action == "generate":
+                    project = video_director.generate_plan(pid, str(payload.get("instructions") or ""),
+                                                           which=str(payload.get("model") or "flash"))
+                elif action == "save":
+                    project = video_studio.save_plan(pid, payload.get("plan") or {}, str(payload.get("label") or "Updated plan"))
+                elif action == "approve":
+                    project = video_studio.approve_plan(pid)
+                elif action == "reset":
+                    project = video_studio.reset_starter_plan(pid)
+                else:
+                    raise video_studio.VideoStudioError("Unknown plan action.")
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/plan-options":
+                action = str(payload.get("action") or "").strip().lower()
+                if action != "select":
+                    raise video_studio.VideoStudioError("Unknown plan-options action.")
+                project = video_studio.select_plan_option(pid, str(payload.get("option_id") or payload.get("id") or ""))
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/scene-review":
+                action = str(payload.get("action") or "").strip().lower()
+                if action != "confirm":
+                    raise video_studio.VideoStudioError("Unknown scene-review action.")
+                project = video_studio.confirm_scene_review(pid, payload)
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/edit":
+                project = video_studio.edit_project(pid, payload.get("operations") or [],
+                                                    label=str(payload.get("label") or "Edited timeline"),
+                                                    source=str(payload.get("source") or "user"))
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/format":
+                fmt = {"width": payload.get("width"), "height": payload.get("height"), "fps": payload.get("fps")}
+                action = str(payload.get("action") or "preview").lower()
+                if action == "apply":
+                    project = video_studio.set_project_format(pid, fmt)
+                    self._send_json(200, self._video_state_payload(project)); return
+                project = video_studio._read_project_unlocked(pid)
+                preview = video_studio.preview_format_change(project, fmt)
+                self._send_json(200, {"ok": True, "preview": preview}); return
+            if route == "/api/video/version":
+                action = str(payload.get("action") or "restore").lower()
+                if action == "undo":
+                    project = video_studio.undo_last(pid)
+                elif action == "redo":
+                    project = video_studio.redo_last(pid)
+                else:
+                    project = video_studio.restore_version(pid, str(payload.get("version_id") or ""))
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/lookbook":
+                project = video_studio.lookbook_action(pid, str(payload.get("action") or ""), payload.get("payload") if isinstance(payload.get("payload"), dict) else payload)
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/proposal":
+                prop = video_studio.create_proposal(pid, str(payload.get("kind") or ""),
+                                                    payload.get("payload") if isinstance(payload.get("payload"), dict) else {})
+                self._send_json(200, {"ok": True, "proposal": prop}); return
+            if route == "/api/video/proposal/approve":
+                project = video_studio.approve_proposal(pid, str(payload.get("proposal_id") or ""))
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/proposal/retry-download":
+                project = video_studio.retry_image_download(pid, str(payload.get("proposal_id") or ""))
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/proposal/dismiss":
+                project = video_studio.dismiss_proposal(pid, str(payload.get("proposal_id") or ""),
+                                                        str(payload.get("reason") or ""))
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/take/accept":
+                project = video_studio.accept_take(pid, str(payload.get("proposal_id") or ""))
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/cast/add":
+                project = video_studio.add_cast_member(pid, payload)
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/cast":
+                project = video_studio.update_cast(pid, str(payload.get("cast_id") or ""),
+                                                   payload.get("changes") if isinstance(payload.get("changes"), dict) else {})
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/sfx":
+                project = video_studio.add_local_sfx(pid, payload)
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/chat":
+                project = video_director.chat(pid, str(payload.get("message") or ""),
+                                              payload.get("chips") if isinstance(payload.get("chips"), list) else [],
+                                              session_id=str(payload.get("session_id") or "") or None)
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/agent":
+                action = str(payload.get("action") or "").strip().lower()
+                sid = str(payload.get("session_id") or "")
+                if action == "new_session":
+                    project = video_studio.agent_new_session(pid, str(payload.get("title") or ""))
+                elif action == "select_session":
+                    project = video_studio.agent_select_session(pid, sid)
+                elif action == "rename_session":
+                    project = video_studio.agent_rename_session(pid, sid, str(payload.get("title") or ""))
+                elif action == "delete_session":
+                    project = video_studio.agent_delete_session(pid, sid)
+                elif action == "restore_point":
+                    project = video_studio.agent_restore_point(pid, sid, str(payload.get("restore_point_id") or ""))
+                elif action == "rewind":
+                    project = video_director.rewind_and_rerun(
+                        pid, str(payload.get("message_id") or ""), str(payload.get("new_message") or ""),
+                        payload.get("chips") if isinstance(payload.get("chips"), list) else [],
+                        session_id=sid or None)
+                elif action == "followups":
+                    project = video_director.ensure_followups(pid)
+                else:
+                    raise video_studio.VideoStudioError("Unknown Video Agent action.")
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/review":
+                review = video_director.review_asset(pid, str(payload.get("asset_id") or ""),
+                                                     str(payload.get("instruction") or ""))
+                state = self._video_state_payload(video_studio.get_project(pid))
+                state["review"] = review
+                self._send_json(200, state); return
+            if route == "/api/video/finish-pending":
+                project = video_director.finish_pending(pid)
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/export":
+                result = video_studio.export_project(pid, payload)
+                state = self._video_state_payload(result["project"])
+                state["export"] = result["export"]
+                self._send_json(200, state); return
+            if route == "/api/video/subtitles":
+                project = video_studio.subtitles_action(pid, str(payload.get("action") or ""), payload)
+                self._send_json(200, self._video_state_payload(project)); return
+            if route == "/api/video/deliveries":
+                action = str(payload.get("action") or "export").lower()
+                if action != "export":
+                    raise video_studio.VideoStudioError("Unknown delivery action.")
+                project = video_delivery.export_platforms(
+                    pid, payload.get("platforms") if isinstance(payload.get("platforms"), list) else None,
+                    str(payload.get("language") or "") or None)
+                state = self._video_state_payload(project)
+                state["delivery_id"] = (project.get("deliveries") or [{}])[0].get("delivery_id")
+                self._send_json(200, state); return
+            self._send_json(404, {"ok": False, "error": "Unknown Video Studio endpoint."})
+        except Exception as exc:
+            self._video_error(exc)
 
     # --- Data Studio ---
     def _studio_error(self, exc):
@@ -1537,7 +2208,14 @@ class Handler(BaseHTTPRequestHandler):
         # successful launch, so a failed installer leaves the current app running for a retry.
 
     def handle_chat_history_get(self):
-        """GET /api/chat-history - return the server-side backup of browser chat sessions."""
+        """GET /api/chat-history - return the server-side backup of browser chat sessions.
+
+        Browser history and the Agent's raw `.sessions/<runId>.json` snapshot are written by
+        different paths.  The browser backup can therefore lag behind (or be a stub) after a
+        reload, a storage-quota failure, or a long background run.  Fill any missing answers,
+        work steps and phase plans from the newer raw snapshot on every read; the client then
+        merges the enriched entries and mirrors them back.
+        """
         try:
             if not CHAT_HISTORY_FILE.is_file():
                 self._send_json(200, {"ok": True, "history": None})
@@ -1547,6 +2225,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict) or not isinstance(data.get("list"), list):
                 self._send_json(200, {"ok": False, "history": None, "error": "invalid history backup"})
                 return
+            data = history_recovery.recover_history(data, _load_session)
             self._send_json(200, {"ok": True, "history": data})
         except Exception as exc:
             self._send_json(200, {"ok": False, "history": None, "error": str(exc)})
@@ -1584,6 +2263,35 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             self._send_json(500, {"ok": False, "error": str(exc)})
 
+    def handle_chat_followups(self):
+        """POST /api/chat/followups — pick best next questions for the latest reply."""
+        if not self._same_origin():
+            self._send_json(403, {"ok": False, "error": "forbidden"})
+            return
+        payload, error = self._read_json_body(max_bytes=512 * 1024)
+        if error:
+            self._send_json(400, {"ok": False, "error": error, "code": "invalid_request"})
+            return
+        if not isinstance(payload, dict):
+            self._send_json(400, {"ok": False, "error": "request body must be a JSON object", "code": "invalid_request"})
+            return
+        try:
+            result = chat_followups.generate_followups(payload)
+        except chat_followups.ChatFollowupError as exc:
+            if exc.code == "invalid_request":
+                status = 400
+            elif exc.code in ("no_key", "config"):
+                status = 503
+            else:
+                status = 502
+            self._send_json(status, {"ok": False, "error": str(exc), "code": exc.code})
+            return
+        except Exception as exc:
+            self._send_json(500, {"ok": False, "error": "Follow-up generation failed: %s" % str(exc)[:300],
+                                  "code": "followup-error"})
+            return
+        self._send_json(200, {"ok": True, **result})
+
     # --- Server settings (file read limit / Agent max attempts) ---
     def handle_settings_get(self):
         """GET /api/settings — return the current server-adjustable settings."""
@@ -1594,11 +2302,13 @@ class Handler(BaseHTTPRequestHandler):
             username = ""
         self._send_json(200, {
             "ok": True,
-            "max_read_bytes": get_read_limit(),
+            **_read_limit_settings_payload(),
             "agent_max_iters": get_agent_max_iters(),
             "edit_chunk_chars": get_edit_chunk_chars(),
             "continue_enabled": get_continue_enabled(),
             "continue_max_rounds": get_continue_max_rounds(),
+            "max_concurrent": generation_snapshot()["limit"],
+            "auto_checkpoint_enabled": get_auto_checkpoint_enabled(),
             "api_keys": {name: bool(cfg.get("api_key")) for name, cfg in config.BACKENDS.items()},
             "models": {
                 **{
@@ -1617,6 +2327,7 @@ class Handler(BaseHTTPRequestHandler):
             },
             "reasoning_effort_options": list(config.REASONING_EFFORT_OPTIONS),
             "pricing": config.DEEPSEEK_PRICING,
+            "tool_pricing": config.DEEPSEEK_TOOL_PRICING,
             "username": username,
         })
 
@@ -1627,11 +2338,18 @@ class Handler(BaseHTTPRequestHandler):
         cfg = config.BACKENDS.get("deepseek") or {}
         window = int(cfg.get("context_window") or config.DEFAULT_CONTEXT_WINDOW)
         try:
-            system_tokens = estimate_tokens(system_prompts.render_prompt(
+            system_prompt = system_prompts.render_prompt(
                 "agent", "en",
                 {"AGENT_MAX_ATTEMPTS": get_agent_max_iters(),
-                 "EDIT_CHUNK_CHARS": get_edit_chunk_chars()}))
-            definitions_tokens = estimate_tokens(json.dumps(agent.AGENT_TOOLS, ensure_ascii=False))
+                 "EDIT_CHUNK_CHARS": get_edit_chunk_chars()})
+            static = build_usage_breakdown(
+                [{"role": "system", "content": system_prompt}],
+                agent.AGENT_TOOLS,
+                enable_thinking=True,
+                reasoning_effort=config.DEEPSEEK_REASONING_EFFORT,
+            )
+            system_tokens = static["system"]
+            definitions_tokens = static["definitions"]
         except Exception:
             system_tokens = 0
             definitions_tokens = 0
@@ -1700,12 +2418,42 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         # Support updating multiple fields at once; validate and update only the fields present in the request
+        # Validate both read-limit fields before applying either, so a malformed request
+        # cannot leave the enabled state and the byte limit out of sync.
+        new_max_read_bytes = None
+        new_read_limit_enabled = None
+        new_auto_checkpoint_enabled = None
         if "max_read_bytes" in payload:
             value = _num(payload, "max_read_bytes", None, int)
             if value is None or value < 1024:
                 self._send_json(400, {"ok": False, "error": "max_read_bytes must be an integer no smaller than 1KB"})
                 return
-            set_read_limit(value)
+            new_max_read_bytes = value
+        if "read_limit_enabled" in payload:
+            value = payload.get("read_limit_enabled")
+            if not isinstance(value, bool):
+                self._send_json(400, {"ok": False, "error": "read_limit_enabled must be true or false"})
+                return
+            new_read_limit_enabled = value
+        if "auto_checkpoint_enabled" in payload:
+            value = payload.get("auto_checkpoint_enabled")
+            if not isinstance(value, bool):
+                self._send_json(400, {"ok": False, "error": "auto_checkpoint_enabled must be true or false"})
+                return
+            new_auto_checkpoint_enabled = value
+        if new_max_read_bytes is not None:
+            set_read_limit(new_max_read_bytes)
+        if new_read_limit_enabled is not None:
+            # Switching the limit ON automatically selects this machine's recommendation.
+            # An explicit max_read_bytes in the same request is a deliberate custom value.
+            apply_recommended = (
+                new_read_limit_enabled
+                and not get_read_limit_enabled()
+                and new_max_read_bytes is None
+            )
+            set_read_limit_enabled(new_read_limit_enabled, apply_recommended=apply_recommended)
+        if new_auto_checkpoint_enabled is not None:
+            set_auto_checkpoint_enabled(new_auto_checkpoint_enabled)
         if "agent_max_iters" in payload:
             value = _num(payload, "agent_max_iters", None, int)
             if value is None or value < 1 or value > config.AGENT_MAX_ITERS_CAP:
@@ -1730,6 +2478,15 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": "continue_max_rounds must be an integer between 1 and 20"})
                 return
             set_continue_max_rounds(value)
+        if "max_concurrent" in payload:
+            value = _num(payload, "max_concurrent", None, int)
+            if value is None or value < 0 or value > config.MAX_CONCURRENT_CAP:
+                self._send_json(400, {
+                    "ok": False,
+                    "error": "max_concurrent must be an integer between 0 and %d (0 = unlimited)" % config.MAX_CONCURRENT_CAP,
+                })
+                return
+            set_generation_limit(value)
         if "api_key" in payload:
             backend_name = _resolve_api_key_backend(payload.get("backend"))
             if backend_name not in config.BACKENDS:
@@ -1743,11 +2500,13 @@ class Handler(BaseHTTPRequestHandler):
 
         self._send_json(200, {
             "ok": True,
-            "max_read_bytes": get_read_limit(),
+            **_read_limit_settings_payload(),
             "agent_max_iters": get_agent_max_iters(),
             "edit_chunk_chars": get_edit_chunk_chars(),
             "continue_enabled": get_continue_enabled(),
             "continue_max_rounds": get_continue_max_rounds(),
+            "max_concurrent": generation_snapshot()["limit"],
+            "auto_checkpoint_enabled": get_auto_checkpoint_enabled(),
             "api_keys": {name: bool(cfg.get("api_key")) for name, cfg in config.BACKENDS.items()},
         })
 
@@ -2364,6 +3123,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-TTS-Chunks", str(result["chunks"]))
         self.send_header("X-TTS-Duration", str(result["duration"]))
         self.send_header("X-TTS-Voice", result["voice_id"])
+        tts_cost = usage_costs.tts_record(result["billed"])
+        self.send_header("X-TTS-Cost-Cny", "%.8f" % tts_cost["cny"])
+        self.send_header("X-TTS-Promo-Cost-Cny", "%.8f" % tts_cost["promoCny"])
         self.end_headers()
         self.wfile.write(data)
 
@@ -2409,7 +3171,7 @@ class Handler(BaseHTTPRequestHandler):
                     tmp_path.unlink()
                 except OSError:
                     pass
-        self._send_json(200, dict({"ok": True}, **result))
+        self._send_json(200, dict({"ok": True, "cost": usage_costs.asr_record(result["billed_seconds"])}, **result))
 
     def handle_enhance_prompt(self):
         """POST /api/enhance_prompt — turn an ASR transcript into a polished coding prompt."""
@@ -2460,9 +3222,11 @@ class Handler(BaseHTTPRequestHandler):
             "prompt_tokens": getattr(usage, "prompt_tokens", 0) or 0,
             "completion_tokens": getattr(usage, "completion_tokens", 0) or 0,
             "total_tokens": getattr(usage, "total_tokens", 0) or 0,
+            "prompt_cache_hit_tokens": getattr(usage, "prompt_cache_hit_tokens", 0) or 0,
+            "prompt_cache_miss_tokens": getattr(usage, "prompt_cache_miss_tokens", 0) or 0,
         } if usage is not None else {}
         self._send_json(200, {"ok": True, "text": out, "model": cfg.get("model") or "",
-                              "usage": usage_obj})
+                              "usage": usage_obj, "completed_at_ms": int(time.time() * 1000)})
 
     def handle_ocr(self):
         """POST /api/ocr — extract text with DeepSeek OCR (POST /v1/tools/ocr).
@@ -2493,12 +3257,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         pages = result.get("pages") or []
         text = "\n\n".join((p.get("text") or "").strip() for p in pages if isinstance(p, dict))
+        page_count = int(result.get("page_count") or len(pages) or 0)
         self._send_json(200, {
             "ok": True,
             "text": text,
             "pages": pages,
-            "page_count": result.get("page_count") or len(pages),
+            "page_count": page_count,
             "usage": result.get("usage") or {},
+            "cost": usage_costs.ocr_record(page_count),
         })
 
     # --- Checkpoints (snapshot / restore) ---
@@ -2540,6 +3306,27 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(500, {"ok": False, "error": str(e)})
             return
         self._send_json(200, {"ok": True, "checkpoint": cp})
+
+    def handle_checkpoint_open(self):
+        """POST /api/checkpoint/open — open this working folder's checkpoint storage folder."""
+        payload, err = self._read_json_body(max_bytes=64 * 1024)
+        if err:
+            self._send_json(400, {"ok": False, "error": err})
+            return
+        folder = (payload.get("path") or "").strip()
+        if not folder:
+            self._send_json(400, {"ok": False, "error": "Missing path"})
+            return
+        if not Path(folder).expanduser().is_dir():
+            self._send_json(404, {"ok": False, "error": "Folder does not exist: " + folder})
+            return
+        try:
+            target = checkpoints.checkpoint_folder(folder, create=True)
+            open_in_file_manager(target)
+        except Exception as e:
+            self._send_json(500, {"ok": False, "error": str(e)})
+            return
+        self._send_json(200, {"ok": True, "path": str(target)})
 
     def handle_checkpoint_restore(self):
         """POST /api/checkpoint/restore — restore the working folder to the specified checkpoint."""
@@ -3019,6 +3806,44 @@ class Handler(BaseHTTPRequestHandler):
         ok = _resolve_approval(aid, action, command or None)
         self._send_json(200 if ok else 404, {"ok": ok})
 
+    def handle_command_run_get(self):
+        """GET /api/command-run?id=..&offset=..&limit=.. — metadata + a slice of the full command transcript."""
+        parsed = urllib.parse.urlparse(self.path)
+        qs = urllib.parse.parse_qs(parsed.query)
+        rid = (qs.get("id") or [""])[0].strip()
+        if not rid:
+            self._send_json(400, {"ok": False, "error": "Missing command run id"})
+            return
+        try:
+            offset = int((qs.get("offset") or ["0"])[0])
+            limit = int((qs.get("limit") or ["400000"])[0])
+        except Exception:
+            self._send_json(400, {"ok": False, "error": "offset/limit must be integers"})
+            return
+        data = command_runs.api_record(rid, offset=offset, limit=limit)
+        if not data:
+            self._send_json(404, {"ok": False, "error": "Command run record not found"})
+            return
+        self._send_json(200, data)
+
+    def handle_command_run_stop(self):
+        """POST /api/command-run/stop — stop one running command (not the whole Agent run)."""
+        payload, err = self._read_json_body()
+        if err:
+            self.send_error(400, err)
+            return
+        rid = str(payload.get("id") or "").strip()
+        if not rid:
+            self._send_json(400, {"ok": False, "error": "Missing command run id"})
+            return
+        if command_runs.stop(rid):
+            self._send_json(200, {"ok": True, "stopping": True, "id": rid})
+            return
+        if command_runs.get_record(rid):
+            self._send_json(409, {"ok": False, "error": "Command is no longer running"})
+            return
+        self._send_json(404, {"ok": False, "error": "Command run not found"})
+
     def handle_agent_stop(self):
         """POST /api/agent/stop — request a running Agent loop to stop cleanly at the next check."""
         payload, err = self._read_json_body()
@@ -3030,7 +3855,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": "Missing run_id"})
             return
         if _cancel_run(run_id):
-            self._send_json(200, {"ok": True})
+            stopped_commands = command_runs.stop_for_run(run_id)
+            self._send_json(200, {"ok": True, "stopped_commands": stopped_commands})
         else:
             self._send_json(404, {"ok": False, "error": "Unknown run_id"})
 
@@ -3150,21 +3976,58 @@ class Handler(BaseHTTPRequestHandler):
         if thinking:
             create_extra["reasoning_effort"] = reasoning_effort
 
-        # Concurrency limit: avoid the model being overwhelmed by too many requests
-        if not _GEN_SLOTS.acquire(timeout=config.MAX_WAIT):
-            sse(wfile, {"type": "error", "message": ("服务器繁忙，请稍后再试" if zh else "Server is busy, please try again later")})
+        # Concurrency limit: independent chats run together up to LLM_MAX_CONCURRENT
+        # (default 4); excess requests wait in FIFO order with live position updates.
+        def _chat_wait(status):
+            sse(wfile, {"type": "generation_queue", **status})
+
+        try:
+            admitted = acquire_generation_slot(run_id=run_id, label="chat", on_wait=_chat_wait)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return
+        if not admitted:
+            try:
+                sse(wfile, {"type": "error", "message": ("服务器繁忙，请稍后再试" if zh else "Server is busy, please try again later")})
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            return
+        lease = current_generation_lease() or {}
+        try:
+            sse(wfile, {"type": "generation_queue", "state": "running",
+                        "active": lease.get("active", 1), "limit": lease.get("limit", 0),
+                        "waited_ms": lease.get("waited_ms", 0)})
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            release_generation_slot()
             return
 
-        # Compress history when approaching the context limit to keep key information for continuing the conversation
-        messages, max_tokens = _fit_context(client, cfg, messages, max_tokens, zh=zh)
+        # Count the request with DeepSeek's official tokenizer and reserve room
+        # for the complete output allowance before every call. Near the limit,
+        # older history is summarized/pruned first.
+        try:
+            messages, max_tokens = _fit_context(
+                client, cfg, messages, max_tokens, zh=zh,
+                enable_thinking=thinking,
+                reasoning_effort=reasoning_effort if thinking else None,
+            )
+        except RuntimeError as exc:
+            sse(wfile, {"type": "error", "message": str(exc)})
+            release_generation_slot()
+            return
+        _bd = build_usage_breakdown(
+            messages, None,
+            enable_thinking=thinking,
+            reasoning_effort=reasoning_effort if thinking else None,
+        )
+        sse(wfile, {"type": "context",
+                    "system": _bd["system"],
+                    "definitions": _bd["definitions"],
+                    "tool_calls": _bd["tool_calls"],
+                    "conversation": _bd["conversation"],
+                    "total": _bd["total"],
+                    "window": _context_window(cfg),
+                    "max_output": max_tokens,
+                    "source": _bd.get("source", "heuristic_fallback")})
 
-        start_time = time.monotonic()
-        completion_text = ""
-        reasoning_text = ""
-        usage_acc = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
-                     "prompt_cache_hit_tokens": 0, "prompt_cache_miss_tokens": 0}
-        has_usage = False
-        first_token_time = None
         finish_reason = None
         cont_messages = list(messages)
         max_rounds = get_continue_max_rounds()
@@ -3182,18 +4045,18 @@ class Handler(BaseHTTPRequestHandler):
                     **create_extra,
                 )
                 # Degrades automatically if the backend rejects optional parameters.
+                call_start_time = time.monotonic()
                 stream = _create_compatible(client, create_kwargs)
                 turn_text, turn_reasoning, _tool_acc, turn_usage, turn_first, turn_finish = _consume_stream(
-                    stream, wfile, start_time)
-                completion_text += turn_text
-                reasoning_text += turn_reasoning
-                if turn_usage:
-                    has_usage = True
-                    usage_acc["prompt_tokens"] += turn_usage.get("prompt_tokens", 0)
-                    usage_acc["completion_tokens"] += turn_usage.get("completion_tokens", 0)
-                    usage_acc["total_tokens"] += turn_usage.get("total_tokens", 0)
-                if first_token_time is None:
-                    first_token_time = turn_first
+                    stream, wfile, call_start_time)
+                call_completion_time = time.monotonic()
+                # Emit exact usage for each completed provider call as soon as it settles,
+                # matching DSH's whole-log token total and decode-throughput definitions.
+                if turn_usage and (turn_usage.get("total_tokens") or turn_usage.get("completion_tokens")):
+                    _emit_usage(
+                        wfile, turn_usage, call_start_time, turn_first,
+                        model=cfg["model"], completion_time=call_completion_time,
+                    )
                 finish_reason = turn_finish
                 # Continue only when the reply was cut off by the output token limit; keep the
                 # partial answer and ask the model to continue in smaller pieces (never repeat).
@@ -3214,31 +4077,25 @@ class Handler(BaseHTTPRequestHandler):
             sse(wfile, {"type": "error", "message": (("模型服务返回错误 %s：%s" % (e.status_code, msg)) if zh else "Model service returned error %s: %s" % (e.status_code, msg))})
             return
         finally:
-            _GEN_SLOTS.release()
+            release_generation_slot()
 
-        if not has_usage:
-            usage = build_usage(messages)
-            usage["completion_tokens"] = estimate_tokens(completion_text) + estimate_tokens(reasoning_text)
-            usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
-        else:
-            usage = usage_acc
-
-        _emit_usage(wfile, usage, start_time, first_token_time, model=cfg["model"])
         sse(wfile, {"type": "done"})
 
     def _run_agent(self, wfile, client, cfg, messages, max_tokens, temperature, top_p, folder,
                    enable_thinking=True, mode="ask", run_id=None, reasoning_effort=None, zh=False):
         """Agent mode entry point (delegates to agent.run_agent)."""
-        agent.run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, folder,
-                        enable_thinking=enable_thinking, mode=mode, run_id=run_id,
-                        reasoning_effort=reasoning_effort, zh=zh)
+        with command_runs.bind_stream(wfile, run_id=run_id):
+            agent.run_agent(wfile, client, cfg, messages, max_tokens, temperature, top_p, folder,
+                            enable_thinking=enable_thinking, mode=mode, run_id=run_id,
+                            reasoning_effort=reasoning_effort, zh=zh)
 
     def _run_auto_agent(self, wfile, messages, max_tokens, temperature, top_p, folder,
                         enable_thinking=True, mode="ask", run_id=None, reasoning_effort=None, zh=False):
         """Auto model entry point: Pro plans the route, then the agent loop routes Pro/Flash."""
-        agent.run_auto_agent(wfile, messages, max_tokens, temperature, top_p, folder,
-                             enable_thinking=enable_thinking, mode=mode, run_id=run_id,
-                             reasoning_effort=reasoning_effort, zh=zh)
+        with command_runs.bind_stream(wfile, run_id=run_id):
+            agent.run_auto_agent(wfile, messages, max_tokens, temperature, top_p, folder,
+                                 enable_thinking=enable_thinking, mode=mode, run_id=run_id,
+                                 reasoning_effort=reasoning_effort, zh=zh)
 
 # ------------------------- Graceful shutdown -------------------------
 # The active HTTP server, so signal/console handlers can request a clean stop. `shutdown()` must
@@ -3356,6 +4213,10 @@ def run_server(port=None):
         server.serve_forever()
     finally:
         _set_active_server(None)
+        try:
+            html_preview.stop_preview_server()
+        except Exception:
+            pass
         try:
             server.server_close()  # Release the listening socket (port 8888 becomes free)
         except Exception:

@@ -24,6 +24,8 @@ htmlcov/
 
 # ---- Runtime data (generated locally) ----
 .checkpoints/
+.checkpoints-trash/
+.command_runs/
 .sessions/
 .memory.json
 .chat-history.json
@@ -48,3 +50,5 @@ tmp*/
 # ---- Tooling caches ----
 .playwright-cli/
 .codebuddy/
+node_modules/
+.video-web-tmp/

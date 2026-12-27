@@ -6,15 +6,33 @@ import os
 import re
 import shutil
 import subprocess
+import contextvars
 from pathlib import Path
 
-from common import CREATE_NO_WINDOW, IS_WIN, _num, get_edit_chunk_chars, get_read_limit
+from common import (
+    CREATE_NO_WINDOW,
+    IS_WIN,
+    _num,
+    get_edit_chunk_chars,
+    get_read_limit,
+    get_read_limit_enabled,
+)
 
 
 # ------------------------- Change capture (diff appendix) -------------------------
 # File-modifying tools record a line-level diff here so the agent loop can stream
 # "file_change" events to the frontend, which renders a red/green diff appendix.
-_pending_changes = []
+# Context-local (not a process-global list): KFW can run several chat sessions at
+# once, and each Agent thread must drain only the edits made by its own run.
+_pending_changes = contextvars.ContextVar("kfw_pending_file_changes", default=None)
+
+
+def _change_bucket():
+    bucket = _pending_changes.get()
+    if bucket is None:
+        bucket = []
+        _pending_changes.set(bucket)
+    return bucket
 
 
 def _line_diff(old_text, new_text):
@@ -42,27 +60,27 @@ def _record_change(rel, old_text, new_text):
         return
     adds = sum(1 for d in diff if d["kind"] == "add")
     dels = sum(1 for d in diff if d["kind"] == "del")
-    for change in _pending_changes:
+    pending = _change_bucket()
+    for change in pending:
         if change["path"] == rel and change.get("kind") == "edit":
             change["diff"].extend(diff)
             change["additions"] += adds
             change["deletions"] += dels
             return
-    _pending_changes.append({
+    pending.append({
         "path": rel, "kind": "edit", "additions": adds, "deletions": dels, "diff": diff,
     })
 
 
 def _record_delete(rel):
-    _pending_changes.append({"path": rel, "kind": "delete", "additions": 0, "deletions": 0, "diff": []})
+    _change_bucket().append({"path": rel, "kind": "delete", "additions": 0, "deletions": 0, "diff": []})
 
 
 def drain_changes():
     """Return and clear the accumulated file changes (for the agent loop to emit)."""
-    global _pending_changes
-    out = _pending_changes
-    _pending_changes = []
-    return out
+    out = _change_bucket()
+    _pending_changes.set([])
+    return list(out)
 
 
 def _safe_resolve(root, rel):
@@ -90,7 +108,7 @@ def _agent_rel(root, p):
 # Directories / file suffixes always skipped by the project-aware file iterator and list_files.
 _PROJECT_SKIP_DIRS = {
     ".git", ".venv", "venv", "env", "node_modules", "__pycache__",
-    ".pytest_cache", ".checkpoints", ".idea", ".vscode", "dist", "build",
+    ".pytest_cache", ".checkpoints", ".checkpoints-trash", ".idea", ".vscode", "dist", "build",
 }
 _PROJECT_SKIP_SUFFIXES = (".pyc", ".so", ".dll")
 
@@ -368,7 +386,7 @@ def tool_read_file(root, args):
     sliced = ("offset" in args) or ("limit" in args)
     if not sliced:
         try:
-            if target.stat().st_size > get_read_limit():
+            if get_read_limit_enabled() and target.stat().st_size > get_read_limit():
                 return ("Error: file too large to read (exceeds %d bytes); "
                         "use offset and limit to read a smaller range" % get_read_limit())
         except OSError:

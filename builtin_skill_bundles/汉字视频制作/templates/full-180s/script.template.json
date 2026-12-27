@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "project": "{{CHAR}} · 180 秒汉字教育片",
+    "character": "{{CHAR}}",
+    "codepoint": "{{U+XXXX}}",
+    "target_duration": 180.0,
+    "fps": 30,
+    "resolution": "1920x1080",
+    "audience": "{{儿童 / 中学生 / 大众科普 / 家庭}}",
+    "title": "{{主标题（有悬念，例如：一个字，两份档案）}}",
+    "subtitle": "{{副标题，例如：汉字「{CHAR}」的字形悬案}}",
+    "core_question": "{{一句话钩子}}",
+    "core_answer": "{{一句话结案}}",
+    "version": "v1",
+    "fact_freeze": "写作前先填 research/claims.csv；任何新事实回到 P2 研究 Gate。",
+    "style": {"overall": "神秘 · 有趣 · 严谨", "mysterious": "字侦探/午夜档案式悬疑，有线索有揭晓，不装神弄鬼", "playful": "可视化谜题、反差、小问/轻幽默，每20–30秒有好奇点，不低俗不无关卖萌", "rigorous": "每个硬事实挂claims与来源；区分古字形/本义/简化/现代拆解；不确定用限定词，不为剧情歪曲证据"},
+    "voices": {
+      "xi": {"provider": "deepseek", "voice_id": "stella", "role": "主旁白/字侦探（默认 DeepSeek Stella 女声）"},
+      "yi": {"provider": "minimax", "voice_id": "Chinese (Mandarin)_ExplorativeGirl", "role": "小问/追问者（可选，需 MiniMax key）", "speed": 1.05, "pitch": 0, "emotion": "happy"},
+      "yang": {"provider": "deepseek", "voice_id": "tide", "role": "《说文》/引文（可选男声；仅用户明确要求时）"}
+    },
+    "notes": "全片统一神秘、有趣、严谨：悬疑问题驱动、每20–30秒有新线索/好奇点、所有结论有证据不夸大。主旁白默认 DeepSeek TTS stella 女声（KFW text_to_speech，voice_id 小写 stella），不用 tide 或 MiniMax Radio_Host 男声；MiniMax 仅可选且需 key。每条 cue 一个念头；DeepSeek 的 tts_text 用普通中文标点，不要 <#...#>；speed/pitch/emotion 只适用于可选 MiniMax。DeepSeek 不返回逐字时间戳：按实测时长排时间轴，keywords 仅在 ASR/forced alignment 实测后填精确绝对秒，否则只做句级对齐。展开到约 45 条 cue。"
+  },
+  "cues": [
+    {
+      "id": "c01", "scene": "hook", "speaker": "xi",
+      "subtitle": "{{开场第1句：反直觉问题/两个身份冲突}}",
+      "tts_text": "{{同上，用普通中文标点/短句}}", "target_start": 1.5, "target_dur": 2.4,
+      "claims": ["H01"], "keywords": [], "on_screen": "{{画面：大字/问题/舞台}}"
+    },
+    {
+      "id": "c05", "scene": "file", "speaker": "yi",
+      "subtitle": "{{小问追问/身份核对句}}",
+      "tts_text": "{{...}}", "emotion": "happy", "speed": 1.05, "target_start": 18.0, "target_dur": 1.8,
+      "claims": ["H01","H02"], "keywords": [], "on_screen": "{{档案卡/读音/字形}}"
+    },
+    {
+      "id": "c15", "scene": "clue1", "speaker": "xi",
+      "subtitle": "{{第一条硬证据句}}",
+      "tts_text": "{{...}}", "target_start": 45.0, "target_dur": 3.0,
+      "claims": ["Hxx"], "keywords": [{"word": "{{关键词}}", "time_abs": 46.2}], "on_screen": "{{拆字/部件高亮}}"
+    },
+    {
+      "id": "c26", "scene": "clue2", "speaker": "yang",
+      "subtitle": "{{引文/第二证据句}}",
+      "tts_text": "{{引文原文}}", "target_start": 76.0, "target_dur": 4.0,
+      "claims": ["Hxx"], "keywords": [], "on_screen": "{{原文/版本脚注}}"
+    },
+    {
+      "id": "c35", "scene": "simplify", "speaker": "xi",
+      "subtitle": "{{简化/规范事实句（按年份/文件核对）}}",
+      "tts_text": "{{...}}", "target_start": 124.0, "target_dur": 2.8,
+      "claims": ["Hxx"], "keywords": [], "on_screen": "{{时间线/文件}}"
+    },
+    {
+      "id": "c43", "scene": "verdict", "speaker": "xi",
+      "subtitle": "{{可截屏的金句（≤14 字）}}",
+      "tts_text": "{{...}}", "target_start": 165.0, "target_dur": 2.8,
+      "claims": ["Hxx"], "keywords": [], "on_screen": "{{金句/片名}}"
+    }
+  ]
+}

@@ -120,7 +120,7 @@
     [/^(.+) added$/i, "$1 已添加"],
     [/^Use up to ([\d,]+) rows?$/i, "最多使用 $1 行"],
     [/^The last ([\s\S]+)$/i, "最近 $1"],
-    [/^Describe the result you need\. The copilot writes a read-only query for ([\s\S]+)$/i, "描述你需要的结果。Copilot 会为其编写只读查询：$1"],
+    [/^Describe the result you need\. The copilot writes a read-only query for ([\s\S]+)$/i, "描述你需要的结果。数据智能体将为其编写只读查询：$1"],
     [/^Could not add ([\s\S]+?)[：:]\s*([\s\S]+)$/i, "无法添加 $1：$2"],
     [/^Could not load Data Studio:\s*([\s\S]+)$/i, "无法加载 Data Studio：$1"],
     [/^Some sources could not be inspected:\s*([\s\S]+)$/i, "部分数据源无法检查：$1"],

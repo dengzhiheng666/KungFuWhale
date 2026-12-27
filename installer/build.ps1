@@ -262,8 +262,8 @@ New-Item -ItemType Directory -Force -Path $payload | Out-Null
 
 $rootFiles = @(
     'agent.py', 'api_template.py', 'app.py', 'asr_api.py', 'builtin_skills.py', 'checkpoints.py', 'common.py',
-    'config.py', 'files_api.py', 'notebook.py', 'notebook_driver.py', 'notebook_langs.py',
-    'notebook_magics.py', 'python_env.py', 'server.py', 'session.py', 'skills.py',
+    'config.py', 'deepseek_tokens.py', 'files_api.py', 'generation_gate.py', 'history_recovery.py', 'html_preview.py', 'notebook.py', 'notebook_driver.py', 'notebook_langs.py',
+    'notebook_magics.py', 'python_env.py', 'read_limit.py', 'server.py', 'session.py', 'skills.py',
     'studio_ai.py', 'studio_catalog.py', 'studio_data.py', 'studio_demo.py',
     'system_prompts.py', 'tts_api.py', 'updates.py', 'index.html', 'studio.css', 'studio.js',
     'studio_layout.js', 'studio_charts.js', 'studio_i18n.js', 'studio_zh.js',
@@ -275,6 +275,12 @@ foreach ($name in $rootFiles) {
     if (-not (Test-Path -LiteralPath $source)) { throw "Missing application file: $source" }
     Copy-Item -LiteralPath $source -Destination $payload -Force
 }
+$bundledSkillsDir = Join-Path $root 'builtin_skill_bundles'
+if (-not (Test-Path -LiteralPath $bundledSkillsDir -PathType Container)) { throw "Missing bundled skills folder: $bundledSkillsDir" }
+Copy-Item -LiteralPath $bundledSkillsDir -Destination $payload -Recurse -Force
+$deepseekTokenizerDir = Join-Path $root 'deepseek_tokenizer'
+if (-not (Test-Path -LiteralPath $deepseekTokenizerDir -PathType Container)) { throw "Missing vendored DeepSeek tokenizer folder: $deepseekTokenizerDir" }
+Copy-Item -LiteralPath $deepseekTokenizerDir -Destination $payload -Recurse -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $payload 'tools') | Out-Null
 Get-ChildItem -LiteralPath (Join-Path $root 'tools') -Filter '*.py' -File | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $payload 'tools') -Force

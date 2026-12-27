@@ -1,0 +1,36 @@
+/* 180s Hanzi starter stage · replace visuals with your own design.
+   Optional fonts: download Noto Serif/Sans SC with scripts/get_fonts.py into assets/fonts and
+   uncomment @font-face (or install the fonts system-wide). Fallback stack below works out of the box. */
+/*
+@font-face{font-family:"FilmSerif";src:url("assets/fonts/NotoSerifSC-VF.ttf") format("truetype");font-weight:200 900;}
+@font-face{font-family:"FilmSans";src:url("assets/fonts/NotoSansSC-VF.ttf") format("truetype");font-weight:100 900;}
+*/
+:root{--deep:#071b1d;--ink:#0c2225;--paper:#f4ead6;--gold:#f2bd5c;--red:#c84532;--muted:#b9c2b4;}
+*{box-sizing:border-box;}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--deep);color:var(--paper);}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;background:linear-gradient(135deg,var(--ink),var(--deep) 70%);}
+#stage.light{background:linear-gradient(135deg,#efe2c6,#f8ead0 65%,#e7d7b9);color:#1b2724;}
+#stage.light #chapter{color:#1b2724}.light #copy{color:#1b2724}.light #footer{color:#40504c}.light #case{color:#4a4132}.light #glyph{color:#1b2724;border-color:#b29a70}
+#vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 48% 45%,rgba(0,0,0,0) 45%,rgba(0,0,0,.45) 100%);pointer-events:none}
+.light #vignette{background:radial-gradient(ellipse at 48% 45%,rgba(255,255,255,0) 50%,rgba(72,45,16,.20) 100%)}
+#grain{position:absolute;inset:0;opacity:.09;background-image:repeating-radial-gradient(circle at 30% 10%,#fff 0,#fff 1px,transparent 1px,transparent 5px);mix-blend-mode:overlay;pointer-events:none}
+#brand{position:absolute;left:58px;top:12px;height:84px;display:flex;align-items:center;gap:16px;padding:0 20px 0 6px;border-radius:18px;background:rgba(6,21,23,.72);border:1px solid rgba(242,189,92,.20);box-shadow:0 8px 24px rgba(0,0,0,.22);font:600 24px/1.2 "FilmSans","Noto Sans SC","Microsoft YaHei",sans-serif;letter-spacing:.06em;color:var(--paper)}
+#brand-lockup{position:relative;display:block;flex:none;width:350px;height:76px;filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}
+#brand-lockup img{position:absolute;left:0;top:0;display:block;width:100%;height:100%;user-select:none;pointer-events:none}
+#brand-lens{transform-origin:10.4167% 28.227%;will-change:transform,filter}
+#brand i{display:inline-block;width:1px;height:26px;background:currentColor;opacity:.35}
+#case{position:absolute;right:88px;top:54px;font:500 25px/1.2 "FilmSerif","Noto Serif SC","SimSun",serif;color:var(--gold);letter-spacing:.08em}
+#chapter{position:absolute;left:90px;top:150px;display:flex;gap:24px;align-items:baseline;color:var(--gold);letter-spacing:.08em}
+#num{font:900 32px/1 "FilmSans",sans-serif;color:var(--red)}#label{font:700 30px/1 "FilmSerif","Noto Serif SC","SimSun",serif}
+#content{position:absolute;left:110px;right:110px;top:250px;height:640px;display:flex;align-items:center;gap:80px}
+#glyph{flex:0 0 540px;height:600px;border:2px solid rgba(242,189,92,.45);border-radius:26px;display:grid;place-items:center;color:var(--gold);font:900 500px/1 "FilmSerif","Noto Serif SC","SimSun",serif;text-shadow:0 12px 0 rgba(0,0,0,.18)}
+#copy{flex:1;min-width:0}
+#kicker{font:700 28px/1.3 "FilmSans","Noto Sans SC",sans-serif;color:var(--red);letter-spacing:.16em;margin-bottom:26px}
+#line{font:900 76px/1.30 "FilmSerif","Noto Serif SC","SimSun",serif;letter-spacing:.02em;margin-bottom:34px}
+#body{font:400 34px/1.65 "FilmSans","Noto Sans SC","Microsoft YaHei",sans-serif;color:var(--muted);max-width:760px}
+.light #body{color:#5d5647}
+#progress{position:absolute;left:110px;right:110px;bottom:104px;height:4px;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden}
+#bar{display:block;height:100%;width:0;background:var(--gold);border-radius:99px}
+#footer{position:absolute;left:110px;right:110px;bottom:54px;display:flex;justify-content:space-between;font:500 22px/1.2 "FilmSans","Noto Sans SC",sans-serif;color:var(--muted);letter-spacing:.06em}
+.light #footer{color:#5d5647}
+#takeaway{position:absolute;left:120px;right:120px;bottom:170px;font:600 34px/1.4 "FilmSerif","Noto Serif SC","SimSun",serif;color:var(--gold);text-align:center}

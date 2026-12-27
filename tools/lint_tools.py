@@ -13,7 +13,7 @@ from tools.shell_tools import _run_shell_command
 
 _LINT_SKIP_DIRS = {
     "__pycache__", ".pytest_cache", ".git", ".venv", "venv", "env",
-    "node_modules", ".idea", ".vscode", ".checkpoints", "dist", "build",
+    "node_modules", ".idea", ".vscode", ".checkpoints", ".checkpoints-trash", "dist", "build",
 }
 
 # Detected-linter cache: (interpreter_path, str(root)) -> (monotonic timestamp, linter or None).
@@ -35,7 +35,8 @@ def _detect_linter(root):
     env = _command_env(root)
     linter = None
     for module in ("ruff", "flake8", "pyflakes"):
-        vcode, _ = _run_shell_command('"%s" -m %s --version' % (exe, module), root, timeout=30, env=env)
+        vcode, _ = _run_shell_command('"%s" -m %s --version' % (exe, module), root, timeout=30, env=env,
+                                         tool_name="lint", description="Check linter availability", track=False)
         if vcode == 0:
             linter = module
             break
@@ -88,7 +89,8 @@ def tool_lint(root, path):
     if linter == "ruff":
         # ruff excludes virtual environments / cache directories by default
         rel_target = _agent_rel(root, target) or "."
-        lcode, lout = _run_shell_command('"%s" -m ruff check "%s"' % (exe, rel_target), root, timeout=180, env=env)
+        lcode, lout = _run_shell_command('"%s" -m ruff check "%s"' % (exe, rel_target), root, timeout=180, env=env,
+                                           tool_name="lint", description="Run ruff lint")
         linter_output = lout.strip()
     elif linter in ("flake8", "pyflakes"):
         # pass individual files so virtual environments / cache dirs are never scanned
@@ -99,7 +101,8 @@ def tool_lint(root, path):
             lcmd = '"%s" -m flake8 --select=E9,F63,F7,F82 %s' % (exe, files_arg)
         else:
             lcmd = '"%s" -m pyflakes %s' % (exe, files_arg)
-        lcode, lout = _run_shell_command(lcmd, root, timeout=180, env=env)
+        lcode, lout = _run_shell_command(lcmd, root, timeout=180, env=env,
+                                           tool_name="lint", description="Run project linter")
         linter_output = lout.strip()
         if truncated:
             linter_output = (linter_output + ("\n" if linter_output else "") +

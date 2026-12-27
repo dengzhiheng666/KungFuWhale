@@ -11,7 +11,9 @@ requires-python = ">=3.8"
 license = { file = "LICENSE" }
 dependencies = [
     "openai>=2.48.0",
+    "tokenizers>=0.20.0",
     "imageio-ffmpeg>=0.4.9",
+    "edge-tts>=7.0.0",
 ]
 
 [project.optional-dependencies]
@@ -28,6 +30,9 @@ data = [
     "pymysql>=1.1",
     "pyarrow>=16",
 ]
+manim = [
+    "manim>=0.22.1,<0.23",
+]
 
 [tool.setuptools]
 # The app is run directly from the repository (python app.py); no package discovery is needed.
@@ -37,15 +42,20 @@ py-modules = [
     "api_template",
     "app",
     "builtin_skills",
+    "chat_followups",
     "checkpoints",
     "common",
     "config",
+    "deepseek_tokens",
     "files_api",
+    "generation_gate",
+    "history_recovery",
     "notebook",
     "notebook_driver",
     "notebook_langs",
     "notebook_magics",
     "python_env",
+    "read_limit",
     "server",
     "session",
     "skills",
@@ -56,6 +66,15 @@ py-modules = [
     "system_prompts",
     "tts_api",
     "updates",
+    "video_continuity",
+    "video_director",
+    "video_manim",
+    "video_media",
+    "video_minimax",
+    "video_studio",
+    "video_templates",
+    "workspace_ops",
+    "workspace_watch",
 ]
 
 [tool.pytest.ini_options]
